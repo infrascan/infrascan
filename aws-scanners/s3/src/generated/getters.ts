@@ -22,6 +22,7 @@ import type {
   Connector,
   GenericState,
   AwsContext,
+  Logger,
 } from "@infrascan/shared-types";
 import debug from "debug";
 
@@ -29,6 +30,7 @@ export async function ListBuckets(
   client: S3Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("s3:ListBuckets");
   const state: GenericState[] = [];
@@ -49,12 +51,12 @@ export async function ListBuckets(
   } catch (err: unknown) {
     if (err instanceof S3ServiceException) {
       if (err?.$retryable) {
-        console.log("Encountered retryable error", err);
+        logger.warn("Encountered retryable error", err);
       } else {
-        console.log("Encountered unretryable error", err);
+        logger.warn("Encountered unretryable error", err);
       }
     } else {
-      console.log("Encountered unexpected error", err);
+      logger.error("Encountered unexpected error", err);
     }
   }
   getterDebug("Recording state");
@@ -70,6 +72,7 @@ export async function GetBucketTagging(
   client: S3Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("s3:GetBucketTagging");
   const state: GenericState[] = [];
@@ -100,12 +103,12 @@ export async function GetBucketTagging(
     } catch (err: unknown) {
       if (err instanceof S3ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -122,6 +125,7 @@ export async function GetBucketNotificationConfiguration(
   client: S3Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("s3:GetBucketNotificationConfiguration");
   const state: GenericState[] = [];
@@ -154,12 +158,12 @@ export async function GetBucketNotificationConfiguration(
     } catch (err: unknown) {
       if (err instanceof S3ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -176,6 +180,7 @@ export async function GetBucketWebsite(
   client: S3Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("s3:GetBucketWebsite");
   const state: GenericState[] = [];
@@ -206,12 +211,12 @@ export async function GetBucketWebsite(
     } catch (err: unknown) {
       if (err instanceof S3ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -228,6 +233,7 @@ export async function GetBucketAcl(
   client: S3Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("s3:GetBucketAcl");
   const state: GenericState[] = [];
@@ -258,12 +264,12 @@ export async function GetBucketAcl(
     } catch (err: unknown) {
       if (err instanceof S3ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }

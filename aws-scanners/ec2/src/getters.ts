@@ -17,6 +17,7 @@ import type {
   AwsContext,
   Connector,
   GenericState,
+  Logger,
   Serialized,
   State,
 } from "@infrascan/shared-types";
@@ -129,6 +130,7 @@ export async function GetManagedPrefixListEntries(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:GetManagedPrefixListEntries");
   const state: GenericState[] = [];
@@ -165,12 +167,12 @@ export async function GetManagedPrefixListEntries(
       } catch (err: unknown) {
         if (err instanceof EC2ServiceException) {
           if (err?.$retryable) {
-            console.log("Encountered retryable error", err);
+            logger.warn("Encountered retryable error", err);
           } else {
-            console.log("Encountered unretryable error", err);
+            logger.warn("Encountered unretryable error", err);
           }
         } else {
-          console.log("Encountered unexpected error", err);
+          logger.error("Encountered unexpected error", err);
         }
         pagingToken = undefined;
       }

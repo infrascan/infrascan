@@ -22,6 +22,7 @@ import type {
   Connector,
   GenericState,
   AwsContext,
+  Logger,
 } from "@infrascan/shared-types";
 import debug from "debug";
 
@@ -29,6 +30,7 @@ export async function DescribeAutoScalingGroups(
   client: AutoScalingClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("auto-scaling:DescribeAutoScalingGroups");
   const state: GenericState[] = [];
@@ -60,12 +62,12 @@ export async function DescribeAutoScalingGroups(
     } catch (err: unknown) {
       if (err instanceof AutoScalingServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -84,6 +86,7 @@ export async function DescribePolicies(
   client: AutoScalingClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("auto-scaling:DescribePolicies");
   const state: GenericState[] = [];
@@ -127,12 +130,12 @@ export async function DescribePolicies(
       } catch (err: unknown) {
         if (err instanceof AutoScalingServiceException) {
           if (err?.$retryable) {
-            console.log("Encountered retryable error", err);
+            logger.warn("Encountered retryable error", err);
           } else {
-            console.log("Encountered unretryable error", err);
+            logger.warn("Encountered unretryable error", err);
           }
         } else {
-          console.log("Encountered unexpected error", err);
+          logger.error("Encountered unexpected error", err);
         }
         pagingToken = undefined;
       }
@@ -151,6 +154,7 @@ export async function DescribeLifecycleHooks(
   client: AutoScalingClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("auto-scaling:DescribeLifecycleHooks");
   const state: GenericState[] = [];
@@ -187,12 +191,12 @@ export async function DescribeLifecycleHooks(
     } catch (err: unknown) {
       if (err instanceof AutoScalingServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }

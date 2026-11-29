@@ -34,6 +34,7 @@ import type {
   Connector,
   GenericState,
   AwsContext,
+  Logger,
 } from "@infrascan/shared-types";
 import debug from "debug";
 
@@ -41,6 +42,7 @@ export async function DescribeDBInstances(
   client: RDSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("rds:DescribeDBInstances");
   const state: GenericState[] = [];
@@ -70,12 +72,12 @@ export async function DescribeDBInstances(
     } catch (err: unknown) {
       if (err instanceof RDSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -94,6 +96,7 @@ export async function DescribeDBClusters(
   client: RDSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("rds:DescribeDBClusters");
   const state: GenericState[] = [];
@@ -123,12 +126,12 @@ export async function DescribeDBClusters(
     } catch (err: unknown) {
       if (err instanceof RDSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -147,6 +150,7 @@ export async function DescribeDBSubnetGroups(
   client: RDSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("rds:DescribeDBSubnetGroups");
   const state: GenericState[] = [];
@@ -178,12 +182,12 @@ export async function DescribeDBSubnetGroups(
     } catch (err: unknown) {
       if (err instanceof RDSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -202,6 +206,7 @@ export async function DescribeDBProxies(
   client: RDSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("rds:DescribeDBProxies");
   const state: GenericState[] = [];
@@ -231,12 +236,12 @@ export async function DescribeDBProxies(
     } catch (err: unknown) {
       if (err instanceof RDSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -255,6 +260,7 @@ export async function DescribeDBProxyTargets(
   client: RDSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("rds:DescribeDBProxyTargets");
   const state: GenericState[] = [];
@@ -299,12 +305,12 @@ export async function DescribeDBProxyTargets(
       } catch (err: unknown) {
         if (err instanceof RDSServiceException) {
           if (err?.$retryable) {
-            console.log("Encountered retryable error", err);
+            logger.warn("Encountered retryable error", err);
           } else {
-            console.log("Encountered unretryable error", err);
+            logger.warn("Encountered unretryable error", err);
           }
         } else {
-          console.log("Encountered unexpected error", err);
+          logger.error("Encountered unexpected error", err);
         }
         pagingToken = undefined;
       }
@@ -324,6 +330,7 @@ export async function DescribeGlobalClusters(
   client: RDSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("rds:DescribeGlobalClusters");
   const state: GenericState[] = [];
@@ -355,12 +362,12 @@ export async function DescribeGlobalClusters(
     } catch (err: unknown) {
       if (err instanceof RDSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }

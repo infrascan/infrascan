@@ -35,6 +35,7 @@ import type {
   Connector,
   GenericState,
   AwsContext,
+  Logger,
   EntityRoleData,
 } from "@infrascan/shared-types";
 import debug from "debug";
@@ -43,6 +44,7 @@ export async function ListEventBuses(
   client: EventBridgeClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("eventbridge:ListEventBuses");
   const state: GenericState[] = [];
@@ -72,12 +74,12 @@ export async function ListEventBuses(
     } catch (err: unknown) {
       if (err instanceof EventBridgeServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -95,6 +97,7 @@ export async function DescribeEventBus(
   client: EventBridgeClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("eventbridge:DescribeEventBus");
   const state: GenericState[] = [];
@@ -128,12 +131,12 @@ export async function DescribeEventBus(
     } catch (err: unknown) {
       if (err instanceof EventBridgeServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -151,6 +154,7 @@ export async function ListRules(
   client: EventBridgeClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("eventbridge:ListRules");
   const state: GenericState[] = [];
@@ -193,12 +197,12 @@ export async function ListRules(
       } catch (err: unknown) {
         if (err instanceof EventBridgeServiceException) {
           if (err?.$retryable) {
-            console.log("Encountered retryable error", err);
+            logger.warn("Encountered retryable error", err);
           } else {
-            console.log("Encountered unretryable error", err);
+            logger.warn("Encountered unretryable error", err);
           }
         } else {
-          console.log("Encountered unexpected error", err);
+          logger.error("Encountered unexpected error", err);
         }
         pagingToken = undefined;
       }
@@ -218,6 +222,7 @@ export async function ListApiDestinations(
   client: EventBridgeClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("eventbridge:ListApiDestinations");
   const state: GenericState[] = [];
@@ -247,12 +252,12 @@ export async function ListApiDestinations(
     } catch (err: unknown) {
       if (err instanceof EventBridgeServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -271,6 +276,7 @@ export async function ListConnections(
   client: EventBridgeClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("eventbridge:ListConnections");
   const state: GenericState[] = [];
@@ -300,12 +306,12 @@ export async function ListConnections(
     } catch (err: unknown) {
       if (err instanceof EventBridgeServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }

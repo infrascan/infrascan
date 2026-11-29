@@ -22,6 +22,7 @@ import type {
   Connector,
   GenericState,
   AwsContext,
+  Logger,
   EntityRoleData,
 } from "@infrascan/shared-types";
 import debug from "debug";
@@ -30,6 +31,7 @@ export async function ListFunctions(
   client: LambdaClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("lambda:ListFunctions");
   const state: GenericState[] = [];
@@ -59,12 +61,12 @@ export async function ListFunctions(
     } catch (err: unknown) {
       if (err instanceof LambdaServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -82,6 +84,7 @@ export async function GetFunction(
   client: LambdaClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("lambda:GetFunction");
   const state: GenericState[] = [];
@@ -115,12 +118,12 @@ export async function GetFunction(
     } catch (err: unknown) {
       if (err instanceof LambdaServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -138,6 +141,7 @@ export async function ListEventSourceMappings(
   client: LambdaClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("lambda:ListEventSourceMappings");
   const state: GenericState[] = [];
@@ -182,12 +186,12 @@ export async function ListEventSourceMappings(
       } catch (err: unknown) {
         if (err instanceof LambdaServiceException) {
           if (err?.$retryable) {
-            console.log("Encountered retryable error", err);
+            logger.warn("Encountered retryable error", err);
           } else {
-            console.log("Encountered unretryable error", err);
+            logger.warn("Encountered unretryable error", err);
           }
         } else {
-          console.log("Encountered unexpected error", err);
+          logger.error("Encountered unexpected error", err);
         }
         pagingToken = undefined;
       }

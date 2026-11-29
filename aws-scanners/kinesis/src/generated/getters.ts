@@ -16,6 +16,7 @@ import type {
   Connector,
   GenericState,
   AwsContext,
+  Logger,
 } from "@infrascan/shared-types";
 import debug from "debug";
 
@@ -23,6 +24,7 @@ export async function ListStreams(
   client: KinesisClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("kinesis:ListStreams");
   const state: GenericState[] = [];
@@ -52,12 +54,12 @@ export async function ListStreams(
     } catch (err: unknown) {
       if (err instanceof KinesisServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -75,6 +77,7 @@ export async function DescribeStreamSummary(
   client: KinesisClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("kinesis:DescribeStreamSummary");
   const state: GenericState[] = [];
@@ -108,12 +111,12 @@ export async function DescribeStreamSummary(
     } catch (err: unknown) {
       if (err instanceof KinesisServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -131,6 +134,7 @@ export async function ListStreamConsumers(
   client: KinesisClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("kinesis:ListStreamConsumers");
   const state: GenericState[] = [];
@@ -173,12 +177,12 @@ export async function ListStreamConsumers(
       } catch (err: unknown) {
         if (err instanceof KinesisServiceException) {
           if (err?.$retryable) {
-            console.log("Encountered retryable error", err);
+            logger.warn("Encountered retryable error", err);
           } else {
-            console.log("Encountered unretryable error", err);
+            logger.warn("Encountered unretryable error", err);
           }
         } else {
-          console.log("Encountered unexpected error", err);
+          logger.error("Encountered unexpected error", err);
         }
         pagingToken = undefined;
       }

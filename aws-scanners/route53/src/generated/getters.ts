@@ -13,6 +13,7 @@ import type {
   Connector,
   GenericState,
   AwsContext,
+  Logger,
 } from "@infrascan/shared-types";
 import debug from "debug";
 
@@ -20,6 +21,7 @@ export async function ListHostedZonesByName(
   client: Route53Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("route-53:ListHostedZonesByName");
   const state: GenericState[] = [];
@@ -40,12 +42,12 @@ export async function ListHostedZonesByName(
   } catch (err: unknown) {
     if (err instanceof Route53ServiceException) {
       if (err?.$retryable) {
-        console.log("Encountered retryable error", err);
+        logger.warn("Encountered retryable error", err);
       } else {
-        console.log("Encountered unretryable error", err);
+        logger.warn("Encountered unretryable error", err);
       }
     } else {
-      console.log("Encountered unexpected error", err);
+      logger.error("Encountered unexpected error", err);
     }
   }
   getterDebug("Recording state");
@@ -61,6 +63,7 @@ export async function ListResourceRecordSets(
   client: Route53Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("route-53:ListResourceRecordSets");
   const state: GenericState[] = [];
@@ -96,12 +99,12 @@ export async function ListResourceRecordSets(
     } catch (err: unknown) {
       if (err instanceof Route53ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
