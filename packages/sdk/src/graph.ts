@@ -9,6 +9,7 @@ import type {
   SelectedEdge,
   Graph,
   BaseState,
+  Logger,
 } from "@infrascan/shared-types";
 import { IAMStorage } from "./aws/helpers/iam";
 import type { ScanMetadata } from "./scan";
@@ -104,6 +105,7 @@ export function buildRegionNode(account: string, region: string): BaseState {
 export function addNodeToGraphUnchecked<T extends BaseState>(
   graph: Graph,
   node: T,
+  logger: Logger = console,
 ) {
   try {
     graph.addNode(node);
@@ -111,11 +113,11 @@ export function addNodeToGraphUnchecked<T extends BaseState>(
     if (err instanceof NodeConflictError) {
       graphDebug(err.message);
     } else if (err instanceof Error) {
-      console.warn(
+      logger.warn(
         `An error occurred while inserting node ${node.$graph.id} into graph. ${err.message}`,
       );
     } else {
-      console.warn(
+      logger.warn(
         `An unexpected error occurred while inserting node ${node.$graph.id} into graph.`,
       );
     }
@@ -127,7 +129,11 @@ export function addNodeToGraphUnchecked<T extends BaseState>(
  * @param graph The in-memory graph
  * @param edge The edge to insert into the graph
  */
-export function addEdgeToGraphUnchecked(graph: Graph, edge: SelectedEdge) {
+export function addEdgeToGraphUnchecked(
+  graph: Graph,
+  edge: SelectedEdge,
+  logger: Logger = console,
+) {
   try {
     graph.addEdge({
       source: edge.source,
@@ -138,11 +144,11 @@ export function addEdgeToGraphUnchecked(graph: Graph, edge: SelectedEdge) {
     if (err instanceof EdgeConflictError) {
       graphDebug(err.message);
     } else if (err instanceof Error) {
-      console.warn(
+      logger.warn(
         `An error occurred while inserting edge ${edge.source}-${edge.target} into graph. ${err.message}`,
       );
     } else {
-      console.error(
+      logger.error(
         `An unexpected error occurred while inserting edge ${edge.source}-${edge.target} into graph.`,
       );
     }
@@ -204,6 +210,7 @@ export function getStatementsForRole(role: StoredRole) {
 export async function resolveResourceGlob(
   resourceArnFromPolicy: string,
   nodesMap: ServiceNodesMap,
+  logger: Logger = console,
 ): Promise<string[]> {
   if (resourceArnFromPolicy === "*") {
     // TODO: use actions to infer which resources are impacted by a wildcard
@@ -214,12 +221,12 @@ export async function resolveResourceGlob(
     resourceArnFromPolicy,
   )?.toLowerCase();
   if (resourceService == null) {
-    console.warn("Failed to parse service from resource arn");
+    logger.warn("Failed to parse service from resource arn");
     return [];
   }
 
   if (nodesMap[resourceService] == null) {
-    console.warn("Unsupported service found in role policy", resourceService);
+    logger.warn("Unsupported service found in role policy", resourceService);
     return [];
   }
 
@@ -249,6 +256,7 @@ export type EdgeResource = {
 export async function generateEdgesForPolicyStatements(
   policyStatements: PolicyStatement[],
   nodesMap: ServiceNodesMap,
+  logger: Logger = console,
 ): Promise<EdgeResource[]> {
   let resources: EdgeResource[] = [];
   for (const { label, statements } of policyStatements) {
@@ -262,6 +270,7 @@ export async function generateEdgesForPolicyStatements(
           const resolvedResources = await resolveResourceGlob(
             resourceGlobs,
             nodesMap,
+            logger,
           );
           const formattedResources = resolvedResources.map((node) => ({
             label,
@@ -271,7 +280,11 @@ export async function generateEdgesForPolicyStatements(
           resources = resources.concat(formattedResources);
         }
       } else {
-        const matchedResources = await resolveResourceGlob(Resource, nodesMap);
+        const matchedResources = await resolveResourceGlob(
+          Resource,
+          nodesMap,
+          logger,
+        );
         const formattedResources = matchedResources.map((node) => ({
           label,
           node,
@@ -296,10 +309,11 @@ export async function generateEdgesForRole(
   arn: string,
   executor: string,
   nodesMap: ServiceNodesMap,
+  logger: Logger = console,
 ): Promise<SelectedEdge[]> {
   const iamRole = iamStorage.getRole(arn);
   if (iamRole == null) {
-    console.warn("Unknown role arn given to generate edges");
+    logger.warn("Unknown role arn given to generate edges");
     return [];
   }
   // Get role's policy statements
@@ -308,11 +322,15 @@ export async function generateEdgesForRole(
 
   // Compute edges for inline policy statements
   const effectedResourcesForInlineStatements =
-    await generateEdgesForPolicyStatements(inlineStatements, nodesMap);
+    await generateEdgesForPolicyStatements(inlineStatements, nodesMap, logger);
 
   // Compute edges for attached policy statements
   const effectedResourcesForAttachedStatements =
-    await generateEdgesForPolicyStatements(attachedStatements, nodesMap);
+    await generateEdgesForPolicyStatements(
+      attachedStatements,
+      nodesMap,
+      logger,
+    );
 
   // Iterate over the computed edges and format them
   return effectedResourcesForInlineStatements
