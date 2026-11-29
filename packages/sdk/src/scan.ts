@@ -11,6 +11,7 @@ import type {
   AwsContext,
   Connector,
   ServiceModule,
+  Logger,
 } from "@infrascan/shared-types";
 import { IAMStorage, scanIamRole } from "./aws/helpers/iam";
 
@@ -141,6 +142,7 @@ export async function scanService(
   iamClient: IAM,
   context: AwsContext,
   retryStrategy?: RetryStrategy,
+  logger: Logger = console,
 ): Promise<void> {
   const serviceClient = serviceScanner.getClient(
     credentials,
@@ -148,16 +150,17 @@ export async function scanService(
     retryStrategy ?? new AdaptiveRetryStrategy(async () => 5),
   );
   for (const scannerFn of serviceScanner.getters) {
-    await scannerFn(serviceClient, connector, context);
+    await scannerFn(serviceClient, connector, context, logger);
   }
   if (serviceScanner.getIamRoles != null) {
     const iamRoles = await serviceScanner.getIamRoles(connector);
     for (const { roleArn } of iamRoles) {
       await scanIamRole(iamStorage, iamClient, roleArn).catch((err) => {
-        console.error("An error occurred while scanning role:", roleArn);
-        if (err instanceof Error) {
-          console.error(err.message);
-        }
+        logger.error(
+          "An error occurred while scanning role:",
+          roleArn,
+          err instanceof Error ? err.message : err,
+        );
       });
     }
   }

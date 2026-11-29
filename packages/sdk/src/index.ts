@@ -5,6 +5,7 @@ import type {
   GraphPluginEvents,
   GraphPlugin,
   GraphSerializer,
+  Logger,
   SelectedEdge,
 } from "@infrascan/shared-types";
 import { Graph, generateNodesFromEntity } from "@infrascan/core";
@@ -119,7 +120,8 @@ export default class Infrascan {
    * });
    * ```
    *
-   * Pass `opts.onProgress` to be notified as each region and service is scanned (see {@link ScanProgressEvent}).
+   * Pass `opts.onProgress` to be notified as each region and service is scanned (see {@link ScanProgressEvent}),
+   * and `opts.logger` to receive the scan's log messages instead of `console`.
    */
   async performScan(
     credentialProvider: ScanCredentialProvider,
@@ -129,9 +131,11 @@ export default class Infrascan {
       defaultRegion?: string | undefined;
       retryStrategy?: RetryStrategy;
       onProgress?: ScanProgressListener;
+      logger?: Logger;
     },
   ): Promise<ScanMetadata> {
     const defaultRegion = opts?.defaultRegion ?? AWS_DEFAULT_REGION;
+    const logger = opts?.logger ?? console;
     const emitProgress: ScanProgressListener = opts?.onProgress ?? (() => {});
     const credentials = await resolveCredentialsFromProvider(
       credentialProvider,
@@ -177,7 +181,7 @@ export default class Infrascan {
       serviceIndex,
       [serviceName, serviceScanner],
     ] of globalServiceEntries.entries()) {
-      console.log(`Beginning global scan of ${serviceName}`);
+      logger.info(`Beginning global scan of ${serviceName}`);
       const globalProgress = {
         scope: "global",
         account: scanContext.account,
@@ -195,6 +199,7 @@ export default class Infrascan {
         iamClient,
         scanContext,
         opts?.retryStrategy,
+        logger,
       );
       emitProgress({ type: "service-complete", ...globalProgress });
     }
@@ -218,12 +223,12 @@ export default class Infrascan {
         region,
       );
 
-      console.log(`Beginning scan of ${region}`);
+      logger.info(`Beginning scan of ${region}`);
       for (const [
         serviceIndex,
         [serviceName, serviceScanner],
       ] of regionalServiceEntries.entries()) {
-        console.log(`Beginning scan of ${serviceName} in ${region}`);
+        logger.info(`Beginning scan of ${serviceName} in ${region}`);
         const regionalProgress = {
           scope: "regional",
           account: scanContext.account,
@@ -242,12 +247,14 @@ export default class Infrascan {
           iamStorage,
           iamClient,
           scanContext,
+          undefined,
+          logger,
         );
         emitProgress({ type: "service-complete", ...regionalProgress });
-        console.log(`Completed scan of ${serviceName} in ${region}`);
+        logger.info(`Completed scan of ${serviceName} in ${region}`);
       }
       scanMetadata.regions.push(region);
-      console.log(`Completed scan of ${region}`);
+      logger.info(`Completed scan of ${region}`);
     }
 
     await connector.onServiceScanCompleteCallback(
@@ -258,7 +265,7 @@ export default class Infrascan {
       iamStorage.getAllRoles(),
     );
 
-    console.log(`Completed scan of ${scanContext.account}`);
+    logger.info(`Completed scan of ${scanContext.account}`);
     emitProgress({
       type: "account-complete",
       account: scanContext.account,
@@ -288,12 +295,16 @@ export default class Infrascan {
    *  console.error("Failed to create graph", err);
    * });
    * ```
+   *
+   * Pass `opts.logger` to receive log messages produced while building the graph instead of `console`.
    */
   async generateGraph<T>(
     scanMetadata: ScanMetadata | ScanMetadata[],
     connector: Connector,
     graphSerializer: GraphSerializer<T>,
+    opts?: { logger?: Logger },
   ): Promise<T> {
+    const logger = opts?.logger ?? console;
     const serviceNodeMap: ServiceNodesMap = {};
     const graph = Graph();
 
@@ -311,11 +322,11 @@ export default class Infrascan {
     for (const { account, regions, defaultRegion } of metadataList) {
       const context = { account, region: defaultRegion };
       const accountNode = buildAccountNode(account);
-      addNodeToGraphUnchecked(graph, accountNode);
+      addNodeToGraphUnchecked(graph, accountNode, logger);
 
       for (const serviceScanner of globalServiceEntries) {
         const serviceNodeIds: string[] = [];
-        console.log(`Getting Nodes: ${serviceScanner.service}`);
+        logger.info(`Getting Nodes: ${serviceScanner.service}`);
         for (const graphableEntity of serviceScanner.entities ?? []) {
           const nodeProducer = generateNodesFromEntity(
             connector,
@@ -323,7 +334,7 @@ export default class Infrascan {
             graphableEntity,
           );
           for await (const node of nodeProducer) {
-            addNodeToGraphUnchecked(graph, node);
+            addNodeToGraphUnchecked(graph, node, logger);
             serviceNodeIds.push(node.$graph.id);
             serviceNodeMap[
               serviceScanner.arnLabel ?? serviceScanner.service.toLowerCase()
@@ -331,7 +342,7 @@ export default class Infrascan {
           }
         }
         for (const { id, handler } of this.pluginRegistry.onServiceComplete) {
-          console.log(`Running ${id} onServiceComplete`);
+          logger.debug(`Running ${id} onServiceComplete`);
           await handler(graph, serviceScanner.service, context);
         }
       }
@@ -340,9 +351,9 @@ export default class Infrascan {
         context.region = region;
         const regionalServiceNodeIds: string[] = [];
         const regionNode = buildRegionNode(account, region);
-        addNodeToGraphUnchecked(graph, regionNode);
+        addNodeToGraphUnchecked(graph, regionNode, logger);
         for (const regionalServiceScanner of regionalServiceEntries) {
-          console.log(`Getting Nodes: ${regionalServiceScanner.service}`);
+          logger.info(`Getting Nodes: ${regionalServiceScanner.service}`);
           const regionalEntities = regionalServiceScanner.entities ?? [];
           for (const regionalServiceEntity of regionalEntities) {
             const nodeProducer = generateNodesFromEntity(
@@ -351,7 +362,7 @@ export default class Infrascan {
               regionalServiceEntity,
             );
             for await (const node of nodeProducer) {
-              addNodeToGraphUnchecked(graph, node);
+              addNodeToGraphUnchecked(graph, node, logger);
               regionalServiceNodeIds.push(node.$graph.id);
             }
           }
@@ -366,19 +377,19 @@ export default class Infrascan {
           serviceNodeMap[serviceLabel].push(...regionalServiceNodeIds);
 
           for (const { id, handler } of this.pluginRegistry.onServiceComplete) {
-            console.log(`Running ${id} onServiceComplete`);
+            logger.debug(`Running ${id} onServiceComplete`);
             await handler(graph, regionalServiceScanner.service, context);
           }
         }
 
         for (const { id, handler } of this.pluginRegistry.onRegionComplete) {
-          console.log(`Running ${id} onRegionComplete`);
+          logger.debug(`Running ${id} onRegionComplete`);
           await handler(graph, context);
         }
       }
 
       for (const { id, handler } of this.pluginRegistry.onAccountComplete) {
-        console.log(`Running ${id} onAccountComplete`);
+        logger.debug(`Running ${id} onAccountComplete`);
         await handler(graph, context);
       }
     }
@@ -387,16 +398,21 @@ export default class Infrascan {
     const allServices = globalServiceEntries.concat(regionalServiceEntries);
     for (const scanner of allServices) {
       if (scanner.getEdges != null) {
-        console.log(`Getting Edges: ${scanner.service}`);
-        const scannerEdges: SelectedEdge[] = await scanner.getEdges(connector);
-        scannerEdges.forEach((edge) => addEdgeToGraphUnchecked(graph, edge));
+        logger.info(`Getting Edges: ${scanner.service}`);
+        const scannerEdges: SelectedEdge[] = await scanner.getEdges(
+          connector,
+          logger,
+        );
+        scannerEdges.forEach((edge) =>
+          addEdgeToGraphUnchecked(graph, edge, logger),
+        );
       }
     }
 
     // Generate edges based on IAM Permissions
     for (const scanner of allServices) {
       if (scanner.getIamRoles != null) {
-        console.log(`Getting Role Edges: ${scanner.service}`);
+        logger.info(`Getting Role Edges: ${scanner.service}`);
         const resolvedRoles = await scanner.getIamRoles(connector);
         for (const { roleArn, executor } of resolvedRoles) {
           const roleEdges: SelectedEdge[] = await generateEdgesForRole(
@@ -404,14 +420,17 @@ export default class Infrascan {
             roleArn,
             executor,
             serviceNodeMap,
+            logger,
           );
-          roleEdges.forEach((edge) => addEdgeToGraphUnchecked(graph, edge));
+          roleEdges.forEach((edge) =>
+            addEdgeToGraphUnchecked(graph, edge, logger),
+          );
         }
       }
     }
 
     for (const { id, handler } of this.pluginRegistry.onGraphComplete) {
-      console.log(`Running ${id} onGraphComplete`);
+      logger.debug(`Running ${id} onGraphComplete`);
       await handler(graph);
     }
 
@@ -419,6 +438,7 @@ export default class Infrascan {
   }
 }
 
+export type { Logger } from "@infrascan/shared-types";
 export type {
   ScanMetadata,
   CredentialProviderFactory,
