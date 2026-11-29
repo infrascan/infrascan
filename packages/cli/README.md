@@ -18,7 +18,13 @@ The `quickstart` command scans a single account and generates both graphs in one
 infrascan quickstart
 ```
 
-Credentials and regions are given as flags, which mirror the `profile` and `roleToAssume` keys of the scan config file:
+When run in a terminal, it prompts for anything you didn't pass as a flag:
+
+1. Where to load credentials from: environment variables, a profile from your AWS config/credentials files, an IAM role to assume, or the default credential provider chain.
+2. Which profile to use (when using a profile).
+3. Which regions to scan. The default region from your AWS config is preselected.
+
+Credentials and regions can also be given as flags, which mirror the `profile` and `roleToAssume` keys of the scan config file:
 
 ```sh
 infrascan quickstart --profile staging --region eu-west-1 --region us-east-1
@@ -26,7 +32,7 @@ infrascan quickstart --role-to-assume arn:aws:iam::000000000000:role/InfrascanRe
 infrascan quickstart --credential-source env --region eu-west-1
 ```
 
-Anything not given falls back to the default credential provider chain and the default region from your AWS config.
+Outside of a terminal (e.g. in CI), anything not given falls back to the default credential provider chain and the default region.
 
 While scanning, a single status line shows which service is being scanned in which region. Verbose output from the scan is written to `quickstart.log` in the output directory instead of the terminal. Once complete, the output directory contains the files below. By default it's a new temporary directory, so the raw scan state doesn't build up in your working directory; its path is printed at the end of the run. Pass `--output` to keep the results somewhere else.
 

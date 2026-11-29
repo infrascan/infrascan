@@ -7,10 +7,16 @@ import {
   CommandLineStringListParameter,
   CommandLineStringParameter,
 } from "@rushstack/ts-command-line";
+import { STSClient, GetCallerIdentityCommand } from "@aws-sdk/client-sts";
+import { EC2Client, DescribeRegionsCommand } from "@aws-sdk/client-ec2";
 import { loadSharedConfigFiles } from "@smithy/shared-ini-file-loader";
+import type { SharedConfigFiles } from "@smithy/types";
 import buildFsConnector from "@infrascan/fs-connector";
 import Infrascan from "@infrascan/sdk";
-import type { ScanProgressEvent } from "@infrascan/sdk";
+import type {
+  CredentialProviderFactory,
+  ScanProgressEvent,
+} from "@infrascan/sdk";
 import { serializeGraph as serializeVisualGraph } from "@infrascan/cytoscape-serializer";
 import { serializeGraph as serializeInformationalGraph } from "@infrascan/informational-serializer";
 import { getDefaultRegion } from "../config";
@@ -20,8 +26,18 @@ import {
   CredentialSourceKind,
   describeCredentialSource,
   hasEnvCredentials,
+  listProfiles,
   resolveCredentialProvider,
 } from "../credentials";
+import {
+  canPrompt,
+  isPromptCancelled,
+  promptCredentialSource,
+  promptProfile,
+  promptRegions,
+  promptRegionsFreeform,
+  promptRoleArn,
+} from "../prompts";
 import { ProgressLine, createStreamLogger, formatDuration } from "../progress";
 import {
   GRAPH_FILE,
@@ -53,6 +69,30 @@ function errorMessage(err: unknown): string {
 function displayPath(path: string): string {
   const relativePath = relative(process.cwd(), path);
   return relativePath.startsWith("..") ? path : `./${relativePath}`;
+}
+
+async function getCallerArn(
+  credentials: CredentialProviderFactory,
+  region: string,
+): Promise<string | undefined> {
+  const sts = new STSClient({ region, credentials: await credentials(region) });
+  const { Arn } = await sts.send(new GetCallerIdentityCommand({}));
+  return Arn;
+}
+
+/**
+ * Lists the regions enabled for the account (excludes opt-in regions which haven't been enabled).
+ */
+async function listEnabledRegions(
+  credentials: CredentialProviderFactory,
+  region: string,
+): Promise<string[]> {
+  const ec2 = new EC2Client({ region, credentials: await credentials(region) });
+  const { Regions } = await ec2.send(new DescribeRegionsCommand({}));
+  return (Regions ?? [])
+    .map(({ RegionName }) => RegionName)
+    .filter((name): name is string => name != null)
+    .sort();
 }
 
 /**
@@ -121,7 +161,8 @@ export default class QuickstartCmd extends CommandLineAction {
       summary: "Scans an AWS account and graphs it in one step",
       documentation:
         "Scans a single AWS account and generates both a visual (cytoscape) graph and an informational graph from the result.\n\n" +
-        "Credentials and regions can be given as flags. Without them, the default credential provider chain and the default region from your AWS config are used.",
+        "Credentials and regions can be given as flags. Anything not given is prompted for when running in a terminal. " +
+        "Outside of a terminal, the default credential provider chain and the default region from your AWS config are used.",
     });
     this.infrascanClient = infrascanClient;
   }
@@ -167,7 +208,7 @@ export default class QuickstartCmd extends CommandLineAction {
     let defaultRegion: string;
     let regions: string[];
     try {
-      credentialSource = this.#resolveCredentialSource();
+      credentialSource = await this.#resolveCredentialSource(awsConfig);
       defaultRegion =
         getDefaultRegion(
           awsConfig?.configFile,
@@ -175,8 +216,12 @@ export default class QuickstartCmd extends CommandLineAction {
             ? credentialSource.profile
             : undefined,
         ) ?? FALLBACK_REGION;
-      regions = this.#resolveRegions(defaultRegion);
+      regions = await this.#resolveRegions(credentialSource, defaultRegion);
     } catch (err) {
+      if (isPromptCancelled(err)) {
+        process.exitCode = 130;
+        return;
+      }
       if (err instanceof Error && err.name === USAGE_ERROR) {
         console.error(`✖ ${err.message}`);
         process.exitCode = 1;
@@ -188,7 +233,9 @@ export default class QuickstartCmd extends CommandLineAction {
     await this.#scanAndGraph(credentialSource, defaultRegion, regions);
   }
 
-  #resolveCredentialSource(): CredentialSource {
+  async #resolveCredentialSource(
+    awsConfig?: SharedConfigFiles,
+  ): Promise<CredentialSource> {
     const profile = this.#profile.value;
     const roleToAssume = this.#roleToAssume.value;
     const explicitSource = this.#credentialSource.value as
@@ -214,20 +261,46 @@ export default class QuickstartCmd extends CommandLineAction {
       );
     }
 
-    const kind = explicitSource ?? impliedSource ?? "default";
+    const profiles = listProfiles(awsConfig);
+    let kind = explicitSource ?? impliedSource;
+    if (kind == null) {
+      if (!canPrompt()) {
+        return { kind: "default" };
+      }
+      kind = await promptCredentialSource({
+        envCredentialsAvailable: hasEnvCredentials(),
+        profiles,
+      });
+    }
+
     switch (kind) {
-      case "profile":
-        if (!profile) {
-          throw usageError("--credential-source profile requires --profile.");
+      case "profile": {
+        if (profile) {
+          return { kind, profile };
         }
-        return { kind, profile };
-      case "role":
-        if (!roleToAssume) {
+        if (!canPrompt()) {
           throw usageError(
-            "--credential-source role requires --role-to-assume.",
+            "--credential-source profile requires --profile when not running in a terminal.",
           );
         }
-        return { kind, roleToAssume };
+        if (profiles.length === 0) {
+          throw usageError(
+            "No profiles found in your AWS config or credentials files.",
+          );
+        }
+        return { kind, profile: await promptProfile(profiles, awsConfig) };
+      }
+      case "role": {
+        if (roleToAssume) {
+          return { kind, roleToAssume };
+        }
+        if (!canPrompt()) {
+          throw usageError(
+            "--credential-source role requires --role-to-assume when not running in a terminal.",
+          );
+        }
+        return { kind, roleToAssume: await promptRoleArn() };
+      }
       case "env":
         if (!hasEnvCredentials()) {
           throw usageError(
@@ -240,10 +313,49 @@ export default class QuickstartCmd extends CommandLineAction {
     }
   }
 
-  #resolveRegions(defaultRegion: string): string[] {
-    return this.#regions.values.length > 0
-      ? [...this.#regions.values]
-      : [defaultRegion];
+  async #resolveRegions(
+    credentialSource: CredentialSource,
+    defaultRegion: string,
+  ): Promise<string[]> {
+    if (this.#regions.values.length > 0) {
+      return [...this.#regions.values];
+    }
+    if (!canPrompt()) {
+      return [defaultRegion];
+    }
+
+    // Check the credentials work before asking anything else, and use them to find the account's regions.
+    const credentials = resolveCredentialProvider(
+      credentialSource,
+      ROLE_SESSION_NAME,
+    );
+    const progress = new ProgressLine();
+    progress.update(
+      `Checking credentials (${describeCredentialSource(credentialSource)})…`,
+    );
+    try {
+      const callerArn = await getCallerArn(credentials, defaultRegion);
+      progress.succeed(`Authenticated as ${callerArn}`);
+    } catch (err) {
+      progress.fail(
+        `Could not authenticate using ${describeCredentialSource(
+          credentialSource,
+        )}`,
+      );
+      throw usageError(errorMessage(err));
+    }
+
+    progress.update("Listing regions…");
+    const availableRegions = await listEnabledRegions(
+      credentials,
+      defaultRegion,
+    ).catch(() => []);
+    progress.stop();
+
+    if (availableRegions.length === 0) {
+      return promptRegionsFreeform(defaultRegion);
+    }
+    return promptRegions(availableRegions, defaultRegion);
   }
 
   async #scanAndGraph(
