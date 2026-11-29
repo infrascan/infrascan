@@ -81,10 +81,22 @@ type ClientBuilder<T, P extends Provider> = (
   retryStrategy?: RetryStrategy | RetryStrategyV2,
 ) => T;
 
+/**
+ * Receives the messages logged while scanning and graphing. The global `console` satisfies this interface,
+ * and is used when no logger is given.
+ */
+export interface Logger {
+  debug(...args: unknown[]): void;
+  info(...args: unknown[]): void;
+  warn(...args: unknown[]): void;
+  error(...args: unknown[]): void;
+}
+
 type GetterFn<T, P extends Provider> = (
   client: T,
   stateConnector: Connector,
   context: ProviderContextMap[P],
+  logger?: Logger,
 ) => Promise<void>;
 
 type GetNodeFn<T extends Provider> = (
@@ -92,7 +104,10 @@ type GetNodeFn<T extends Provider> = (
   context: ProviderContextMap[T],
 ) => Promise<SelectedNode[]>;
 
-type GetEdgeFn = (stateConnector: Connector) => Promise<SelectedEdge[]>;
+type GetEdgeFn = (
+  stateConnector: Connector,
+  logger?: Logger,
+) => Promise<SelectedEdge[]>;
 
 export type Provider = "aws";
 

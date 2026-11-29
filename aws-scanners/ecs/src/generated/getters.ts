@@ -31,6 +31,7 @@ import type {
   Connector,
   GenericState,
   AwsContext,
+  Logger,
   EntityRoleData,
 } from "@infrascan/shared-types";
 import debug from "debug";
@@ -39,6 +40,7 @@ export async function ListClusters(
   client: ECSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ecs:ListClusters");
   const state: GenericState[] = [];
@@ -59,12 +61,12 @@ export async function ListClusters(
   } catch (err: unknown) {
     if (err instanceof ECSServiceException) {
       if (err?.$retryable) {
-        console.log("Encountered retryable error", err);
+        logger.warn("Encountered retryable error", err);
       } else {
-        console.log("Encountered unretryable error", err);
+        logger.warn("Encountered unretryable error", err);
       }
     } else {
-      console.log("Encountered unexpected error", err);
+      logger.error("Encountered unexpected error", err);
     }
   }
   getterDebug("Recording state");
@@ -80,6 +82,7 @@ export async function DescribeClusters(
   client: ECSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ecs:DescribeClusters");
   const state: GenericState[] = [];
@@ -123,12 +126,12 @@ export async function DescribeClusters(
     } catch (err: unknown) {
       if (err instanceof ECSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -145,6 +148,7 @@ export async function ListServices(
   client: ECSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ecs:ListServices");
   const state: GenericState[] = [];
@@ -176,12 +180,12 @@ export async function ListServices(
     } catch (err: unknown) {
       if (err instanceof ECSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -198,6 +202,7 @@ export async function DescribeServices(
   client: ECSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ecs:DescribeServices");
   const state: GenericState[] = [];
@@ -233,12 +238,12 @@ export async function DescribeServices(
     } catch (err: unknown) {
       if (err instanceof ECSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -255,6 +260,7 @@ export async function ListTasks(
   client: ECSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ecs:ListTasks");
   const state: GenericState[] = [];
@@ -285,12 +291,12 @@ export async function ListTasks(
     } catch (err: unknown) {
       if (err instanceof ECSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -307,6 +313,7 @@ export async function DescribeTasks(
   client: ECSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ecs:DescribeTasks");
   const state: GenericState[] = [];
@@ -341,12 +348,12 @@ export async function DescribeTasks(
     } catch (err: unknown) {
       if (err instanceof ECSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -363,6 +370,7 @@ export async function DescribeTaskDefinition(
   client: ECSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ecs:DescribeTaskDefinition");
   const state: GenericState[] = [];
@@ -399,12 +407,12 @@ export async function DescribeTaskDefinition(
     } catch (err: unknown) {
       if (err instanceof ECSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }

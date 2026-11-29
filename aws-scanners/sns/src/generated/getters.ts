@@ -19,6 +19,7 @@ import type {
   Connector,
   GenericState,
   AwsContext,
+  Logger,
 } from "@infrascan/shared-types";
 import debug from "debug";
 
@@ -26,6 +27,7 @@ export async function ListTopics(
   client: SNSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("sns:ListTopics");
   const state: GenericState[] = [];
@@ -46,12 +48,12 @@ export async function ListTopics(
   } catch (err: unknown) {
     if (err instanceof SNSServiceException) {
       if (err?.$retryable) {
-        console.log("Encountered retryable error", err);
+        logger.warn("Encountered retryable error", err);
       } else {
-        console.log("Encountered unretryable error", err);
+        logger.warn("Encountered unretryable error", err);
       }
     } else {
-      console.log("Encountered unexpected error", err);
+      logger.error("Encountered unexpected error", err);
     }
   }
   getterDebug("Recording state");
@@ -67,6 +69,7 @@ export async function GetTopicAttributes(
   client: SNSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("sns:GetTopicAttributes");
   const state: GenericState[] = [];
@@ -100,12 +103,12 @@ export async function GetTopicAttributes(
     } catch (err: unknown) {
       if (err instanceof SNSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -122,6 +125,7 @@ export async function ListSubscriptionsByTopic(
   client: SNSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("sns:ListSubscriptionsByTopic");
   const state: GenericState[] = [];
@@ -157,12 +161,12 @@ export async function ListSubscriptionsByTopic(
     } catch (err: unknown) {
       if (err instanceof SNSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -179,6 +183,7 @@ export async function ListTagsForResource(
   client: SNSClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("sns:ListTagsForResource");
   const state: GenericState[] = [];
@@ -212,12 +217,12 @@ export async function ListTagsForResource(
     } catch (err: unknown) {
       if (err instanceof SNSServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }

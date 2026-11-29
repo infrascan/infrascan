@@ -109,6 +109,7 @@ import type {
   Connector,
   GenericState,
   AwsContext,
+  Logger,
 } from "@infrascan/shared-types";
 import debug from "debug";
 
@@ -116,6 +117,7 @@ export async function DescribeVpcs(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeVpcs");
   const state: GenericState[] = [];
@@ -145,12 +147,12 @@ export async function DescribeVpcs(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -169,6 +171,7 @@ export async function DescribeSubnets(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeSubnets");
   const state: GenericState[] = [];
@@ -212,12 +215,12 @@ export async function DescribeSubnets(
       } catch (err: unknown) {
         if (err instanceof EC2ServiceException) {
           if (err?.$retryable) {
-            console.log("Encountered retryable error", err);
+            logger.warn("Encountered retryable error", err);
           } else {
-            console.log("Encountered unretryable error", err);
+            logger.warn("Encountered unretryable error", err);
           }
         } else {
-          console.log("Encountered unexpected error", err);
+          logger.error("Encountered unexpected error", err);
         }
         pagingToken = undefined;
       }
@@ -237,6 +240,7 @@ export async function DescribeSecurityGroups(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeSecurityGroups");
   const state: GenericState[] = [];
@@ -268,12 +272,12 @@ export async function DescribeSecurityGroups(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -292,6 +296,7 @@ export async function DescribeLaunchTemplates(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeLaunchTemplates");
   const state: GenericState[] = [];
@@ -323,12 +328,12 @@ export async function DescribeLaunchTemplates(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -347,6 +352,7 @@ export async function DescribeLaunchTemplateVersions(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeLaunchTemplateVersions");
   const state: GenericState[] = [];
@@ -393,12 +399,12 @@ export async function DescribeLaunchTemplateVersions(
       } catch (err: unknown) {
         if (err instanceof EC2ServiceException) {
           if (err?.$retryable) {
-            console.log("Encountered retryable error", err);
+            logger.warn("Encountered retryable error", err);
           } else {
-            console.log("Encountered unretryable error", err);
+            logger.warn("Encountered unretryable error", err);
           }
         } else {
-          console.log("Encountered unexpected error", err);
+          logger.error("Encountered unexpected error", err);
         }
         pagingToken = undefined;
       }
@@ -418,6 +424,7 @@ export async function DescribeNetworkInterfaces(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeNetworkInterfaces");
   const state: GenericState[] = [];
@@ -456,12 +463,12 @@ export async function DescribeNetworkInterfaces(
       } catch (err: unknown) {
         if (err instanceof EC2ServiceException) {
           if (err?.$retryable) {
-            console.log("Encountered retryable error", err);
+            logger.warn("Encountered retryable error", err);
           } else {
-            console.log("Encountered unretryable error", err);
+            logger.warn("Encountered unretryable error", err);
           }
         } else {
-          console.log("Encountered unexpected error", err);
+          logger.error("Encountered unexpected error", err);
         }
         pagingToken = undefined;
       }
@@ -481,6 +488,7 @@ export async function DescribeNatGateways(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeNatGateways");
   const state: GenericState[] = [];
@@ -518,12 +526,12 @@ export async function DescribeNatGateways(
       } catch (err: unknown) {
         if (err instanceof EC2ServiceException) {
           if (err?.$retryable) {
-            console.log("Encountered retryable error", err);
+            logger.warn("Encountered retryable error", err);
           } else {
-            console.log("Encountered unretryable error", err);
+            logger.warn("Encountered unretryable error", err);
           }
         } else {
-          console.log("Encountered unexpected error", err);
+          logger.error("Encountered unexpected error", err);
         }
         pagingToken = undefined;
       }
@@ -542,6 +550,7 @@ export async function DescribeVpcAttribute(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeVpcAttribute");
   const state: GenericState[] = [];
@@ -580,12 +589,12 @@ export async function DescribeVpcAttribute(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
     }
   }
@@ -603,6 +612,7 @@ export async function DescribeRouteTables(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeRouteTables");
   const state: GenericState[] = [];
@@ -632,12 +642,12 @@ export async function DescribeRouteTables(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -656,6 +666,7 @@ export async function DescribeInternetGateways(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeInternetGateways");
   const state: GenericState[] = [];
@@ -687,12 +698,12 @@ export async function DescribeInternetGateways(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -711,6 +722,7 @@ export async function DescribeEgressOnlyInternetGateways(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeEgressOnlyInternetGateways");
   const state: GenericState[] = [];
@@ -741,12 +753,12 @@ export async function DescribeEgressOnlyInternetGateways(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -765,6 +777,7 @@ export async function DescribeVpcEndpoints(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeVpcEndpoints");
   const state: GenericState[] = [];
@@ -794,12 +807,12 @@ export async function DescribeVpcEndpoints(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -818,6 +831,7 @@ export async function DescribeNetworkAcls(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeNetworkAcls");
   const state: GenericState[] = [];
@@ -847,12 +861,12 @@ export async function DescribeNetworkAcls(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -871,6 +885,7 @@ export async function DescribeVpcPeeringConnections(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeVpcPeeringConnections");
   const state: GenericState[] = [];
@@ -901,12 +916,12 @@ export async function DescribeVpcPeeringConnections(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -925,6 +940,7 @@ export async function DescribeTransitGateways(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeTransitGateways");
   const state: GenericState[] = [];
@@ -956,12 +972,12 @@ export async function DescribeTransitGateways(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -980,6 +996,7 @@ export async function DescribeTransitGatewayAttachments(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeTransitGatewayAttachments");
   const state: GenericState[] = [];
@@ -1010,12 +1027,12 @@ export async function DescribeTransitGatewayAttachments(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -1033,6 +1050,7 @@ export async function DescribeVpnGateways(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeVpnGateways");
   const state: GenericState[] = [];
@@ -1053,12 +1071,12 @@ export async function DescribeVpnGateways(
   } catch (err: unknown) {
     if (err instanceof EC2ServiceException) {
       if (err?.$retryable) {
-        console.log("Encountered retryable error", err);
+        logger.warn("Encountered retryable error", err);
       } else {
-        console.log("Encountered unretryable error", err);
+        logger.warn("Encountered unretryable error", err);
       }
     } else {
-      console.log("Encountered unexpected error", err);
+      logger.error("Encountered unexpected error", err);
     }
   }
   getterDebug("Recording state");
@@ -1075,6 +1093,7 @@ export async function DescribeManagedPrefixLists(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeManagedPrefixLists");
   const state: GenericState[] = [];
@@ -1106,12 +1125,12 @@ export async function DescribeManagedPrefixLists(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -1130,6 +1149,7 @@ export async function DescribeDhcpOptions(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeDhcpOptions");
   const state: GenericState[] = [];
@@ -1159,12 +1179,12 @@ export async function DescribeDhcpOptions(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -1183,6 +1203,7 @@ export async function DescribeFlowLogs(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeFlowLogs");
   const state: GenericState[] = [];
@@ -1212,12 +1233,12 @@ export async function DescribeFlowLogs(
     } catch (err: unknown) {
       if (err instanceof EC2ServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -1235,6 +1256,7 @@ export async function DescribeAddresses(
   client: EC2Client,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("ec2:DescribeAddresses");
   const state: GenericState[] = [];
@@ -1255,12 +1277,12 @@ export async function DescribeAddresses(
   } catch (err: unknown) {
     if (err instanceof EC2ServiceException) {
       if (err?.$retryable) {
-        console.log("Encountered retryable error", err);
+        logger.warn("Encountered retryable error", err);
       } else {
-        console.log("Encountered unretryable error", err);
+        logger.warn("Encountered unretryable error", err);
       }
     } else {
-      console.log("Encountered unexpected error", err);
+      logger.error("Encountered unexpected error", err);
     }
   }
   getterDebug("Recording state");

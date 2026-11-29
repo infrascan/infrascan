@@ -12,6 +12,7 @@ import type {
   AwsContext,
   Connector,
   GenericState,
+  Logger,
   State,
 } from "@infrascan/shared-types";
 import debug from "debug";
@@ -26,6 +27,7 @@ export async function ListTargetsByRule(
   client: EventBridgeClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("eventbridge:ListTargetsByRule");
   const state: GenericState[] = [];
@@ -74,12 +76,12 @@ export async function ListTargetsByRule(
       } catch (err: unknown) {
         if (err instanceof EventBridgeServiceException) {
           if (err?.$retryable) {
-            console.log("Encountered retryable error", err);
+            logger.warn("Encountered retryable error", err);
           } else {
-            console.log("Encountered unretryable error", err);
+            logger.warn("Encountered unretryable error", err);
           }
         } else {
-          console.log("Encountered unexpected error", err);
+          logger.error("Encountered unexpected error", err);
         }
         pagingToken = undefined;
       }

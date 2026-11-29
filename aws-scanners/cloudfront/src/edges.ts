@@ -3,6 +3,7 @@ import { minimatch } from "minimatch";
 import type { ListDistributionsCommandOutput } from "@aws-sdk/client-cloudfront";
 import type {
   Connector,
+  Logger,
   SelectedEdgeTarget,
   SelectedEdge,
   State,
@@ -11,6 +12,7 @@ import type { ListBucketsCommandOutput } from "@aws-sdk/client-s3";
 
 async function generateEdgesForS3BackedDistributions(
   connector: Connector,
+  logger: Logger,
 ): Promise<SelectedEdge[]> {
   const cloudfrontS3Edges: SelectedEdge[] = [];
   const cloudfrontDistributionsState: State<ListDistributionsCommandOutput>[] =
@@ -37,12 +39,9 @@ async function generateEdgesForS3BackedDistributions(
         distributionOrigin?.DomainName?.endsWith(".s3.amazonaws.com") ||
         minimatch(distributionOrigin?.DomainName ?? "", "*.s3.*.amazonaws.com");
       if (!hasS3Domain) {
-        console.log(
+        logger.debug(
+          "Skipping CloudFront origin without an S3 domain:",
           distributionOrigin?.DomainName,
-          minimatch(
-            distributionOrigin?.DomainName ?? "",
-            "*.s3.*.amazonaws.com",
-          ),
         );
         return;
       }
@@ -71,6 +70,9 @@ async function generateEdgesForS3BackedDistributions(
   return cloudfrontS3Edges;
 }
 
-export async function getEdges(connector: Connector): Promise<SelectedEdge[]> {
-  return generateEdgesForS3BackedDistributions(connector);
+export async function getEdges(
+  connector: Connector,
+  logger: Logger = console,
+): Promise<SelectedEdge[]> {
+  return generateEdgesForS3BackedDistributions(connector, logger);
 }

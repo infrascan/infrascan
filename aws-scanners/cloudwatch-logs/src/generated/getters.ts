@@ -13,6 +13,7 @@ import type {
   Connector,
   GenericState,
   AwsContext,
+  Logger,
 } from "@infrascan/shared-types";
 import debug from "debug";
 
@@ -20,6 +21,7 @@ export async function DescribeLogGroups(
   client: CloudWatchLogsClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("cloudwatch-logs:DescribeLogGroups");
   const state: GenericState[] = [];
@@ -49,12 +51,12 @@ export async function DescribeLogGroups(
     } catch (err: unknown) {
       if (err instanceof CloudWatchLogsServiceException) {
         if (err?.$retryable) {
-          console.log("Encountered retryable error", err);
+          logger.warn("Encountered retryable error", err);
         } else {
-          console.log("Encountered unretryable error", err);
+          logger.warn("Encountered unretryable error", err);
         }
       } else {
-        console.log("Encountered unexpected error", err);
+        logger.error("Encountered unexpected error", err);
       }
       pagingToken = undefined;
     }
@@ -73,6 +75,7 @@ export async function DescribeSubscriptionFilters(
   client: CloudWatchLogsClient,
   stateConnector: Connector,
   context: AwsContext,
+  logger: Logger = console,
 ): Promise<void> {
   const getterDebug = debug("cloudwatch-logs:DescribeSubscriptionFilters");
   const state: GenericState[] = [];
@@ -118,12 +121,12 @@ export async function DescribeSubscriptionFilters(
       } catch (err: unknown) {
         if (err instanceof CloudWatchLogsServiceException) {
           if (err?.$retryable) {
-            console.log("Encountered retryable error", err);
+            logger.warn("Encountered retryable error", err);
           } else {
-            console.log("Encountered unretryable error", err);
+            logger.warn("Encountered unretryable error", err);
           }
         } else {
-          console.log("Encountered unexpected error", err);
+          logger.error("Encountered unexpected error", err);
         }
         pagingToken = undefined;
       }
