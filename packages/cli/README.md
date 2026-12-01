@@ -79,6 +79,8 @@ To run a scan command, we first need to create the config file. The config file 
 ]
 ```
 
+Each entry is one account. If `regions` is left out, every region enabled for the account is scanned: regions that need no opt-in, plus opt-in regions the account has opted into.
+
 The scan command takes our config file and an output directory as arguments. The output directory is where all of the state generated during the scan will be written. This will be used by our graph command to produce an infrastructure diagram.
 
 ```sh
