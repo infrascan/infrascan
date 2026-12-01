@@ -1,6 +1,9 @@
 import type { SharedConfigFiles } from "@smithy/types";
 import { getConfig } from "../../config";
-import { credentialSourceFromScanConfig } from "../../credentials";
+import {
+  credentialSourceFromScanConfig,
+  hasEnvCredentials,
+} from "../../credentials";
 import { Account, AccountFlags, defaultRegionFor } from "./account";
 import { errorMessage, usageError } from "./errors";
 
@@ -27,11 +30,14 @@ export default function readEnvironment(
   if (config.length === 0) {
     throw usageError(`${path} doesn't list any accounts.`);
   }
-  return config.map(({ profile, roleToAssume, regions, defaultRegion }) => {
-    const credentialSource = credentialSourceFromScanConfig(
-      profile,
-      roleToAssume,
-    );
+  return config.map((accountConfig) => {
+    const { regions, defaultRegion } = accountConfig;
+    const credentialSource = credentialSourceFromScanConfig(accountConfig);
+    if (credentialSource.kind === "env" && !hasEnvCredentials()) {
+      throw usageError(
+        `${path} uses environment credentials, but AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY aren't set.`,
+      );
+    }
     return {
       credentialSource,
       defaultRegion:

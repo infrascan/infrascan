@@ -23,6 +23,10 @@ When run in a terminal, it prompts for anything you didn't pass as a flag:
 1. Where to load credentials from: environment variables, a profile from your AWS config/credentials files, an IAM role to assume, or the default credential provider chain.
 2. Which profile to use (when using a profile).
 3. Which regions to scan. The default region from your AWS config is preselected.
+4. Whether to add another account to the environment. Each one goes through the same steps, and every account is scanned into one combined graph.
+5. Whether to save the environment to a file in the scan config format, so `infrascan quickstart -c` and `infrascan scan -c` can reuse it.
+
+Adding accounts and saving are only offered when credentials are prompted for, not when they're given as flags.
 
 Credentials and regions can also be given as flags, which mirror the `profile` and `roleToAssume` keys of the scan config file:
 
@@ -93,6 +97,8 @@ The scan command takes our config file and an output directory as arguments. The
 ```sh
 infrascan scan -c config.json -o ./state
 ```
+
+An entry's credentials come from `profile`, then `roleToAssume`, then `"credentialSource": "env"` (environment variables, which a saved quickstart environment can use). An entry with none of these uses the default credential provider chain.
 
 The config file is checked when it's loaded: an unknown key (such as a misspelt `"regoins"`) or a value of the wrong type is an error, and every problem in the file is listed at once.
 
