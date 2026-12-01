@@ -42,11 +42,12 @@ infrascan quickstart --credential-source env --region eu-west-1
 
 Outside of a terminal (e.g. in CI), anything not given falls back to the default credential provider chain and the default region.
 
-While scanning, a single status line shows which service is being scanned in which region of which account. Verbose output from the scan is written to `quickstart.log` in the output directory instead of the terminal. If an account can't be scanned, the rest of the environment is still scanned and graphed, and the command exits with a non-zero code. Once complete, the output directory contains the files below. By default it's a new temporary directory, so the raw scan state doesn't build up in your working directory; its path is printed at the end of the run. Pass `--output` to keep the results somewhere else.
+While scanning, a single status line shows which service is being scanned in which region of which account. If an account can't be scanned, the rest of the environment is still scanned and graphed, and the command exits with a non-zero code. Once complete, the graph files are written to the current directory, or to the directory given with `--output`:
 
-- `graph.json`: the visual graph covering every account, which can be viewed with `infrascan render --input <output directory>/graph.json --browser`
+- `graph.json`: the visual graph covering every account, which can be viewed with `infrascan render --input ./graph.json --browser` (the end of the run prints the exact command)
 - `graph.informational.json`: the informational graph (see [Graph](#graph))
-- `metadata.json` and the raw scan state, which the `graph` command can read again later
+
+The raw scan state (`metadata.json` and a JSON file per service call) and `quickstart.log`, which holds the verbose output from the scan, always go to a new temporary directory, so they don't build up in your working directory. Its path is printed at the end of the run, and the `graph` command can read it again with `infrascan graph --input <path>`.
 
 ### Fastest Possible
 

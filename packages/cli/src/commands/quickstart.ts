@@ -267,9 +267,10 @@ export default class QuickstartCmd extends CommandLineAction {
     this.#outputDirectory = this.defineStringParameter({
       parameterLongName: "--output",
       parameterShortName: "-o",
-      argumentName: "PATH_TO_STATE_OUTPUT",
+      argumentName: "PATH_TO_GRAPH_OUTPUT",
       description:
-        "Location to save scan state and graphs to. Defaults to a new temporary directory, so the raw scan state doesn't build up in your working directory.",
+        "Directory to write the graph files to. The raw scan state and the scan log always go to a new temporary directory, so they don't build up in your working directory.",
+      defaultValue: ".",
     });
   }
 
@@ -536,11 +537,12 @@ export default class QuickstartCmd extends CommandLineAction {
   }
 
   async #scanAndGraph(targets: AccountTarget[]): Promise<void> {
-    const outputDirectory = this.#outputDirectory.value
-      ? resolve(this.#outputDirectory.value)
-      : mkdtempSync(join(tmpdir(), "infrascan-quickstart-"));
-    mkdirSync(outputDirectory, { recursive: true });
-    const logPath = join(outputDirectory, LOG_FILE);
+    // The raw scan state is only needed to build the graphs, so it always goes to a temporary directory.
+    // Only the graph files are written where the user asked.
+    const stateDirectory = mkdtempSync(join(tmpdir(), "infrascan-quickstart-"));
+    const graphDirectory = resolve(this.#outputDirectory.value as string);
+    mkdirSync(graphDirectory, { recursive: true });
+    const logPath = join(stateDirectory, LOG_FILE);
     const logStream = createWriteStream(logPath, { flags: "w" });
     const logError = (err: unknown) => {
       logStream.write(
@@ -561,7 +563,7 @@ export default class QuickstartCmd extends CommandLineAction {
     const scanMetadata: ScanMetadata[] = [];
     const failures: string[] = [];
     try {
-      const connector = buildFsConnector(outputDirectory, {
+      const connector = buildFsConnector(stateDirectory, {
         createTargetDirectory: true,
       });
 
@@ -611,7 +613,7 @@ export default class QuickstartCmd extends CommandLineAction {
       if (scanMetadata.length === 0) {
         throw new Error("No accounts could be scanned.");
       }
-      writeScanMetadata(outputDirectory, scanMetadata);
+      writeScanMetadata(stateDirectory, scanMetadata);
       const regionCount = scanMetadata.reduce(
         (total, { regions }) => total + regions.length,
         0,
@@ -635,12 +637,12 @@ export default class QuickstartCmd extends CommandLineAction {
         { logger },
       );
       const visualPath = writeGraphOutput(
-        outputDirectory,
+        graphDirectory,
         graphs.visual,
         GRAPH_FILE,
       );
       const informationalPath = writeGraphOutput(
-        outputDirectory,
+        graphDirectory,
         graphs.informational,
         INFORMATIONAL_GRAPH_FILE,
       );
@@ -651,6 +653,7 @@ export default class QuickstartCmd extends CommandLineAction {
       progress.log("");
       progress.log(`  Visual graph:        ${displayPath(visualPath)}`);
       progress.log(`  Informational graph: ${displayPath(informationalPath)}`);
+      progress.log(`  Scan state:          ${displayPath(stateDirectory)}`);
       progress.log(`  Scan log:            ${displayPath(logPath)}`);
       progress.log("");
       if (failures.length > 0) {
