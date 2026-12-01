@@ -8,11 +8,14 @@ import { loadSharedConfigFiles } from "@smithy/shared-ini-file-loader";
 import Infrascan from "@infrascan/sdk";
 import { CREDENTIAL_SOURCES, CredentialSourceKind } from "../../credentials";
 import { isPromptCancelled } from "../../prompts";
-import { Account, resolveAccount } from "./account";
+import { Account, AccountFlags, resolveAccount } from "./account";
+import readEnvironment from "./environment";
 import { isUsageError } from "./errors";
 import scanAndGraph from "./run";
 
 export default class QuickstartCmd extends CommandLineAction {
+  #config: CommandLineStringParameter;
+
   #profile: CommandLineStringParameter;
 
   #roleToAssume: CommandLineStringParameter;
@@ -28,16 +31,24 @@ export default class QuickstartCmd extends CommandLineAction {
   public constructor(infrascanClient: Infrascan) {
     super({
       actionName: "quickstart",
-      summary: "Scans an AWS account and graphs it in one step",
+      summary: "Scans AWS accounts and graphs them in one step",
       documentation:
-        "Scans a single AWS account and generates both a visual (cytoscape) graph and an informational graph from the result.\n\n" +
-        "Credentials and regions can be given as flags. Anything not given is prompted for when running in a terminal. " +
+        "Scans one or more AWS accounts and generates both a visual (cytoscape) graph and an informational graph covering all of them.\n\n" +
+        "Pass an environment file with --config (the same format as the scan command) to scan several accounts. " +
+        "For a single account, credentials and regions can be given as flags. Anything not given is prompted for when running in a terminal. " +
         "Outside of a terminal, the default credential provider chain and the default region from your AWS config are used.",
     });
     this.infrascanClient = infrascanClient;
   }
 
   protected onDefineParameters(): void {
+    this.#config = this.defineStringParameter({
+      parameterLongName: "--config",
+      parameterShortName: "-c",
+      argumentName: "PATH_TO_CONFIG",
+      description:
+        "Environment file listing the accounts and regions to scan, in the same format as the scan command's config. Can't be combined with --profile, --role-to-assume or --credential-source.",
+    });
     this.#profile = this.defineStringParameter({
       parameterLongName: "--profile",
       argumentName: "PROFILE",
@@ -60,7 +71,7 @@ export default class QuickstartCmd extends CommandLineAction {
       parameterLongName: "--region",
       argumentName: "REGION_TO_SCAN",
       description:
-        "The region to scan. This flag can be provided many times e.g. --region us-east-1 --region eu-west-1",
+        "The region to scan, applied to every account. This flag can be provided many times e.g. --region us-east-1 --region eu-west-1",
     });
     this.#outputDirectory = this.defineStringParameter({
       parameterLongName: "--output",
@@ -75,19 +86,20 @@ export default class QuickstartCmd extends CommandLineAction {
   protected async onExecute(): Promise<void> {
     const awsConfig = await loadSharedConfigFiles().catch(() => undefined);
 
-    let account: Account;
+    const flags: AccountFlags = {
+      profile: this.#profile.value,
+      roleToAssume: this.#roleToAssume.value,
+      credentialSource: this.#credentialSource.value as
+        | CredentialSourceKind
+        | undefined,
+      regions: this.#regions.values,
+    };
+
+    let accounts: Account[];
     try {
-      account = await resolveAccount(
-        {
-          profile: this.#profile.value,
-          roleToAssume: this.#roleToAssume.value,
-          credentialSource: this.#credentialSource.value as
-            | CredentialSourceKind
-            | undefined,
-          regions: this.#regions.values,
-        },
-        awsConfig,
-      );
+      accounts = this.#config.value
+        ? readEnvironment(this.#config.value, flags, awsConfig)
+        : [await resolveAccount(flags, awsConfig)];
     } catch (err) {
       if (isPromptCancelled(err)) {
         process.exitCode = 130;
@@ -103,7 +115,7 @@ export default class QuickstartCmd extends CommandLineAction {
 
     await scanAndGraph(
       this.infrascanClient,
-      account,
+      accounts,
       this.#outputDirectory.value as string,
     );
   }

@@ -3,6 +3,8 @@ import { tmpdir } from "os";
 import { join, relative, resolve } from "path";
 import buildFsConnector from "@infrascan/fs-connector";
 import Infrascan from "@infrascan/sdk";
+import type { Logger, ScanMetadata } from "@infrascan/sdk";
+import type { Connector } from "@infrascan/shared-types";
 import { serializeGraph as serializeVisualGraph } from "@infrascan/cytoscape-serializer";
 import { serializeGraph as serializeInformationalGraph } from "@infrascan/informational-serializer";
 import {
@@ -32,18 +34,59 @@ function displayPath(path: string): string {
 }
 
 /**
- * Scans the account, then builds the visual and informational graphs from the result.
- * Failures are reported on the terminal and in the log file, and set a non-zero exit code.
+ * Scans one account into the connector's state.
+ */
+async function scanAccount(
+  infrascanClient: Infrascan,
+  connector: Connector,
+  account: Account,
+  progress: ProgressLine,
+  logger: Logger,
+): Promise<ScanMetadata> {
+  const { credentialSource, defaultRegion, regions } = account;
+  progress.log(
+    `Using ${describeCredentialSource(credentialSource)} · regions: ${
+      regions?.join(", ") ?? "all enabled"
+    }`,
+  );
+  progress.update("Connecting to AWS…");
+  const renderScanProgress = createScanProgressRenderer(progress);
+  return infrascanClient.performScan(
+    resolveCredentialProvider(credentialSource, ROLE_SESSION_NAME),
+    connector,
+    {
+      regions,
+      defaultRegion,
+      logger,
+      onProgress: (event) => {
+        if (event.type === "regions-resolved" && regions != null) {
+          const skipped = regions.filter(
+            (region) => !event.regions.includes(region),
+          );
+          if (skipped.length > 0) {
+            progress.log(
+              `  ⚠ Skipping unknown region(s): ${skipped.join(", ")}`,
+            );
+          }
+        }
+        renderScanProgress(event);
+      },
+    },
+  );
+}
+
+/**
+ * Scans each account in turn, then builds one visual and one informational graph covering all of them.
+ * The first failure stops the run, is reported on the terminal and in the log file, and sets a non-zero exit code.
  *
  * The raw scan state is only needed to build the graphs, so it always goes to a new temporary directory.
  * Only the graph files are written to `graphDirectory`.
  */
 export default async function scanAndGraph(
   infrascanClient: Infrascan,
-  account: Account,
+  accounts: Account[],
   graphDirectoryOption: string,
 ): Promise<void> {
-  const { credentialSource, defaultRegion, regions } = account;
   const stateDirectory = mkdtempSync(join(tmpdir(), "infrascan-quickstart-"));
   const graphDirectory = resolve(graphDirectoryOption);
   mkdirSync(graphDirectory, { recursive: true });
@@ -51,46 +94,39 @@ export default async function scanAndGraph(
   const logStream = createWriteStream(logPath, { flags: "w" });
 
   const progress = new ProgressLine();
-  progress.log(
-    `Using ${describeCredentialSource(
-      credentialSource,
-    )} · regions: ${regions.join(", ")}`,
-  );
+  if (accounts.length > 1) {
+    progress.log(`Scanning an environment of ${accounts.length} accounts`);
+  }
 
   // Everything the SDK and scanners log goes to the log file rather than the terminal.
   const logger = createStreamLogger(logStream);
-  const renderScanProgress = createScanProgressRenderer(progress);
   const startedAt = Date.now();
   try {
-    progress.update("Connecting to AWS…");
     const connector = buildFsConnector(stateDirectory, {
       createTargetDirectory: true,
     });
-    const scanMetadata = await infrascanClient.performScan(
-      resolveCredentialProvider(credentialSource, ROLE_SESSION_NAME),
-      connector,
-      {
-        regions,
-        defaultRegion,
-        logger,
-        onProgress: (event) => {
-          if (event.type === "regions-resolved") {
-            const skipped = regions.filter(
-              (region) => !event.regions.includes(region),
-            );
-            if (skipped.length > 0) {
-              progress.log(
-                `  ⚠ Skipping unknown region(s): ${skipped.join(", ")}`,
-              );
-            }
-          }
-          renderScanProgress(event);
-        },
-      },
+    const scanMetadata: ScanMetadata[] = [];
+    for (const account of accounts) {
+      scanMetadata.push(
+        // Accounts are scanned one at a time so progress stays readable.
+        await scanAccount(
+          infrascanClient,
+          connector,
+          account,
+          progress,
+          logger,
+        ),
+      );
+    }
+    writeScanMetadata(stateDirectory, scanMetadata);
+    const regionCount = scanMetadata.reduce(
+      (total, { regions }) => total + regions.length,
+      0,
     );
-    writeScanMetadata(stateDirectory, [scanMetadata]);
+    const accountCount =
+      accounts.length > 1 ? `${accounts.length} accounts, ` : "";
     progress.succeed(
-      `Scanned ${scanMetadata.regions.length} region(s) in ${formatDuration(
+      `Scanned ${accountCount}${regionCount} region(s) in ${formatDuration(
         Date.now() - startedAt,
       )}`,
     );

@@ -42,7 +42,8 @@ export type AccountFlags = {
 export type Account = {
   credentialSource: CredentialSource;
   defaultRegion: string;
-  regions: string[];
+  /** Regions to scan. Undefined scans every region enabled for the account, as in the scan command. */
+  regions?: string[];
 };
 
 async function getCallerArn(
@@ -69,7 +70,7 @@ async function listEnabledRegions(
     .sort();
 }
 
-function defaultRegionFor(
+export function defaultRegionFor(
   credentialSource: CredentialSource,
   awsConfig?: SharedConfigFiles,
 ): string {
