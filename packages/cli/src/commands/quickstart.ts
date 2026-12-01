@@ -593,7 +593,9 @@ export default class QuickstartCmd extends CommandLineAction {
                   );
                   if (skipped.length > 0) {
                     progress.log(
-                      `  ⚠ Skipping unknown region(s): ${skipped.join(", ")}`,
+                      `  ⚠ Skipping region(s) that are unknown or not enabled for this account: ${skipped.join(
+                        ", ",
+                      )}`,
                     );
                   }
                 }
