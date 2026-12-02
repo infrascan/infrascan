@@ -1,5 +1,16 @@
 # @infrascan/aws-elastic-load-balancing-scanner
 
+## 0.7.0
+
+### Minor Changes
+
+- [#168](https://github.com/infrascan/infrascan/pull/168) [`eaa5e6477fca427c15641c4a4e2693e0ed171aa5`](https://github.com/infrascan/infrascan/commit/eaa5e6477fca427c15641c4a4e2693e0ed171aa5) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Scanners accept an optional `logger` (the new `Logger` type from `@infrascan/shared-types`), which defaults to `console`. Each getter takes it as a fourth argument and `getEdges` as a second. Errors caught while scanning are now logged with `logger.warn` (retryable and unretryable AWS errors) and `logger.error` (unexpected errors) instead of `console.log`, so with the default logger they go to stderr rather than stdout.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @infrascan/core@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes

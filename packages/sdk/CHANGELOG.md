@@ -1,5 +1,17 @@
 # @infrascan/sdk
 
+## 0.8.0
+
+### Minor Changes
+
+- [#169](https://github.com/infrascan/infrascan/pull/169) [`2c09a3a5daf48f68482aea24ab2752cb92cda3de`](https://github.com/infrascan/infrascan/commit/2c09a3a5daf48f68482aea24ab2752cb92cda3de) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `performScan` accepts a `logger` option, and `generateGraph` an optional fourth `opts` argument with `logger`. Both default to `console`, and the logger is passed to every scanner, so all log output from a scan or graph build can be captured or silenced without overriding `console`. The `Logger` type is re-exported from `@infrascan/sdk`.
+
+- [#161](https://github.com/infrascan/infrascan/pull/161) [`6dd5312f698bab191b71de9aa38e0b13a6b88b22`](https://github.com/infrascan/infrascan/commit/6dd5312f698bab191b71de9aa38e0b13a6b88b22) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `performScan` now accepts an `onProgress` listener, which receives a `ScanProgressEvent` as each account, region and service scan starts and completes.
+
+### Patch Changes
+
+- [#173](https://github.com/infrascan/infrascan/pull/173) [`3c8b0d23d7aa94039dfb2c5b43b9d41637abbaca`](https://github.com/infrascan/infrascan/commit/3c8b0d23d7aa94039dfb2c5b43b9d41637abbaca) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Scans only cover regions enabled for the account: regions that need no opt-in, and opt-in regions the account has opted into. Previously a scan without a region list also tried opt-in regions the account hadn't enabled, and failed on them. A requested region that isn't enabled is now skipped.
+
 ## 0.7.1
 
 ### Patch Changes

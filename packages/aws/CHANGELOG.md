@@ -1,5 +1,28 @@
 # @infrascan/aws
 
+## 0.6.6
+
+### Patch Changes
+
+- Updated dependencies [[`eaa5e6477fca427c15641c4a4e2693e0ed171aa5`](https://github.com/infrascan/infrascan/commit/eaa5e6477fca427c15641c4a4e2693e0ed171aa5)]:
+  - @infrascan/aws-api-gateway-scanner@0.9.0
+  - @infrascan/aws-autoscaling-scanner@0.6.0
+  - @infrascan/aws-cloudfront-scanner@0.7.0
+  - @infrascan/aws-cloudwatch-logs-scanner@0.7.0
+  - @infrascan/aws-dynamodb-scanner@0.7.0
+  - @infrascan/aws-ec2-scanner@0.11.0
+  - @infrascan/aws-ecs-scanner@0.9.0
+  - @infrascan/aws-elastic-load-balancing-scanner@0.7.0
+  - @infrascan/aws-eventbridge-scanner@0.3.0
+  - @infrascan/aws-kinesis-scanner@0.6.0
+  - @infrascan/aws-lambda-scanner@0.8.0
+  - @infrascan/aws-rds-scanner@0.8.0
+  - @infrascan/aws-route53-scanner@0.8.0
+  - @infrascan/aws-s3-scanner@0.7.0
+  - @infrascan/aws-sns-scanner@0.7.0
+  - @infrascan/aws-sqs-scanner@0.7.0
+  - @infrascan/aws-step-function-scanner@0.7.0
+
 ## 0.6.5
 
 ### Patch Changes

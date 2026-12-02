@@ -1,5 +1,20 @@
 # @infrascan/cli
 
+## 0.9.0
+
+### Minor Changes
+
+- [#163](https://github.com/infrascan/infrascan/pull/163) [`c579c53265bb78311d4818650636040a310d1463`](https://github.com/infrascan/infrascan/commit/c579c53265bb78311d4818650636040a310d1463) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Add `infrascan quickstart`, which scans an account and writes both the visual and informational graphs in one step, with an in-place progress line. Credentials and regions are given as flags that mirror the scan config file. Output goes to a new temporary directory unless `--output` is given.
+
+- [#163](https://github.com/infrascan/infrascan/pull/163) [`c579c53265bb78311d4818650636040a310d1463`](https://github.com/infrascan/infrascan/commit/c579c53265bb78311d4818650636040a310d1463) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `infrascan quickstart` prompts for anything not given as a flag when run in a terminal: the credential source, the profile, and the regions to scan (with the default region preselected, after checking the credentials).
+
+### Patch Changes
+
+- Updated dependencies [[`c10dea0064a84e53f1681d4356a60ae88aaeb5e4`](https://github.com/infrascan/infrascan/commit/c10dea0064a84e53f1681d4356a60ae88aaeb5e4), [`2c09a3a5daf48f68482aea24ab2752cb92cda3de`](https://github.com/infrascan/infrascan/commit/2c09a3a5daf48f68482aea24ab2752cb92cda3de), [`3c8b0d23d7aa94039dfb2c5b43b9d41637abbaca`](https://github.com/infrascan/infrascan/commit/3c8b0d23d7aa94039dfb2c5b43b9d41637abbaca), [`6dd5312f698bab191b71de9aa38e0b13a6b88b22`](https://github.com/infrascan/infrascan/commit/6dd5312f698bab191b71de9aa38e0b13a6b88b22)]:
+  - @infrascan/fs-connector@0.4.1
+  - @infrascan/sdk@0.8.0
+  - @infrascan/aws@0.6.6
+
 ## 0.8.1
 
 ### Patch Changes
