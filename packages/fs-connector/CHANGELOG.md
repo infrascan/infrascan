@@ -1,5 +1,11 @@
 # @infrascan/fs-connector
 
+## 0.4.1
+
+### Patch Changes
+
+- [#172](https://github.com/infrascan/infrascan/pull/172) [`c10dea0064a84e53f1681d4356a60ae88aaeb5e4`](https://github.com/infrascan/infrascan/commit/c10dea0064a84e53f1681d4356a60ae88aaeb5e4) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Wait for the target directory to be created before writing state, so scanning into a new output directory with `createTargetDirectory` no longer fails with ENOENT.
+
 ## 0.4.0
 
 ### Minor Changes
