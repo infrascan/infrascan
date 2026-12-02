@@ -26,7 +26,7 @@ It's interactive, and prompts for anything you didn't pass as a flag:
 4. Whether to add another account to the environment. Each one goes through the same steps, and every account is scanned into one combined graph.
 5. Whether to save the environment to a file in the scan config format, so `infrascan quickstart -c` and `infrascan scan -c` can reuse it.
 
-Adding accounts and saving are only offered when quickstart is run without any flags.
+Adding accounts and saving are only offered when credentials aren't given as flags. Regions given with `--region` apply to every account added.
 
 Credentials and regions can also be given as flags, which mirror the `profile` and `roleToAssume` keys of the scan config file:
 

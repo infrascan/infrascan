@@ -37,7 +37,7 @@ export default class QuickstartCmd extends CommandLineAction {
         "Scans one or more AWS accounts and generates both a visual (cytoscape) graph and an informational graph covering all of them.\n\n" +
         "Pass an environment file with --config (the same format as the scan command) to scan several accounts. " +
         "For a single account, credentials and regions can be given as flags, and anything not given is prompted for. " +
-        "With no flags, it also offers to add more accounts and to save them as an environment file.\n\n" +
+        "Without credential flags, it also offers to add more accounts (each scanned in the --region regions, when given) and to save them as an environment file.\n\n" +
         "quickstart is interactive and needs a terminal. To scan outside of one (e.g. in CI), use the scan and graph commands.",
     });
     this.infrascanClient = infrascanClient;
