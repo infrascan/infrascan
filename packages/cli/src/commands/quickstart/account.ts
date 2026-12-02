@@ -12,7 +12,6 @@ import {
   resolveCredentialProvider,
 } from "../../credentials";
 import {
-  canPrompt,
   promptCredentialSource,
   promptProfile,
   promptRegions,
@@ -85,7 +84,7 @@ export function defaultRegionFor(
 }
 
 /**
- * Works out the credential source from the flags, prompting for anything missing when running in a terminal.
+ * Works out the credential source from the flags, prompting for anything missing.
  */
 async function resolveCredentialSource(
   flags: AccountFlags,
@@ -113,9 +112,6 @@ async function resolveCredentialSource(
   const profiles = listProfiles(awsConfig);
   let kind = explicitSource ?? impliedSource;
   if (kind == null) {
-    if (!canPrompt()) {
-      return { kind: "default" };
-    }
     kind = await promptCredentialSource({
       envCredentialsAvailable: hasEnvCredentials(),
       profiles,
@@ -127,11 +123,6 @@ async function resolveCredentialSource(
       if (profile) {
         return { kind, profile };
       }
-      if (!canPrompt()) {
-        throw usageError(
-          "--credential-source profile requires --profile when not running in a terminal.",
-        );
-      }
       if (profiles.length === 0) {
         throw usageError(
           "No profiles found in your AWS config or credentials files.",
@@ -142,11 +133,6 @@ async function resolveCredentialSource(
     case "role": {
       if (roleToAssume) {
         return { kind, roleToAssume };
-      }
-      if (!canPrompt()) {
-        throw usageError(
-          "--credential-source role requires --role-to-assume when not running in a terminal.",
-        );
       }
       return { kind, roleToAssume: await promptRoleArn() };
     }
@@ -173,9 +159,6 @@ async function resolveRegions(
 ): Promise<string[]> {
   if (regionFlags.length > 0) {
     return [...regionFlags];
-  }
-  if (!canPrompt()) {
-    return [defaultRegion];
   }
 
   // Check the credentials work before asking anything else, and use them to find the account's regions.
@@ -213,7 +196,7 @@ async function resolveRegions(
 }
 
 /**
- * Resolves one account from the flags, prompting for whatever they leave out when running in a terminal.
+ * Resolves one account from the flags, prompting for whatever they leave out.
  */
 export async function resolveAccount(
   flags: AccountFlags,

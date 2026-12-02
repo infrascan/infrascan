@@ -7,7 +7,7 @@ import {
 import { loadSharedConfigFiles } from "@smithy/shared-ini-file-loader";
 import Infrascan from "@infrascan/sdk";
 import { CREDENTIAL_SOURCES, CredentialSourceKind } from "../../credentials";
-import { isPromptCancelled } from "../../prompts";
+import { canPrompt, isPromptCancelled } from "../../prompts";
 import { Account, AccountFlags } from "./account";
 import readEnvironment from "./environment";
 import { isUsageError } from "./errors";
@@ -36,9 +36,9 @@ export default class QuickstartCmd extends CommandLineAction {
       documentation:
         "Scans one or more AWS accounts and generates both a visual (cytoscape) graph and an informational graph covering all of them.\n\n" +
         "Pass an environment file with --config (the same format as the scan command) to scan several accounts. " +
-        "For a single account, credentials and regions can be given as flags. Anything not given is prompted for when running in a terminal, " +
-        "followed by an offer to add more accounts and to save them as an environment file. " +
-        "Outside of a terminal, the default credential provider chain and the default region from your AWS config are used.",
+        "For a single account, credentials and regions can be given as flags, and anything not given is prompted for. " +
+        "With no flags, it also offers to add more accounts and to save them as an environment file.\n\n" +
+        "quickstart is interactive and needs a terminal. To scan outside of one (e.g. in CI), use the scan and graph commands.",
     });
     this.infrascanClient = infrascanClient;
   }
@@ -86,6 +86,14 @@ export default class QuickstartCmd extends CommandLineAction {
   }
 
   protected async onExecute(): Promise<void> {
+    if (!canPrompt()) {
+      console.error(
+        "✖ quickstart is interactive and needs a terminal. To scan outside of one, use `infrascan scan` and `infrascan graph`.",
+      );
+      process.exitCode = 1;
+      return;
+    }
+
     const awsConfig = await loadSharedConfigFiles().catch(() => undefined);
 
     const flags: AccountFlags = {
