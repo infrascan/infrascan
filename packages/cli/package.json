@@ -42,7 +42,8 @@
     "@smithy/shared-ini-file-loader": "^3.1.12",
     "ejs": "^3.1.9",
     "minimatch": "^6.1.6",
-    "open": "^10.1.0"
+    "open": "^10.1.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@aws-sdk/types": "catalog:",

@@ -94,6 +94,8 @@ The scan command takes our config file and an output directory as arguments. The
 infrascan scan -c config.json -o ./state
 ```
 
+The config file is checked when it's loaded: an unknown key (such as a misspelt `"regoins"`) or a value of the wrong type is an error, and every problem in the file is listed at once.
+
 The state directory should contain JSON files in the format of: `<AccountID>-<Region>-<Service>-<FunctionCalled>.json`.
 
 ### Graph

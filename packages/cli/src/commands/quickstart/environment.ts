@@ -24,7 +24,7 @@ export default function readEnvironment(
   } catch (err) {
     throw usageError(`Couldn't read ${path}: ${errorMessage(err)}`);
   }
-  if (!Array.isArray(config) || config.length === 0) {
+  if (config.length === 0) {
     throw usageError(`${path} doesn't list any accounts.`);
   }
   return config.map(({ profile, roleToAssume, regions, defaultRegion }) => {
