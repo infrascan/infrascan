@@ -8,10 +8,11 @@ import { loadSharedConfigFiles } from "@smithy/shared-ini-file-loader";
 import Infrascan from "@infrascan/sdk";
 import { CREDENTIAL_SOURCES, CredentialSourceKind } from "../../credentials";
 import { isPromptCancelled } from "../../prompts";
-import { Account, AccountFlags, resolveAccount } from "./account";
+import { Account, AccountFlags } from "./account";
 import readEnvironment from "./environment";
 import { isUsageError } from "./errors";
 import scanAndGraph from "./run";
+import resolveAccounts from "./wizard";
 
 export default class QuickstartCmd extends CommandLineAction {
   #config: CommandLineStringParameter;
@@ -35,7 +36,8 @@ export default class QuickstartCmd extends CommandLineAction {
       documentation:
         "Scans one or more AWS accounts and generates both a visual (cytoscape) graph and an informational graph covering all of them.\n\n" +
         "Pass an environment file with --config (the same format as the scan command) to scan several accounts. " +
-        "For a single account, credentials and regions can be given as flags. Anything not given is prompted for when running in a terminal. " +
+        "For a single account, credentials and regions can be given as flags. Anything not given is prompted for when running in a terminal, " +
+        "followed by an offer to add more accounts and to save them as an environment file. " +
         "Outside of a terminal, the default credential provider chain and the default region from your AWS config are used.",
     });
     this.infrascanClient = infrascanClient;
@@ -99,7 +101,7 @@ export default class QuickstartCmd extends CommandLineAction {
     try {
       accounts = this.#config.value
         ? readEnvironment(this.#config.value, flags, awsConfig)
-        : [await resolveAccount(flags, awsConfig)];
+        : await resolveAccounts(flags, awsConfig);
     } catch (err) {
       if (isPromptCancelled(err)) {
         process.exitCode = 130;

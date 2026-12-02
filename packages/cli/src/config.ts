@@ -1,4 +1,4 @@
-import { readFileSync } from "fs";
+import { readFileSync, writeFileSync } from "fs";
 import { resolve } from "path";
 import { env } from "process";
 import { DEFAULT_PROFILE } from "@smithy/shared-ini-file-loader";
@@ -6,13 +6,16 @@ import type { ParsedIniData } from "@smithy/types";
 import { z } from "zod";
 
 /**
- * One account, and the regions to scan in it. `profile` takes precedence over `roleToAssume`. With neither set,
- * the default credential provider chain is used.
+ * One account, and the regions to scan in it.
+ *
+ * Credentials come from `profile`, then `roleToAssume`, then `"credentialSource": "env"` (environment variables).
+ * With none of these set, the default credential provider chain is used.
  */
 export const AccountConfigSchema = z.strictObject(
   {
     profile: z.string({ error: "Expected a profile name" }).optional(),
     roleToAssume: z.string({ error: "Expected a role ARN" }).optional(),
+    credentialSource: z.enum(["env"], { error: 'Expected "env"' }).optional(),
     regions: z
       .array(z.string({ error: "Expected a region name" }), {
         error: "Expected a list of region names",
@@ -88,6 +91,10 @@ export function validateConfig(config: unknown): ScanConfig {
 export function getConfig(path: string): ScanConfig {
   const resolvedConfigPath = resolve(path);
   return validateConfig(JSON.parse(readFileSync(resolvedConfigPath, "utf8")));
+}
+
+export function writeConfig(path: string, config: ScanConfig) {
+  writeFileSync(resolve(path), `${JSON.stringify(config, null, 2)}\n`, "utf8");
 }
 
 export function getDefaultRegion(
