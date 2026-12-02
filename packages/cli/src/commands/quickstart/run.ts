@@ -34,18 +34,20 @@ function displayPath(path: string): string {
 /**
  * Scans the account, then builds the visual and informational graphs from the result.
  * Failures are reported on the terminal and in the log file, and set a non-zero exit code.
+ *
+ * The raw scan state is only needed to build the graphs, so it always goes to a new temporary directory.
+ * Only the graph files are written to `graphDirectory`.
  */
 export default async function scanAndGraph(
   infrascanClient: Infrascan,
   account: Account,
-  outputDirectoryOption?: string,
+  graphDirectoryOption: string,
 ): Promise<void> {
   const { credentialSource, defaultRegion, regions } = account;
-  const outputDirectory = outputDirectoryOption
-    ? resolve(outputDirectoryOption)
-    : mkdtempSync(join(tmpdir(), "infrascan-quickstart-"));
-  mkdirSync(outputDirectory, { recursive: true });
-  const logPath = join(outputDirectory, LOG_FILE);
+  const stateDirectory = mkdtempSync(join(tmpdir(), "infrascan-quickstart-"));
+  const graphDirectory = resolve(graphDirectoryOption);
+  mkdirSync(graphDirectory, { recursive: true });
+  const logPath = join(stateDirectory, LOG_FILE);
   const logStream = createWriteStream(logPath, { flags: "w" });
 
   const progress = new ProgressLine();
@@ -61,7 +63,7 @@ export default async function scanAndGraph(
   const startedAt = Date.now();
   try {
     progress.update("Connecting to AWS…");
-    const connector = buildFsConnector(outputDirectory, {
+    const connector = buildFsConnector(stateDirectory, {
       createTargetDirectory: true,
     });
     const scanMetadata = await infrascanClient.performScan(
@@ -86,7 +88,7 @@ export default async function scanAndGraph(
         },
       },
     );
-    writeScanMetadata(outputDirectory, [scanMetadata]);
+    writeScanMetadata(stateDirectory, [scanMetadata]);
     progress.succeed(
       `Scanned ${scanMetadata.regions.length} region(s) in ${formatDuration(
         Date.now() - startedAt,
@@ -104,12 +106,12 @@ export default async function scanAndGraph(
       { logger },
     );
     const visualPath = writeGraphOutput(
-      outputDirectory,
+      graphDirectory,
       graphs.visual,
       GRAPH_FILE,
     );
     const informationalPath = writeGraphOutput(
-      outputDirectory,
+      graphDirectory,
       graphs.informational,
       INFORMATIONAL_GRAPH_FILE,
     );
@@ -120,6 +122,7 @@ export default async function scanAndGraph(
     progress.log("");
     progress.log(`  Visual graph:        ${displayPath(visualPath)}`);
     progress.log(`  Informational graph: ${displayPath(informationalPath)}`);
+    progress.log(`  Scan state:          ${displayPath(stateDirectory)}`);
     progress.log(`  Scan log:            ${displayPath(logPath)}`);
     progress.log("");
     progress.log(

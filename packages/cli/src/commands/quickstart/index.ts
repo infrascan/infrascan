@@ -65,9 +65,10 @@ export default class QuickstartCmd extends CommandLineAction {
     this.#outputDirectory = this.defineStringParameter({
       parameterLongName: "--output",
       parameterShortName: "-o",
-      argumentName: "PATH_TO_STATE_OUTPUT",
+      argumentName: "PATH_TO_GRAPH_OUTPUT",
       description:
-        "Location to save scan state and graphs to. Defaults to a new temporary directory, so the raw scan state doesn't build up in your working directory.",
+        "Directory to write the graph files to. The raw scan state and the scan log always go to a new temporary directory, so they don't build up in your working directory.",
+      defaultValue: ".",
     });
   }
 
@@ -103,7 +104,7 @@ export default class QuickstartCmd extends CommandLineAction {
     await scanAndGraph(
       this.infrascanClient,
       account,
-      this.#outputDirectory.value,
+      this.#outputDirectory.value as string,
     );
   }
 }
