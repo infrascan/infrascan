@@ -12,7 +12,7 @@ Infrascan requires read access to your AWS account to generate its graphs. Read 
 
 ### Quickstart command
 
-The `quickstart` command scans a single account and generates both graphs in one step:
+The `quickstart` command scans one or more accounts and generates both graphs in one step:
 
 ```sh
 infrascan quickstart
@@ -33,6 +33,12 @@ infrascan quickstart --credential-source env --region eu-west-1
 ```
 
 Outside of a terminal (e.g. in CI), anything not given falls back to the default credential provider chain and the default region.
+
+To scan several accounts into one graph, pass an environment file with `--config`. It uses the same format as the [scan config file](#scan), so the same file works with `infrascan scan -c`. As with `scan`, `--region` replaces the regions of every account. Accounts are scanned in turn, and the first failure stops the run.
+
+```sh
+infrascan quickstart -c environment.json
+```
 
 While scanning, a single status line shows which service is being scanned in which region. Once complete, the graph files are written to the current directory, or to the directory given with `--output`:
 
