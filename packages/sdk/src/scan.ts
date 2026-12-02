@@ -55,15 +55,16 @@ export async function whoami(
   return stsClient.getCallerIdentity({});
 }
 
-// If no regions are given for a scan, we retrieve all supported regions in this account.
-// This is exposed in the EC2 API.
+// Resolves the regions to scan: every region enabled for the account, narrowed to `regionFilter` when given.
+// Without `AllRegions`, EC2 only lists enabled regions (those needing no opt-in, plus opt-in regions the
+// account has opted into). Calls to any other region fail, so they're left out even when asked for.
 export async function getAllRegions(
   credentials: AwsCredentialIdentityProvider,
   region: string,
   regionFilter?: string[],
 ): Promise<string[]> {
   const ec2Client = new EC2({ region, credentials });
-  const { Regions } = await ec2Client.describeRegions({ AllRegions: true });
+  const { Regions } = await ec2Client.describeRegions({});
   const awsRegions =
     Regions?.map(({ RegionName }) => RegionName as string) ?? [];
   if (regionFilter != null) {
