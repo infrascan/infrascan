@@ -38,7 +38,8 @@ export default class QuickstartCmd extends CommandLineAction {
         "Pass an environment file with --config (the same format as the scan command) to scan several accounts. " +
         "For a single account, credentials and regions can be given as flags, and anything not given is prompted for. " +
         "Without credential flags, it also offers to add more accounts (each scanned in the --region regions, when given) and to save them as an environment file.\n\n" +
-        "quickstart is interactive and needs a terminal. To scan outside of one (e.g. in CI), use the scan and graph commands.",
+        "quickstart needs a terminal to prompt in, unless it's given an environment file with --config, which leaves nothing to prompt for. " +
+        "Without a terminal (e.g. in CI), pass --config or use the scan and graph commands.",
     });
     this.infrascanClient = infrascanClient;
   }
@@ -86,9 +87,10 @@ export default class QuickstartCmd extends CommandLineAction {
   }
 
   protected async onExecute(): Promise<void> {
-    if (!canPrompt()) {
+    // An environment file leaves nothing to prompt for, so only the wizard needs a terminal.
+    if (!this.#config.value && !canPrompt()) {
       console.error(
-        "✖ quickstart is interactive and needs a terminal. To scan outside of one, use `infrascan scan` and `infrascan graph`.",
+        "✖ quickstart needs a terminal to prompt in. Without one, pass an environment file with --config, or use `infrascan scan` and `infrascan graph`.",
       );
       process.exitCode = 1;
       return;

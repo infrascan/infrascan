@@ -36,7 +36,7 @@ infrascan quickstart --role-to-assume arn:aws:iam::000000000000:role/InfrascanRe
 infrascan quickstart --credential-source env --region eu-west-1
 ```
 
-quickstart needs a terminal to prompt in, and exits with an error without one. To scan outside of a terminal (e.g. in CI), use [`scan`](#scan) and [`graph`](#graph).
+quickstart needs a terminal to prompt in, unless it's given an environment file with `--config`, which leaves nothing to prompt for. Without a terminal (e.g. in CI), pass `--config`, or use [`scan`](#scan) and [`graph`](#graph). Anything else exits with an error.
 
 To scan several accounts into one graph, pass an environment file with `--config`. It uses the same format as the [scan config file](#scan), so the same file works with `infrascan scan -c`. As with `scan`, `--region` replaces the regions of every account. Accounts are scanned in turn, and the first failure stops the run.
 
