@@ -8,9 +8,9 @@ export async function <%= getter.id ?? getter.fn %>(
     const state: GenericState[] = [];
     getterDebug("Fetching state");
     const resolvers = <%- JSON.stringify(getter.parameters) %>;
-    const parameterQueue = await resolveFunctionCallParameters(context.account, context.region, resolvers, stateConnector) as <%= getter.id ?? getter.fn %>CommandInput[];
+    const parameterQueue = await resolveFunctionCallParameters(context.account, context.region, resolvers, stateConnector) as <%= getter.fn %>CommandInput[];
     for(const parameters of parameterQueue) {
-        const preparedParams: <%= getter.id ?? getter.fn %>CommandInput = parameters;
+        const preparedParams: <%= getter.fn %>CommandInput = parameters;
         try {
             const cmd = new <%= getter.fn %>Command(preparedParams);
             const result: <%= getter.fn %>CommandOutput = await client.send(cmd);

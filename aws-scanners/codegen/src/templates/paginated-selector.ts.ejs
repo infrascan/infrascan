@@ -11,7 +11,7 @@ export async function <%= getter.id ?? getter.fn %>(
     let pagingToken: string | undefined;
     do {
         const preparedParams: <%= getter.fn %>CommandInput = {};
-        preparedParams["<%= getter.paginationToken.request %>"] = pagingToken;
+        preparedParams.<%= getter.paginationToken.request %> = pagingToken;
         try {
             const cmd = new <%= getter.fn %>Command(preparedParams);
             const result: <%= getter.fn %>CommandOutput = await client.send(cmd);
@@ -20,7 +20,7 @@ export async function <%= getter.id ?? getter.fn %>(
                 _parameters: preparedParams, 
                 _result: result 
             });
-            pagingToken = result["<%= getter.paginationToken.response %>"];
+            pagingToken = result.<%= getter.paginationToken.response %>;
             if(pagingToken != null) {
                 getterDebug("Found pagination token in response");
             } else {
