@@ -7,7 +7,12 @@ import buildFsConnector from "@infrascan/fs-connector";
 import Infrascan from "@infrascan/sdk";
 import { serializeGraph as serializeVisualGraph } from "@infrascan/cytoscape-serializer";
 import { serializeGraph as serializeInformationalGraph } from "@infrascan/informational-serializer";
-import { readScanMetadata, writeGraphOutput } from "../state";
+import {
+  GRAPH_FILE,
+  INFORMATIONAL_GRAPH_FILE,
+  readScanMetadata,
+  writeGraphOutput,
+} from "../state";
 
 export default class GraphCmd extends CommandLineAction {
   private _outputDirectory: CommandLineStringParameter;
@@ -59,10 +64,10 @@ export default class GraphCmd extends CommandLineAction {
       },
     });
 
-    const serializeGraph =
-      this._serializer.value === "informational"
-        ? serializeInformationalGraph
-        : serializeVisualGraph;
+    const informational = this._serializer.value === "informational";
+    const serializeGraph = informational
+      ? serializeInformationalGraph
+      : serializeVisualGraph;
 
     const graphData = await this.infrascanClient.generateGraph<
       ReturnType<typeof serializeGraph>
@@ -70,6 +75,11 @@ export default class GraphCmd extends CommandLineAction {
     console.log(
       `Graph Complete. Found resources in ${nServicesScanned} services.`,
     );
-    writeGraphOutput(this._outputDirectory.value as string, graphData);
+    const outputPath = writeGraphOutput(
+      this._outputDirectory.value as string,
+      graphData,
+      informational ? INFORMATIONAL_GRAPH_FILE : GRAPH_FILE,
+    );
+    console.log(`Graph written to ${outputPath}`);
   }
 }

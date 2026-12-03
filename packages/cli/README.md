@@ -122,4 +122,4 @@ To use the graph as data instead of rendering it (for example, giving it to an L
 infrascan graph --input ./state --serializer informational
 ```
 
-The output keeps every scanned attribute of each node as plain JSON, including its parent id in `$graph.parent`. Edges reference their source and target nodes by id.
+It is saved to `graph.informational.json` in the state directory, so it doesn't replace the visual `graph.json`. The output keeps every scanned attribute of each node as plain JSON, including its parent id in `$graph.parent`. Edges reference their source and target nodes by id.
