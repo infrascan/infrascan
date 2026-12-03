@@ -1,106 +1,67 @@
 import { resolveFunctionCallParameters } from "@infrascan/core";
-import { EC2Client, EC2ServiceException } from "@aws-sdk/client-ec2";
 import {
+  EC2Client,
+  EC2ServiceException,
   DescribeVpcsCommand,
   DescribeVpcsCommandInput,
   DescribeVpcsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeSubnetsCommand,
   DescribeSubnetsCommandInput,
   DescribeSubnetsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeSecurityGroupsCommand,
   DescribeSecurityGroupsCommandInput,
   DescribeSecurityGroupsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeLaunchTemplatesCommand,
   DescribeLaunchTemplatesCommandInput,
   DescribeLaunchTemplatesCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeLaunchTemplateVersionsCommand,
   DescribeLaunchTemplateVersionsCommandInput,
   DescribeLaunchTemplateVersionsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeNetworkInterfacesCommand,
   DescribeNetworkInterfacesCommandInput,
   DescribeNetworkInterfacesCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeNatGatewaysCommand,
   DescribeNatGatewaysCommandInput,
   DescribeNatGatewaysCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeVpcAttributeCommand,
   DescribeVpcAttributeCommandInput,
   DescribeVpcAttributeCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeRouteTablesCommand,
   DescribeRouteTablesCommandInput,
   DescribeRouteTablesCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeInternetGatewaysCommand,
   DescribeInternetGatewaysCommandInput,
   DescribeInternetGatewaysCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeEgressOnlyInternetGatewaysCommand,
   DescribeEgressOnlyInternetGatewaysCommandInput,
   DescribeEgressOnlyInternetGatewaysCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeVpcEndpointsCommand,
   DescribeVpcEndpointsCommandInput,
   DescribeVpcEndpointsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeNetworkAclsCommand,
   DescribeNetworkAclsCommandInput,
   DescribeNetworkAclsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeVpcPeeringConnectionsCommand,
   DescribeVpcPeeringConnectionsCommandInput,
   DescribeVpcPeeringConnectionsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeTransitGatewaysCommand,
   DescribeTransitGatewaysCommandInput,
   DescribeTransitGatewaysCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeTransitGatewayAttachmentsCommand,
   DescribeTransitGatewayAttachmentsCommandInput,
   DescribeTransitGatewayAttachmentsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeVpnGatewaysCommand,
   DescribeVpnGatewaysCommandInput,
   DescribeVpnGatewaysCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeManagedPrefixListsCommand,
   DescribeManagedPrefixListsCommandInput,
   DescribeManagedPrefixListsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeDhcpOptionsCommand,
   DescribeDhcpOptionsCommandInput,
   DescribeDhcpOptionsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeFlowLogsCommand,
   DescribeFlowLogsCommandInput,
   DescribeFlowLogsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeAddressesCommand,
   DescribeAddressesCommandInput,
   DescribeAddressesCommandOutput,
@@ -125,7 +86,7 @@ export async function DescribeVpcs(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeVpcsCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeVpcsCommand(preparedParams);
       const result: DescribeVpcsCommandOutput = await client.send(cmd);
@@ -138,7 +99,7 @@ export async function DescribeVpcs(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -192,8 +153,9 @@ export async function DescribeSubnets(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: DescribeSubnetsCommandInput = parameters;
-      preparedParams["NextToken"] = pagingToken;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeSubnetsCommandInput = { ...parameters };
+      preparedParams.NextToken = pagingToken;
       try {
         const cmd = new DescribeSubnetsCommand(preparedParams);
         const result: DescribeSubnetsCommandOutput = await client.send(cmd);
@@ -206,7 +168,7 @@ export async function DescribeSubnets(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result["NextToken"];
+        pagingToken = result.NextToken;
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {
@@ -248,7 +210,7 @@ export async function DescribeSecurityGroups(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeSecurityGroupsCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeSecurityGroupsCommand(preparedParams);
       const result: DescribeSecurityGroupsCommandOutput = await client.send(
@@ -263,7 +225,7 @@ export async function DescribeSecurityGroups(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -304,7 +266,7 @@ export async function DescribeLaunchTemplates(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeLaunchTemplatesCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeLaunchTemplatesCommand(preparedParams);
       const result: DescribeLaunchTemplatesCommandOutput = await client.send(
@@ -319,7 +281,7 @@ export async function DescribeLaunchTemplates(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -374,9 +336,11 @@ export async function DescribeLaunchTemplateVersions(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: DescribeLaunchTemplateVersionsCommandInput =
-        parameters;
-      preparedParams["NextToken"] = pagingToken;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeLaunchTemplateVersionsCommandInput = {
+        ...parameters,
+      };
+      preparedParams.NextToken = pagingToken;
       try {
         const cmd = new DescribeLaunchTemplateVersionsCommand(preparedParams);
         const result: DescribeLaunchTemplateVersionsCommandOutput =
@@ -390,7 +354,7 @@ export async function DescribeLaunchTemplateVersions(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result["NextToken"];
+        pagingToken = result.NextToken;
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {
@@ -439,8 +403,11 @@ export async function DescribeNetworkInterfaces(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: DescribeNetworkInterfacesCommandInput = parameters;
-      preparedParams["NextToken"] = pagingToken;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeNetworkInterfacesCommandInput = {
+        ...parameters,
+      };
+      preparedParams.NextToken = pagingToken;
       try {
         const cmd = new DescribeNetworkInterfacesCommand(preparedParams);
         const result: DescribeNetworkInterfacesCommandOutput =
@@ -454,7 +421,7 @@ export async function DescribeNetworkInterfaces(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result["NextToken"];
+        pagingToken = result.NextToken;
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {
@@ -503,8 +470,9 @@ export async function DescribeNatGateways(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: DescribeNatGatewaysCommandInput = parameters;
-      preparedParams["NextToken"] = pagingToken;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeNatGatewaysCommandInput = { ...parameters };
+      preparedParams.NextToken = pagingToken;
       try {
         const cmd = new DescribeNatGatewaysCommand(preparedParams);
         const result: DescribeNatGatewaysCommandOutput = await client.send(cmd);
@@ -517,7 +485,7 @@ export async function DescribeNatGateways(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result["NextToken"];
+        pagingToken = result.NextToken;
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {
@@ -620,7 +588,7 @@ export async function DescribeRouteTables(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeRouteTablesCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeRouteTablesCommand(preparedParams);
       const result: DescribeRouteTablesCommandOutput = await client.send(cmd);
@@ -633,7 +601,7 @@ export async function DescribeRouteTables(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -674,7 +642,7 @@ export async function DescribeInternetGateways(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeInternetGatewaysCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeInternetGatewaysCommand(preparedParams);
       const result: DescribeInternetGatewaysCommandOutput = await client.send(
@@ -689,7 +657,7 @@ export async function DescribeInternetGateways(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -730,7 +698,7 @@ export async function DescribeEgressOnlyInternetGateways(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeEgressOnlyInternetGatewaysCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeEgressOnlyInternetGatewaysCommand(preparedParams);
       const result: DescribeEgressOnlyInternetGatewaysCommandOutput =
@@ -744,7 +712,7 @@ export async function DescribeEgressOnlyInternetGateways(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -785,7 +753,7 @@ export async function DescribeVpcEndpoints(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeVpcEndpointsCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeVpcEndpointsCommand(preparedParams);
       const result: DescribeVpcEndpointsCommandOutput = await client.send(cmd);
@@ -798,7 +766,7 @@ export async function DescribeVpcEndpoints(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -839,7 +807,7 @@ export async function DescribeNetworkAcls(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeNetworkAclsCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeNetworkAclsCommand(preparedParams);
       const result: DescribeNetworkAclsCommandOutput = await client.send(cmd);
@@ -852,7 +820,7 @@ export async function DescribeNetworkAcls(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -893,7 +861,7 @@ export async function DescribeVpcPeeringConnections(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeVpcPeeringConnectionsCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeVpcPeeringConnectionsCommand(preparedParams);
       const result: DescribeVpcPeeringConnectionsCommandOutput =
@@ -907,7 +875,7 @@ export async function DescribeVpcPeeringConnections(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -948,7 +916,7 @@ export async function DescribeTransitGateways(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeTransitGatewaysCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeTransitGatewaysCommand(preparedParams);
       const result: DescribeTransitGatewaysCommandOutput = await client.send(
@@ -963,7 +931,7 @@ export async function DescribeTransitGateways(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -1004,7 +972,7 @@ export async function DescribeTransitGatewayAttachments(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeTransitGatewayAttachmentsCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeTransitGatewayAttachmentsCommand(preparedParams);
       const result: DescribeTransitGatewayAttachmentsCommandOutput =
@@ -1018,7 +986,7 @@ export async function DescribeTransitGatewayAttachments(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -1101,7 +1069,7 @@ export async function DescribeManagedPrefixLists(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeManagedPrefixListsCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeManagedPrefixListsCommand(preparedParams);
       const result: DescribeManagedPrefixListsCommandOutput = await client.send(
@@ -1116,7 +1084,7 @@ export async function DescribeManagedPrefixLists(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -1157,7 +1125,7 @@ export async function DescribeDhcpOptions(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeDhcpOptionsCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeDhcpOptionsCommand(preparedParams);
       const result: DescribeDhcpOptionsCommandOutput = await client.send(cmd);
@@ -1170,7 +1138,7 @@ export async function DescribeDhcpOptions(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -1211,7 +1179,7 @@ export async function DescribeFlowLogs(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeFlowLogsCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeFlowLogsCommand(preparedParams);
       const result: DescribeFlowLogsCommandOutput = await client.send(cmd);
@@ -1224,7 +1192,7 @@ export async function DescribeFlowLogs(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {

@@ -51,8 +51,9 @@ export async function ListCertificates(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: ListCertificatesCommandInput = parameters;
-      preparedParams["NextToken"] = pagingToken;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: ListCertificatesCommandInput = { ...parameters };
+      preparedParams.NextToken = pagingToken;
       try {
         const cmd = new ListCertificatesCommand(preparedParams);
         const result: ListCertificatesCommandOutput = await client.send(cmd);
@@ -65,7 +66,7 @@ export async function ListCertificates(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result["NextToken"];
+        pagingToken = result.NextToken;
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {

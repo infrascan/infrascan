@@ -154,7 +154,8 @@ export async function ListStreamConsumers(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: ListStreamConsumersCommandInput = parameters;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: ListStreamConsumersCommandInput = { ...parameters };
       preparedParams.NextToken = pagingToken;
       try {
         const cmd = new ListStreamConsumersCommand(preparedParams);

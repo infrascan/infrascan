@@ -1,31 +1,22 @@
 import { resolveFunctionCallParameters } from "@infrascan/core";
-import { RDSClient, RDSServiceException } from "@aws-sdk/client-rds";
 import {
+  RDSClient,
+  RDSServiceException,
   DescribeDBInstancesCommand,
   DescribeDBInstancesCommandInput,
   DescribeDBInstancesCommandOutput,
-} from "@aws-sdk/client-rds";
-import {
   DescribeDBClustersCommand,
   DescribeDBClustersCommandInput,
   DescribeDBClustersCommandOutput,
-} from "@aws-sdk/client-rds";
-import {
   DescribeDBSubnetGroupsCommand,
   DescribeDBSubnetGroupsCommandInput,
   DescribeDBSubnetGroupsCommandOutput,
-} from "@aws-sdk/client-rds";
-import {
   DescribeDBProxiesCommand,
   DescribeDBProxiesCommandInput,
   DescribeDBProxiesCommandOutput,
-} from "@aws-sdk/client-rds";
-import {
   DescribeDBProxyTargetsCommand,
   DescribeDBProxyTargetsCommandInput,
   DescribeDBProxyTargetsCommandOutput,
-} from "@aws-sdk/client-rds";
-import {
   DescribeGlobalClustersCommand,
   DescribeGlobalClustersCommandInput,
   DescribeGlobalClustersCommandOutput,
@@ -50,7 +41,7 @@ export async function DescribeDBInstances(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeDBInstancesCommandInput = {};
-    preparedParams["Marker"] = pagingToken;
+    preparedParams.Marker = pagingToken;
     try {
       const cmd = new DescribeDBInstancesCommand(preparedParams);
       const result: DescribeDBInstancesCommandOutput = await client.send(cmd);
@@ -63,7 +54,7 @@ export async function DescribeDBInstances(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["Marker"];
+      pagingToken = result.Marker;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -104,7 +95,7 @@ export async function DescribeDBClusters(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeDBClustersCommandInput = {};
-    preparedParams["Marker"] = pagingToken;
+    preparedParams.Marker = pagingToken;
     try {
       const cmd = new DescribeDBClustersCommand(preparedParams);
       const result: DescribeDBClustersCommandOutput = await client.send(cmd);
@@ -117,7 +108,7 @@ export async function DescribeDBClusters(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["Marker"];
+      pagingToken = result.Marker;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -158,7 +149,7 @@ export async function DescribeDBSubnetGroups(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeDBSubnetGroupsCommandInput = {};
-    preparedParams["Marker"] = pagingToken;
+    preparedParams.Marker = pagingToken;
     try {
       const cmd = new DescribeDBSubnetGroupsCommand(preparedParams);
       const result: DescribeDBSubnetGroupsCommandOutput = await client.send(
@@ -173,7 +164,7 @@ export async function DescribeDBSubnetGroups(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["Marker"];
+      pagingToken = result.Marker;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -214,7 +205,7 @@ export async function DescribeDBProxies(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeDBProxiesCommandInput = {};
-    preparedParams["Marker"] = pagingToken;
+    preparedParams.Marker = pagingToken;
     try {
       const cmd = new DescribeDBProxiesCommand(preparedParams);
       const result: DescribeDBProxiesCommandOutput = await client.send(cmd);
@@ -227,7 +218,7 @@ export async function DescribeDBProxies(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["Marker"];
+      pagingToken = result.Marker;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -280,8 +271,11 @@ export async function DescribeDBProxyTargets(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: DescribeDBProxyTargetsCommandInput = parameters;
-      preparedParams["Marker"] = pagingToken;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeDBProxyTargetsCommandInput = {
+        ...parameters,
+      };
+      preparedParams.Marker = pagingToken;
       try {
         const cmd = new DescribeDBProxyTargetsCommand(preparedParams);
         const result: DescribeDBProxyTargetsCommandOutput = await client.send(
@@ -296,7 +290,7 @@ export async function DescribeDBProxyTargets(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result["Marker"];
+        pagingToken = result.Marker;
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {
@@ -338,7 +332,7 @@ export async function DescribeGlobalClusters(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeGlobalClustersCommandInput = {};
-    preparedParams["Marker"] = pagingToken;
+    preparedParams.Marker = pagingToken;
     try {
       const cmd = new DescribeGlobalClustersCommand(preparedParams);
       const result: DescribeGlobalClustersCommandOutput = await client.send(
@@ -353,7 +347,7 @@ export async function DescribeGlobalClusters(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["Marker"];
+      pagingToken = result.Marker;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {

@@ -2,18 +2,12 @@ import { resolveFunctionCallParameters } from "@infrascan/core";
 import {
   AutoScalingClient,
   AutoScalingServiceException,
-} from "@aws-sdk/client-auto-scaling";
-import {
   DescribeAutoScalingGroupsCommand,
   DescribeAutoScalingGroupsCommandInput,
   DescribeAutoScalingGroupsCommandOutput,
-} from "@aws-sdk/client-auto-scaling";
-import {
   DescribePoliciesCommand,
   DescribePoliciesCommandInput,
   DescribePoliciesCommandOutput,
-} from "@aws-sdk/client-auto-scaling";
-import {
   DescribeLifecycleHooksCommand,
   DescribeLifecycleHooksCommandInput,
   DescribeLifecycleHooksCommandOutput,
@@ -38,7 +32,7 @@ export async function DescribeAutoScalingGroups(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeAutoScalingGroupsCommandInput = {};
-    preparedParams["NextToken"] = pagingToken;
+    preparedParams.NextToken = pagingToken;
     try {
       const cmd = new DescribeAutoScalingGroupsCommand(preparedParams);
       const result: DescribeAutoScalingGroupsCommandOutput = await client.send(
@@ -53,7 +47,7 @@ export async function DescribeAutoScalingGroups(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result["NextToken"];
+      pagingToken = result.NextToken;
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -107,8 +101,9 @@ export async function DescribePolicies(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: DescribePoliciesCommandInput = parameters;
-      preparedParams["NextToken"] = pagingToken;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribePoliciesCommandInput = { ...parameters };
+      preparedParams.NextToken = pagingToken;
       try {
         const cmd = new DescribePoliciesCommand(preparedParams);
         const result: DescribePoliciesCommandOutput = await client.send(cmd);
@@ -121,7 +116,7 @@ export async function DescribePolicies(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result["NextToken"];
+        pagingToken = result.NextToken;
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {
