@@ -1,5 +1,11 @@
 # @infrascan/cli
 
+## 0.11.0
+
+### Minor Changes
+
+- [#188](https://github.com/infrascan/infrascan/pull/188) [`96aeadfd2cca1f25ca0fd60f1edee0d32edc9e16`](https://github.com/infrascan/infrascan/commit/96aeadfd2cca1f25ca0fd60f1edee0d32edc9e16) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `infrascan graph --serializer informational` now writes `graph.informational.json` instead of overwriting the visual graph in `graph.json`, matching the file name quickstart uses.
+
 ## 0.10.1
 
 ### Patch Changes
