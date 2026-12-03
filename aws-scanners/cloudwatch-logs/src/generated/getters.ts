@@ -96,10 +96,9 @@ export async function DescribeSubscriptionFilters(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
-      const preparedParams: DescribeSubscriptionFiltersCommandInput = {
-        ...parameters,
-      };
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeSubscriptionFiltersCommandInput =
+        structuredClone(parameters);
       preparedParams["nextToken"] = pagingToken;
       try {
         const cmd = new DescribeSubscriptionFiltersCommand(preparedParams);

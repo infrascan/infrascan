@@ -155,8 +155,8 @@ export async function GetRoutes(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
-      const preparedParams: GetRoutesCommandInput = { ...parameters };
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: GetRoutesCommandInput = structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new GetRoutesCommand(preparedParams);
@@ -221,8 +221,9 @@ export async function GetIntegrations(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
-      const preparedParams: GetIntegrationsCommandInput = { ...parameters };
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: GetIntegrationsCommandInput =
+        structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new GetIntegrationsCommand(preparedParams);
@@ -287,8 +288,9 @@ export async function GetAuthorizers(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
-      const preparedParams: GetAuthorizersCommandInput = { ...parameters };
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: GetAuthorizersCommandInput =
+        structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new GetAuthorizersCommand(preparedParams);

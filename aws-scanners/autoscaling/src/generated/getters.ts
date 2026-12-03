@@ -101,8 +101,9 @@ export async function DescribePolicies(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
-      const preparedParams: DescribePoliciesCommandInput = { ...parameters };
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribePoliciesCommandInput =
+        structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new DescribePoliciesCommand(preparedParams);

@@ -271,10 +271,9 @@ export async function DescribeDBProxyTargets(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
-      const preparedParams: DescribeDBProxyTargetsCommandInput = {
-        ...parameters,
-      };
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeDBProxyTargetsCommandInput =
+        structuredClone(parameters);
       preparedParams["Marker"] = pagingToken;
       try {
         const cmd = new DescribeDBProxyTargetsCommand(preparedParams);

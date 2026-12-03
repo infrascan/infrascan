@@ -153,8 +153,9 @@ export async function DescribeSubnets(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
-      const preparedParams: DescribeSubnetsCommandInput = { ...parameters };
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeSubnetsCommandInput =
+        structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new DescribeSubnetsCommand(preparedParams);
@@ -336,10 +337,9 @@ export async function DescribeLaunchTemplateVersions(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
-      const preparedParams: DescribeLaunchTemplateVersionsCommandInput = {
-        ...parameters,
-      };
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeLaunchTemplateVersionsCommandInput =
+        structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new DescribeLaunchTemplateVersionsCommand(preparedParams);
@@ -403,10 +403,9 @@ export async function DescribeNetworkInterfaces(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
-      const preparedParams: DescribeNetworkInterfacesCommandInput = {
-        ...parameters,
-      };
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeNetworkInterfacesCommandInput =
+        structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new DescribeNetworkInterfacesCommand(preparedParams);
@@ -470,8 +469,9 @@ export async function DescribeNatGateways(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
-      const preparedParams: DescribeNatGatewaysCommandInput = { ...parameters };
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeNatGatewaysCommandInput =
+        structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new DescribeNatGatewaysCommand(preparedParams);
