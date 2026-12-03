@@ -1,5 +1,11 @@
 # @infrascan/aws
 
+## 0.7.1
+
+### Patch Changes
+
+- [#186](https://github.com/infrascan/infrascan/pull/186) [`14d963f2b3d4fb643a7bac63421254926979495f`](https://github.com/infrascan/infrascan/commit/14d963f2b3d4fb643a7bac63421254926979495f) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Stop registering the ACM and KMS scanners in `registerAwsScanners`, and drop their type re-exports. They were added prematurely: `@infrascan/aws-acm-scanner` and `@infrascan/aws-kms-scanner` have not been published to the registry, so the previous release depended on packages that could not be installed.
+
 ## 0.7.0
 
 ### Minor Changes
