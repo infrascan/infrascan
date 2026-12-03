@@ -33,7 +33,7 @@ export async function ListStateMachines(
   let pagingToken: string | undefined;
   do {
     const preparedParams: ListStateMachinesCommandInput = {};
-    preparedParams.nextToken = pagingToken;
+    preparedParams["nextToken"] = pagingToken;
     try {
       const cmd = new ListStateMachinesCommand(preparedParams);
       const result: ListStateMachinesCommandOutput = await client.send(cmd);
@@ -46,7 +46,7 @@ export async function ListStateMachines(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result.nextToken;
+      pagingToken = result["nextToken"];
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {

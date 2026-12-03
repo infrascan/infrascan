@@ -32,7 +32,7 @@ export async function ListKeys(
   let pagingToken: string | undefined;
   do {
     const preparedParams: ListKeysCommandInput = {};
-    preparedParams.Marker = pagingToken;
+    preparedParams["Marker"] = pagingToken;
     try {
       const cmd = new ListKeysCommand(preparedParams);
       const result: ListKeysCommandOutput = await client.send(cmd);
@@ -45,7 +45,7 @@ export async function ListKeys(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result.NextMarker;
+      pagingToken = result["NextMarker"];
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -139,7 +139,7 @@ export async function ListAliases(
   let pagingToken: string | undefined;
   do {
     const preparedParams: ListAliasesCommandInput = {};
-    preparedParams.Marker = pagingToken;
+    preparedParams["Marker"] = pagingToken;
     try {
       const cmd = new ListAliasesCommand(preparedParams);
       const result: ListAliasesCommandOutput = await client.send(cmd);
@@ -152,7 +152,7 @@ export async function ListAliases(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result.NextMarker;
+      pagingToken = result["NextMarker"];
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {

@@ -38,7 +38,7 @@ export async function GetApis(
   let pagingToken: string | undefined;
   do {
     const preparedParams: GetApisCommandInput = {};
-    preparedParams.NextToken = pagingToken;
+    preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new GetApisCommand(preparedParams);
       const result: GetApisCommandOutput = await client.send(cmd);
@@ -51,7 +51,7 @@ export async function GetApis(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result.NextToken;
+      pagingToken = result["NextToken"];
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -92,7 +92,7 @@ export async function GetDomainNames(
   let pagingToken: string | undefined;
   do {
     const preparedParams: GetDomainNamesCommandInput = {};
-    preparedParams.NextToken = pagingToken;
+    preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new GetDomainNamesCommand(preparedParams);
       const result: GetDomainNamesCommandOutput = await client.send(cmd);
@@ -105,7 +105,7 @@ export async function GetDomainNames(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result.NextToken;
+      pagingToken = result["NextToken"];
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -157,7 +157,7 @@ export async function GetRoutes(
     do {
       // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: GetRoutesCommandInput = { ...parameters };
-      preparedParams.NextToken = pagingToken;
+      preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new GetRoutesCommand(preparedParams);
         const result: GetRoutesCommandOutput = await client.send(cmd);
@@ -170,7 +170,7 @@ export async function GetRoutes(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result.NextToken;
+        pagingToken = result["NextToken"];
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {
@@ -223,7 +223,7 @@ export async function GetIntegrations(
     do {
       // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: GetIntegrationsCommandInput = { ...parameters };
-      preparedParams.NextToken = pagingToken;
+      preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new GetIntegrationsCommand(preparedParams);
         const result: GetIntegrationsCommandOutput = await client.send(cmd);
@@ -236,7 +236,7 @@ export async function GetIntegrations(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result.NextToken;
+        pagingToken = result["NextToken"];
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {
@@ -289,7 +289,7 @@ export async function GetAuthorizers(
     do {
       // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: GetAuthorizersCommandInput = { ...parameters };
-      preparedParams.NextToken = pagingToken;
+      preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new GetAuthorizersCommand(preparedParams);
         const result: GetAuthorizersCommandOutput = await client.send(cmd);
@@ -302,7 +302,7 @@ export async function GetAuthorizers(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result.NextToken;
+        pagingToken = result["NextToken"];
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {

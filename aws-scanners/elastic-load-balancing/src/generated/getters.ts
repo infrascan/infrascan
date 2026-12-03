@@ -252,7 +252,7 @@ export async function DescribeSSLPolicies(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeSSLPoliciesCommandInput = {};
-    preparedParams.Marker = pagingToken;
+    preparedParams["Marker"] = pagingToken;
     try {
       const cmd = new DescribeSSLPoliciesCommand(preparedParams);
       const result: DescribeSSLPoliciesCommandOutput = await client.send(cmd);
@@ -265,7 +265,7 @@ export async function DescribeSSLPolicies(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result.NextMarker;
+      pagingToken = result["NextMarker"];
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {

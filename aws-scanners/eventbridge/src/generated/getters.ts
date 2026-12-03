@@ -42,7 +42,7 @@ export async function ListEventBuses(
   let pagingToken: string | undefined;
   do {
     const preparedParams: ListEventBusesCommandInput = {};
-    preparedParams.NextToken = pagingToken;
+    preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new ListEventBusesCommand(preparedParams);
       const result: ListEventBusesCommandOutput = await client.send(cmd);
@@ -55,7 +55,7 @@ export async function ListEventBuses(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result.NextToken;
+      pagingToken = result["NextToken"];
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -166,7 +166,7 @@ export async function ListRules(
     do {
       // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: ListRulesCommandInput = { ...parameters };
-      preparedParams.NextToken = pagingToken;
+      preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new ListRulesCommand(preparedParams);
         const result: ListRulesCommandOutput = await client.send(cmd);
@@ -179,7 +179,7 @@ export async function ListRules(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result.NextToken;
+        pagingToken = result["NextToken"];
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {
@@ -221,7 +221,7 @@ export async function ListApiDestinations(
   let pagingToken: string | undefined;
   do {
     const preparedParams: ListApiDestinationsCommandInput = {};
-    preparedParams.NextToken = pagingToken;
+    preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new ListApiDestinationsCommand(preparedParams);
       const result: ListApiDestinationsCommandOutput = await client.send(cmd);
@@ -234,7 +234,7 @@ export async function ListApiDestinations(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result.NextToken;
+      pagingToken = result["NextToken"];
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -275,7 +275,7 @@ export async function ListConnections(
   let pagingToken: string | undefined;
   do {
     const preparedParams: ListConnectionsCommandInput = {};
-    preparedParams.NextToken = pagingToken;
+    preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new ListConnectionsCommand(preparedParams);
       const result: ListConnectionsCommandOutput = await client.send(cmd);
@@ -288,7 +288,7 @@ export async function ListConnections(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result.NextToken;
+      pagingToken = result["NextToken"];
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {

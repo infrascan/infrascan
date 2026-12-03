@@ -36,7 +36,7 @@ export async function ListFunctions(
   let pagingToken: string | undefined;
   do {
     const preparedParams: ListFunctionsCommandInput = {};
-    preparedParams.Marker = pagingToken;
+    preparedParams["Marker"] = pagingToken;
     try {
       const cmd = new ListFunctionsCommand(preparedParams);
       const result: ListFunctionsCommandOutput = await client.send(cmd);
@@ -49,7 +49,7 @@ export async function ListFunctions(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result.NextMarker;
+      pagingToken = result["NextMarker"];
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -162,7 +162,7 @@ export async function ListEventSourceMappings(
       const preparedParams: ListEventSourceMappingsCommandInput = {
         ...parameters,
       };
-      preparedParams.Marker = pagingToken;
+      preparedParams["Marker"] = pagingToken;
       try {
         const cmd = new ListEventSourceMappingsCommand(preparedParams);
         const result: ListEventSourceMappingsCommandOutput = await client.send(
@@ -177,7 +177,7 @@ export async function ListEventSourceMappings(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result.NextMarker;
+        pagingToken = result["NextMarker"];
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {

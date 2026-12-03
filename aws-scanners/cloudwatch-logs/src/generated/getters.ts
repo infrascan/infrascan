@@ -29,7 +29,7 @@ export async function DescribeLogGroups(
   let pagingToken: string | undefined;
   do {
     const preparedParams: DescribeLogGroupsCommandInput = {};
-    preparedParams.nextToken = pagingToken;
+    preparedParams["nextToken"] = pagingToken;
     try {
       const cmd = new DescribeLogGroupsCommand(preparedParams);
       const result: DescribeLogGroupsCommandOutput = await client.send(cmd);
@@ -42,7 +42,7 @@ export async function DescribeLogGroups(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result.nextToken;
+      pagingToken = result["nextToken"];
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -100,7 +100,7 @@ export async function DescribeSubscriptionFilters(
       const preparedParams: DescribeSubscriptionFiltersCommandInput = {
         ...parameters,
       };
-      preparedParams.nextToken = pagingToken;
+      preparedParams["nextToken"] = pagingToken;
       try {
         const cmd = new DescribeSubscriptionFiltersCommand(preparedParams);
         const result: DescribeSubscriptionFiltersCommandOutput =
@@ -114,7 +114,7 @@ export async function DescribeSubscriptionFilters(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result.nextToken;
+        pagingToken = result["nextToken"];
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {
