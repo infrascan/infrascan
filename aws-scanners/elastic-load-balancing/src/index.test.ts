@@ -10,6 +10,7 @@ import {
   DescribeTargetGroupsCommand,
   DescribeListenersCommand,
   DescribeRulesCommand,
+  DescribeSSLPoliciesCommand,
 } from "@aws-sdk/client-elastic-load-balancing-v2";
 import { generateNodesFromEntity } from "@infrascan/core";
 import buildFsConnector from "@infrascan/fs-connector";
@@ -25,7 +26,7 @@ const connector = buildFsConnector(tmpDir);
 
 t.test(
   "State is pulled correctly from Elastic Load Balancing, and formatted as expected",
-  async ({ ok, equal }) => {
+  async ({ ok, equal, same }) => {
     const testContext = {
       region: "us-east-1",
       account: "0".repeat(8),
@@ -57,15 +58,60 @@ t.test(
         {
           TargetGroupArn: targetGroupArn,
           TargetGroupName: targetGroupName,
+          LoadBalancerArns: [elbArn],
+          Protocol: "HTTP",
+          Port: 8080,
+          ProtocolVersion: "HTTP1",
+          TargetType: "ip",
         },
       ],
     });
 
     const listenerArn = `arn:aws:elasticloadbalancing:${testContext.region}:${testContext.account}:listener/app/${elbName}/00000000000/11111111111`;
+    const redirectListenerArn = `arn:aws:elasticloadbalancing:${testContext.region}:${testContext.account}:listener/app/${elbName}/00000000000/33333333333`;
+    const certificateArn = `arn:aws:acm:${testContext.region}:${testContext.account}:certificate/00000000-0000-0000-0000-000000000000`;
+    const sslPolicyName = "ELBSecurityPolicy-TLS13-1-2-2021-06";
     mockedElbClient.on(DescribeListenersCommand).resolves({
       Listeners: [
         {
           ListenerArn: listenerArn,
+          LoadBalancerArn: elbArn,
+          Port: 443,
+          Protocol: "HTTPS",
+          SslPolicy: sslPolicyName,
+          Certificates: [{ CertificateArn: certificateArn }],
+          AlpnPolicy: ["HTTP2Preferred"],
+          MutualAuthentication: { Mode: "off" },
+          DefaultActions: [{ Type: "forward", TargetGroupArn: targetGroupArn }],
+        },
+        {
+          ListenerArn: redirectListenerArn,
+          LoadBalancerArn: elbArn,
+          Port: 80,
+          Protocol: "HTTP",
+          DefaultActions: [
+            {
+              Type: "redirect",
+              RedirectConfig: {
+                Protocol: "HTTPS",
+                Port: "443",
+                StatusCode: "HTTP_301",
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    mockedElbClient.on(DescribeSSLPoliciesCommand).resolves({
+      SslPolicies: [
+        {
+          Name: sslPolicyName,
+          SslProtocols: ["TLSv1.2", "TLSv1.3"],
+        },
+        {
+          Name: "ELBSecurityPolicy-2016-08",
+          SslProtocols: ["TLSv1", "TLSv1.1", "TLSv1.2"],
         },
       ],
     });
@@ -86,7 +132,8 @@ t.test(
     equal(mockedElbClient.commandCalls(DescribeLoadBalancersCommand).length, 1);
     equal(mockedElbClient.commandCalls(DescribeTargetGroupsCommand).length, 1);
     equal(mockedElbClient.commandCalls(DescribeListenersCommand).length, 1);
-    equal(mockedElbClient.commandCalls(DescribeRulesCommand).length, 1);
+    equal(mockedElbClient.commandCalls(DescribeRulesCommand).length, 2);
+    equal(mockedElbClient.commandCalls(DescribeSSLPoliciesCommand).length, 1);
 
     const describeTargetGroupsArgs = mockedElbClient
       .commandCalls(DescribeTargetGroupsCommand)
@@ -103,6 +150,7 @@ t.test(
       .at(0)?.args;
     equal(describeRulesArgs?.[0].input.ListenerArn, listenerArn);
 
+    let nodeCount = 0;
     for (const entity of ElasticLoadBalancingScanner.entities ?? []) {
       const nodeProducer = generateNodesFromEntity(
         connector,
@@ -120,8 +168,137 @@ t.test(
         equal(node.resource.category, entity.category);
         equal(node.resource.subcategory, entity.subcategory);
         equal(node.dns?.domains.length, 1);
+
+        nodeCount += 1;
+        same(node.loadBalancer.listeners, [
+          {
+            arn: listenerArn,
+            port: 443,
+            protocol: "HTTPS",
+            sslPolicy: sslPolicyName,
+            certificates: [certificateArn],
+            alpnPolicy: ["HTTP2Preferred"],
+            mutualAuthentication: "off",
+          },
+          {
+            arn: redirectListenerArn,
+            port: 80,
+            protocol: "HTTP",
+            sslPolicy: undefined,
+            certificates: [],
+            alpnPolicy: undefined,
+            mutualAuthentication: undefined,
+          },
+        ]);
+        same(node.loadBalancer.targetGroups, [
+          {
+            arn: targetGroupArn,
+            name: targetGroupName,
+            protocol: "HTTP",
+            port: 8080,
+            protocolVersion: "HTTP1",
+            targetType: "ip",
+          },
+        ]);
+        // The HTTP listener redirects to HTTPS, so TLS is still required
+        equal(node.tls?.required, true);
+        same(node.tls?.endpoints, [
+          {
+            port: 443,
+            protocol: "HTTPS",
+            policy: sslPolicyName,
+            protocols: ["TLSv1.2", "TLSv1.3"],
+            certificates: [certificateArn],
+          },
+          {
+            port: 80,
+            protocol: "HTTP",
+            policy: undefined,
+            protocols: undefined,
+            certificates: [],
+          },
+        ]);
       }
     }
+    equal(nodeCount, 1);
+  },
+);
+
+t.test(
+  "Plaintext listeners which do not redirect to HTTPS mark TLS as not required",
+  async ({ equal, same }) => {
+    const testContext = {
+      region: "us-east-1",
+      account: "0".repeat(8),
+    };
+    const elbClient = ElasticLoadBalancingScanner.getClient(
+      fromProcess(),
+      testContext,
+    );
+
+    const mockedElbClient = mockClient(elbClient);
+
+    const elbName = "test-plaintext-lb";
+    const elbArn = `arn:aws:elasticloadbalancing:${testContext.region}:${testContext.account}:loadbalancer/app/${elbName}/00000000000`;
+    mockedElbClient.on(DescribeLoadBalancersCommand).resolves({
+      LoadBalancers: [
+        {
+          LoadBalancerArn: elbArn,
+          DNSName: `${elbName}-0000000000.${testContext.region}.elb.amazonaws.com`,
+          LoadBalancerName: elbName,
+        },
+      ],
+    });
+    mockedElbClient.on(DescribeTargetGroupsCommand).resolves({
+      TargetGroups: [],
+    });
+
+    const sslPolicyName = "ELBSecurityPolicy-TLS13-1-2-2021-06";
+    mockedElbClient.on(DescribeListenersCommand).resolves({
+      Listeners: [
+        {
+          ListenerArn: `arn:aws:elasticloadbalancing:${testContext.region}:${testContext.account}:listener/app/${elbName}/00000000000/11111111111`,
+          LoadBalancerArn: elbArn,
+          Port: 443,
+          Protocol: "HTTPS",
+          SslPolicy: sslPolicyName,
+        },
+        {
+          ListenerArn: `arn:aws:elasticloadbalancing:${testContext.region}:${testContext.account}:listener/app/${elbName}/00000000000/22222222222`,
+          LoadBalancerArn: elbArn,
+          Port: 80,
+          Protocol: "HTTP",
+          DefaultActions: [{ Type: "forward" }],
+        },
+      ],
+    });
+    mockedElbClient.on(DescribeRulesCommand).resolves({ Rules: [] });
+    // Policy is not returned by DescribeSSLPolicies, so protocols can't be resolved
+    mockedElbClient.on(DescribeSSLPoliciesCommand).resolves({
+      SslPolicies: [],
+    });
+
+    for (const scannerFn of ElasticLoadBalancingScanner.getters) {
+      await scannerFn(elbClient, connector, testContext);
+    }
+
+    let nodeCount = 0;
+    for (const entity of ElasticLoadBalancingScanner.entities ?? []) {
+      const nodeProducer = generateNodesFromEntity(
+        connector,
+        testContext,
+        entity,
+      );
+      for await (const node of nodeProducer) {
+        nodeCount += 1;
+        equal(node.tls?.required, false);
+        equal(node.tls?.endpoints.length, 2);
+        equal(node.tls?.endpoints[0].policy, sslPolicyName);
+        equal(node.tls?.endpoints[0].protocols, undefined);
+        same(node.loadBalancer.targetGroups, []);
+      }
+    }
+    equal(nodeCount, 1);
   },
 );
 
@@ -143,6 +320,9 @@ t.test(
     mockedElbClient.on(DescribeLoadBalancersCommand).resolves({
       LoadBalancers: [],
     });
+    mockedElbClient.on(DescribeSSLPoliciesCommand).resolves({
+      SslPolicies: [],
+    });
 
     for (const scannerFn of ElasticLoadBalancingScanner.getters) {
       await scannerFn(elbClient, connector, testContext);
@@ -157,7 +337,7 @@ t.test(
 
 t.test(
   "No Listeners returned from DescribeListenersCommand",
-  async ({ equal }) => {
+  async ({ equal, same }) => {
     const testContext = {
       region: "us-east-1",
       account: "0".repeat(8),
@@ -196,6 +376,9 @@ t.test(
     mockedElbClient.on(DescribeListenersCommand).resolves({
       Listeners: [],
     });
+    mockedElbClient.on(DescribeSSLPoliciesCommand).resolves({
+      SslPolicies: [],
+    });
 
     for (const scannerFn of ElasticLoadBalancingScanner.getters) {
       await scannerFn(elbClient, connector, testContext);
@@ -205,5 +388,24 @@ t.test(
     equal(mockedElbClient.commandCalls(DescribeTargetGroupsCommand).length, 1);
     equal(mockedElbClient.commandCalls(DescribeListenersCommand).length, 1);
     equal(mockedElbClient.commandCalls(DescribeRulesCommand).length, 0);
+
+    let nodeCount = 0;
+    for (const entity of ElasticLoadBalancingScanner.entities ?? []) {
+      const nodeProducer = generateNodesFromEntity(
+        connector,
+        testContext,
+        entity,
+      );
+      for await (const node of nodeProducer) {
+        nodeCount += 1;
+        same(node.loadBalancer.listeners, []);
+        // Target groups are joined via the page's LoadBalancerArn parameter
+        // when the target group doesn't report its LoadBalancerArns
+        equal(node.loadBalancer.targetGroups?.[0].arn, targetGroupArn);
+        same(node.tls?.endpoints, []);
+        equal(node.tls?.required, undefined);
+      }
+    }
+    equal(nodeCount, 1);
   },
 );

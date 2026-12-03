@@ -5,7 +5,8 @@ export type ElasticLoadBalancingFunctions =
   | "DescribeLoadBalancers"
   | "DescribeTargetGroups"
   | "DescribeListeners"
-  | "DescribeRules";
+  | "DescribeRules"
+  | "DescribeSSLPolicies";
 const ElasticLoadBalancingScanner: ScannerDefinition<
   "ElasticLoadBalancingV2",
   typeof ElasticLoadBalancing,
@@ -49,6 +50,13 @@ const ElasticLoadBalancingScanner: ScannerDefinition<
             "ElasticLoadBalancingV2|DescribeListeners|[]._result.Listeners[].ListenerArn",
         },
       ],
+    },
+    {
+      fn: "DescribeSSLPolicies",
+      paginationToken: {
+        request: "Marker",
+        response: "NextMarker",
+      },
     },
   ],
 };
