@@ -16,7 +16,7 @@
   ],
   "scripts": {
     "codegen": "pnpm dlx ts-node ./codegen.ts ; pnpm run lint:fix ; pnpm run fmt",
-    "build": "rm -rf dist ; tsup --config internal/tsconfig/tsup.json",
+    "build": "tsdown --config ../../internal/tsconfig/tsdown.config.mjs",
     "test": "tap src/*.test.ts --allow-incomplete-coverage -- --typescript",
     "lint": "tsc --noEmit && prettier \"src/**/*.ts\" -c && eslint .",
     "lint:fix": "eslint . --fix",

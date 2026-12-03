@@ -16,27 +16,13 @@
   ],
   "scripts": {
     "test": "tap src/*.test.ts --allow-incomplete-coverage -- --typescript",
-    "build": "rm -rf dist ; tsup"
+    "build": "tsdown --config ../../internal/tsconfig/tsdown.config.mjs"
   },
   "devDependencies": {
     "@infrascan/shared-types": "workspace:^",
     "@types/node": "^20.12.10",
     "tap": "^21",
     "@infrascan/tsconfig": "workspace:*"
-  },
-  "tsup": {
-    "clean": true,
-    "cjsInterop": true,
-    "dts": true,
-    "splitting": false,
-    "entry": [
-      "src/index.ts"
-    ],
-    "format": [
-      "esm",
-      "cjs"
-    ],
-    "target": "node18"
   },
   "repository": {
     "type": "git",

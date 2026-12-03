@@ -15,7 +15,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "rm -rf dist ; tsup --config internal/tsconfig/tsup.json",
+    "build": "tsdown --config ../../internal/tsconfig/tsdown.config.mjs",
     "lint": "tsc --noEmit && eslint .",
     "clean": "rm -rf dist node_modules",
     "test": "tap src/*.test.ts --allow-incomplete-coverage -- --typescript"

@@ -6,7 +6,7 @@
   "types": "./dist/index.d.ts",
   "private": true,
   "scripts": {
-    "build": "rm -rf dist; tsup --config internal/tsconfig/tsup.json; cp -r ./src/templates ./dist/templates",
+    "build": "tsdown --config ../../internal/tsconfig/tsdown.config.mjs && cp -r ./src/templates ./dist/templates",
     "clean": "rm -rf node_modules dist"
   },
   "keywords": [],
