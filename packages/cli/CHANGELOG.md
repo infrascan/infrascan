@@ -1,5 +1,19 @@
 # @infrascan/cli
 
+## 0.10.0
+
+### Minor Changes
+
+- [#177](https://github.com/infrascan/infrascan/pull/177) [`30ada0c42c082b06d260d34236eb3d63ccec2aa7`](https://github.com/infrascan/infrascan/commit/30ada0c42c082b06d260d34236eb3d63ccec2aa7) Thanks [@lfarrel6](https://github.com/lfarrel6)! - The scan config file is validated when it's loaded, by `scan -c` and `quickstart -c`. An unknown key, such as a misspelt `"regoins"` that used to be ignored (and so scanned every region), is now an error that names the key. Every problem in the file is reported at once, e.g. `Account 2, "regions[1]": Expected a region name`.
+
+- [#176](https://github.com/infrascan/infrascan/pull/176) [`bd37e1f9f482ae983cfbd97bd3d4ce4a72d448d0`](https://github.com/infrascan/infrascan/commit/bd37e1f9f482ae983cfbd97bd3d4ce4a72d448d0) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `infrascan quickstart -c <file>` scans every account in an environment file, in the same format as the scan config, and graphs them together. `--region` replaces the regions of every account, as in `scan`.
+
+- [#178](https://github.com/infrascan/infrascan/pull/178) [`572732cddfc5cc4618f35c7f1b2cef522dd35c3d`](https://github.com/infrascan/infrascan/commit/572732cddfc5cc4618f35c7f1b2cef522dd35c3d) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `infrascan quickstart` can build an environment of several accounts interactively. After each account it asks whether to add another, then offers to save the environment in the scan config format for `quickstart -c` and `scan -c`. The scan config accepts `"credentialSource": "env"` for accounts that use environment-variable credentials.
+
+- [#175](https://github.com/infrascan/infrascan/pull/175) [`4d914872d521d6ac223dc6a686500b674a55cd4b`](https://github.com/infrascan/infrascan/commit/4d914872d521d6ac223dc6a686500b674a55cd4b) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `infrascan quickstart` writes the graph files to the current directory, or to `--output` when given. The raw scan state and the scan log always go to a new temporary directory, whose path is printed at the end of the run.
+
+- [#180](https://github.com/infrascan/infrascan/pull/180) [`8411d060aa188eb31784d6ef2c34d2d1e785f4c5`](https://github.com/infrascan/infrascan/commit/8411d060aa188eb31784d6ef2c34d2d1e785f4c5) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `infrascan quickstart` needs a terminal unless it's given an environment file with `--config`, and exits with an error otherwise. Without a terminal (e.g. in CI), pass `--config`, or use `infrascan scan` and `infrascan graph`.
+
 ## 0.9.0
 
 ### Minor Changes

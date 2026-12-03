@@ -1,6 +1,6 @@
 {
   "name": "@infrascan/cli",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Thin command line wrapper around the infrascan sdk",
   "main": "dist/index.mjs",
   "scripts": {
