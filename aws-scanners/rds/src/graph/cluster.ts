@@ -15,7 +15,7 @@ import type {
   TranslatedEntity,
   WithCallContext,
 } from "@infrascan/shared-types";
-import type { RDSState } from "./instance";
+import type { RDSState, ServerCertificate } from "./instance";
 
 /**
  * - `aurora`: Aurora DB cluster (provisioned, serverless v1/v2, global member etc.)
@@ -78,6 +78,10 @@ export interface ClusterDetails {
   members: ClusterMember[];
   multiAZ?: boolean;
   storage: ClusterStorage;
+  /**
+   * Server certificate details, reported for Multi-AZ DB clusters
+   */
+  certificate?: ServerCertificate;
   scaling?: ClusterScaling;
   masterUserSecret?: ManagedSecret;
   iamDatabaseAuthenticationEnabled?: boolean;
@@ -129,7 +133,7 @@ export const RDSClusterEntity: TranslatedEntity<
   ClusterPageWithSubnetGroups,
   ClusterWithContext
 > = {
-  version: "0.1.0",
+  version: "0.2.0",
   debugLabel: "rds-cluster",
   provider: "aws",
   command: "DescribeDBClusters",
@@ -362,6 +366,15 @@ export const RDSClusterEntity: TranslatedEntity<
             allocatedGiB: val.AllocatedStorage,
             iops: val.Iops,
           },
+          certificate:
+            val.CertificateDetails != null
+              ? {
+                  caIdentifier: val.CertificateDetails.CAIdentifier,
+                  validTill: tryNormalizeDateEpoch(
+                    val.CertificateDetails.ValidTill,
+                  ),
+                }
+              : undefined,
           scaling,
           masterUserSecret:
             val.MasterUserSecret != null

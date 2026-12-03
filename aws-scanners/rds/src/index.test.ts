@@ -141,6 +141,12 @@ t.test(
               Port: 3306,
               HostedZoneId: "Z2R2ITUGPM61AM",
             },
+            CACertificateIdentifier: "rds-ca-rsa2048-g1",
+            CertificateDetails: {
+              CAIdentifier: "rds-ca-rsa2048-g1",
+              ValidTill: new Date("2025-06-01T00:00:00.000Z"),
+            },
+            StorageEncrypted: false,
             DBSubnetGroup: {
               VpcId: "vpc-1",
               Subnets: [{ SubnetIdentifier: "subnet-a" }],
@@ -252,6 +258,10 @@ t.test(
             ],
             DBSubnetGroup: "maz-subnets",
             PubliclyAccessible: true,
+            CertificateDetails: {
+              CAIdentifier: "rds-ca-ecc384-g1",
+              ValidTill: new Date("2026-01-01T00:00:00.000Z"),
+            },
           },
         ],
       });
@@ -418,6 +428,12 @@ t.test(
         port: 3306,
         hostedZoneId: "Z2R2ITUGPM61AM",
       },
+      caCertificateIdentifier: "rds-ca-rsa2048-g1",
+      certificate: {
+        caIdentifier: "rds-ca-rsa2048-g1",
+        validTill: Date.parse("2025-06-01T00:00:00.000Z"),
+      },
+      storageEncrypted: false,
     });
     same(standalone.dns?.domains, [
       "standalone-mysql.x.us-east-1.rds.amazonaws.com",
@@ -428,6 +444,8 @@ t.test(
     equal(auroraWriter.$graph.parent, auroraClusterArn);
     // Instances without a DBName fall back to their identifier as a label
     equal(auroraWriter.$graph.label, "aurora-prod-1");
+    notOk(auroraWriter.rds.instance?.certificate);
+    notOk(auroraWriter.rds.instance?.caCertificateIdentifier);
     equal(
       instances.find((node) => node.$graph.id === "maz-pg-2")!.$graph.parent,
       multiAzClusterArn,
@@ -459,6 +477,7 @@ t.test(
     ]);
     equal(aurora.rds.cluster.multiAZ, true);
     equal(aurora.rds.cluster.storage.encrypted, true);
+    notOk(aurora.rds.cluster.certificate);
     equal(aurora.encryption?.keyId, kmsKeyArn);
     same(aurora.rds.cluster.masterUserSecret, {
       secretArn: masterSecretArn,
@@ -514,6 +533,10 @@ t.test(
       iops: 1000,
     });
     equal(multiAz.rds.cluster.members.length, 3);
+    same(multiAz.rds.cluster.certificate, {
+      caIdentifier: "rds-ca-ecc384-g1",
+      validTill: Date.parse("2026-01-01T00:00:00.000Z"),
+    });
     equal(multiAz.network?.vpc?.id, "vpc-2");
     equal(multiAz.network?.publicIp?.status, "enabled");
 
@@ -527,6 +550,7 @@ t.test(
     equal(auroraProxy.$graph.parent, regionNodeId);
     equal(auroraProxy.rds.proxy.engineFamily, "POSTGRESQL");
     equal(auroraProxy.rds.proxy.requireTLS, true);
+    same(auroraProxy.tls, { required: true, endpoints: [{ protocol: "TLS" }] });
     equal(
       auroraProxy.rds.proxy.endpoint,
       "aurora-proxy.proxy-x.us-east-1.rds.amazonaws.com",
@@ -558,7 +582,12 @@ t.test(
     )!;
     same(emptyProxy.rds.proxy.targets, []);
     same(emptyProxy.rds.proxy.auth, []);
+    same(emptyProxy.tls, { endpoints: [] });
     same(emptyProxy.network?.securityGroups, []);
+    const mysqlProxy = proxies.find(
+      (node) => node.$graph.id === mysqlProxyArn,
+    )!;
+    same(mysqlProxy.tls, { required: false, endpoints: [] });
 
     // Global clusters
     const globalClusters = nodes[
