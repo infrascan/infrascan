@@ -3,7 +3,7 @@ import type {
   DescribeDBInstancesCommandInput,
   DescribeDBInstancesCommandOutput,
 } from "@aws-sdk/client-rds";
-import { evaluateSelector } from "@infrascan/core";
+import { evaluateSelector, tryNormalizeDateEpoch } from "@infrascan/core";
 import type {
   TranslatedEntity,
   BaseState,
@@ -38,6 +38,17 @@ export interface RDSState {
   activityStream?: ActivityStream;
 }
 
+export interface ServerCertificate {
+  /**
+   * The CA identifier of the CA certificate used for the server certificate e.g. rds-ca-rsa2048-g1
+   */
+  caIdentifier?: string;
+  /**
+   * Expiry of the server certificate, as an epoch timestamp
+   */
+  validTill?: number | null;
+}
+
 export interface InstanceDetails {
   arn?: string;
   endpoint?: {
@@ -45,6 +56,12 @@ export interface InstanceDetails {
     port?: number;
     hostedZoneId?: string;
   };
+  /**
+   * The identifier of the CA certificate configured for the instance
+   */
+  caCertificateIdentifier?: string;
+  certificate?: ServerCertificate;
+  storageEncrypted?: boolean;
 }
 
 export type RDSInstance = BaseState<DescribeDBInstancesCommandInput> & {
@@ -58,7 +75,7 @@ export const RDSInstanceEntity: TranslatedEntity<
   State<DescribeDBInstancesCommandOutput, DescribeDBInstancesCommandInput>,
   WithCallContext<DBInstance, DescribeDBInstancesCommandInput>
 > = {
-  version: "0.1.2",
+  version: "0.2.0",
   debugLabel: "rds",
   provider: "aws",
   command: "DescribeDBInstances",
@@ -232,6 +249,17 @@ export const RDSInstanceEntity: TranslatedEntity<
                   hostedZoneId: val.Endpoint.HostedZoneId,
                 }
               : undefined,
+          caCertificateIdentifier: val.CACertificateIdentifier,
+          certificate:
+            val.CertificateDetails != null
+              ? {
+                  caIdentifier: val.CertificateDetails.CAIdentifier,
+                  validTill: tryNormalizeDateEpoch(
+                    val.CertificateDetails.ValidTill,
+                  ),
+                }
+              : undefined,
+          storageEncrypted: val.StorageEncrypted,
         },
       };
     },
