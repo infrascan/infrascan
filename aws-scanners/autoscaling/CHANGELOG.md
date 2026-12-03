@@ -1,5 +1,14 @@
 # @infrascan/aws-autoscaling-scanner
 
+## 0.6.1
+
+### Patch Changes
+
+- [#181](https://github.com/infrascan/infrascan/pull/181) [`4b4dbe5a5465859bac5e37baab12989e3a35966b`](https://github.com/infrascan/infrascan/commit/4b4dbe5a5465859bac5e37baab12989e3a35966b) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Regenerate getters from the fixed codegen templates. Paginated getters with resolved parameters now copy those parameters for each page, so every stored page records the pagination token it was actually requested with rather than the last page's token. Generated files now also share a single SDK import block, and pagination fields consistently use bracket notation.
+
+- Updated dependencies []:
+  - @infrascan/core@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes

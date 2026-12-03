@@ -1,5 +1,29 @@
 # @infrascan/aws
 
+## 0.7.0
+
+### Minor Changes
+
+- [#183](https://github.com/infrascan/infrascan/pull/183) [`6370423b7eadd7e66ac2917f2d94dc4a2cf7e5ee`](https://github.com/infrascan/infrascan/commit/6370423b7eadd7e66ac2917f2d94dc4a2cf7e5ee) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Register the new ACM and KMS scanners.
+
+### Patch Changes
+
+- Updated dependencies [[`6370423b7eadd7e66ac2917f2d94dc4a2cf7e5ee`](https://github.com/infrascan/infrascan/commit/6370423b7eadd7e66ac2917f2d94dc4a2cf7e5ee), [`9d4b67c202f3d9521592a7a9c6d7b9860a1632dc`](https://github.com/infrascan/infrascan/commit/9d4b67c202f3d9521592a7a9c6d7b9860a1632dc), [`4b4dbe5a5465859bac5e37baab12989e3a35966b`](https://github.com/infrascan/infrascan/commit/4b4dbe5a5465859bac5e37baab12989e3a35966b), [`9d4b67c202f3d9521592a7a9c6d7b9860a1632dc`](https://github.com/infrascan/infrascan/commit/9d4b67c202f3d9521592a7a9c6d7b9860a1632dc), [`6370423b7eadd7e66ac2917f2d94dc4a2cf7e5ee`](https://github.com/infrascan/infrascan/commit/6370423b7eadd7e66ac2917f2d94dc4a2cf7e5ee), [`9d4b67c202f3d9521592a7a9c6d7b9860a1632dc`](https://github.com/infrascan/infrascan/commit/9d4b67c202f3d9521592a7a9c6d7b9860a1632dc), [`9d4b67c202f3d9521592a7a9c6d7b9860a1632dc`](https://github.com/infrascan/infrascan/commit/9d4b67c202f3d9521592a7a9c6d7b9860a1632dc)]:
+  - @infrascan/aws-acm-scanner@0.1.0
+  - @infrascan/aws-cloudfront-scanner@0.8.0
+  - @infrascan/aws-api-gateway-scanner@0.9.1
+  - @infrascan/aws-autoscaling-scanner@0.6.1
+  - @infrascan/aws-cloudwatch-logs-scanner@0.7.1
+  - @infrascan/aws-ec2-scanner@0.11.1
+  - @infrascan/aws-eventbridge-scanner@0.3.1
+  - @infrascan/aws-kinesis-scanner@0.6.1
+  - @infrascan/aws-lambda-scanner@0.8.1
+  - @infrascan/aws-rds-scanner@0.9.0
+  - @infrascan/aws-step-function-scanner@0.7.1
+  - @infrascan/aws-elastic-load-balancing-scanner@0.8.0
+  - @infrascan/aws-kms-scanner@0.1.0
+  - @infrascan/aws-route53-scanner@0.9.0
+
 ## 0.6.6
 
 ### Patch Changes

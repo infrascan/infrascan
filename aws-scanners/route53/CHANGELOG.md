@@ -1,5 +1,16 @@
 # @infrascan/aws-route53-scanner
 
+## 0.9.0
+
+### Minor Changes
+
+- [#182](https://github.com/infrascan/infrascan/pull/182) [`9d4b67c202f3d9521592a7a9c6d7b9860a1632dc`](https://github.com/infrascan/infrascan/commit/9d4b67c202f3d9521592a7a9c6d7b9860a1632dc) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Surface CAA records on Route 53 record nodes. Each record now carries `route53.caa`, the CAA record set (name and values) that governs which certificate authorities may issue certificates for it: the set on the record's own name, or else the closest parent name in the same hosted zone.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @infrascan/core@0.7.0
+
 ## 0.8.0
 
 ### Minor Changes
