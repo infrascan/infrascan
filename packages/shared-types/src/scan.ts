@@ -325,6 +325,51 @@ export interface EncryptionConfig {
   keyId?: string;
 }
 
+/**
+ * A single endpoint on which a resource accepts (or makes) connections, and the TLS settings applied to it.
+ * Resources with several listeners (e.g. a load balancer) have one endpoint per listener.
+ */
+export interface TlsEndpoint {
+  /**
+   * The port the endpoint listens on, where known
+   */
+  port?: number;
+  /**
+   * The protocol accepted on the endpoint as reported by the provider e.g. HTTPS, TLS, HTTP, TCP
+   */
+  protocol?: string;
+  /**
+   * The name of the TLS security policy applied to the endpoint e.g. ELBSecurityPolicy-TLS13-1-2-2021-06, TLSv1.2_2021
+   */
+  policy?: string;
+  /**
+   * The TLS protocol versions the endpoint can negotiate, where the policy can be resolved e.g. TLSv1.2, TLSv1.3
+   */
+  protocols?: string[];
+  /**
+   * The minimum TLS protocol version the endpoint accepts, where the provider reports one
+   */
+  minimumProtocolVersion?: string;
+  /**
+   * The certificates (e.g. ACM or IAM certificate ARNs) presented by the endpoint
+   */
+  certificates?: string[];
+}
+
+/**
+ * Structure for tracking the encryption in transit applied to a resource's endpoints
+ */
+export interface TlsConfig {
+  /**
+   * The endpoints exposed by the resource, and the TLS configuration of each
+   */
+  endpoints: TlsEndpoint[];
+  /**
+   * Whether the resource requires clients to connect over TLS, where the provider reports it
+   */
+  required?: boolean;
+}
+
 export interface DeadLetterConfig {
   targetId?: string;
 }
@@ -349,6 +394,7 @@ export interface BaseState<T = unknown> {
   audit?: Audit;
   tags?: KVPair[];
   encryption?: EncryptionConfig;
+  tls?: TlsConfig;
 }
 
 /**
