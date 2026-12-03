@@ -18,7 +18,7 @@ The `quickstart` command scans one or more accounts and generates both graphs in
 infrascan quickstart
 ```
 
-When run in a terminal, it prompts for anything you didn't pass as a flag:
+It's interactive, and prompts for anything you didn't pass as a flag:
 
 1. Where to load credentials from: environment variables, a profile from your AWS config/credentials files, an IAM role to assume, or the default credential provider chain.
 2. Which profile to use (when using a profile).
@@ -26,7 +26,7 @@ When run in a terminal, it prompts for anything you didn't pass as a flag:
 4. Whether to add another account to the environment. Each one goes through the same steps, and every account is scanned into one combined graph.
 5. Whether to save the environment to a file in the scan config format, so `infrascan quickstart -c` and `infrascan scan -c` can reuse it.
 
-Adding accounts and saving are only offered when credentials are prompted for, not when they're given as flags.
+Adding accounts and saving are only offered when credentials aren't given as flags. Regions given with `--region` apply to every account added.
 
 Credentials and regions can also be given as flags, which mirror the `profile` and `roleToAssume` keys of the scan config file:
 
@@ -36,7 +36,7 @@ infrascan quickstart --role-to-assume arn:aws:iam::000000000000:role/InfrascanRe
 infrascan quickstart --credential-source env --region eu-west-1
 ```
 
-Outside of a terminal (e.g. in CI), anything not given falls back to the default credential provider chain and the default region.
+quickstart needs a terminal to prompt in, unless it's given an environment file with `--config`, which leaves nothing to prompt for. Without a terminal (e.g. in CI), pass `--config`, or use [`scan`](#scan) and [`graph`](#graph). Anything else exits with an error.
 
 To scan several accounts into one graph, pass an environment file with `--config`. It uses the same format as the [scan config file](#scan), so the same file works with `infrascan scan -c`. As with `scan`, `--region` replaces the regions of every account. Accounts are scanned in turn, and the first failure stops the run.
 
