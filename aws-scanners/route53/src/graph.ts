@@ -7,6 +7,7 @@ import { evaluateSelector } from "@infrascan/core";
 import {
   type TranslatedEntity,
   type BaseState,
+  type Serialized,
   type State,
   type WithCallContext,
 } from "@infrascan/shared-types";
@@ -17,10 +18,25 @@ export interface AliasTarget {
   evaluateTargetHealth?: boolean;
 }
 
+/**
+ * The CAA record set which governs which certificate authorities may issue certificates for a record's name
+ */
+export interface CaaRecord {
+  /**
+   * The name the CAA record set is defined on: the record's own name, or the closest parent name in the same hosted zone
+   */
+  name: string;
+  /**
+   * CAA values e.g. `0 issue "amazon.com"`
+   */
+  values: string[];
+}
+
 export interface Route53State {
   alias?: AliasTarget;
   resourceRecords?: string[];
   ttl?: number;
+  caa?: CaaRecord;
 }
 
 export type Route53Record = BaseState<ListResourceRecordSetsCommandInput> & {
@@ -28,15 +44,56 @@ export type Route53Record = BaseState<ListResourceRecordSetsCommandInput> & {
 };
 export type GraphState = Route53Record;
 
+type RecordSetsPage = Serialized<
+  State<ListResourceRecordSetsCommandOutput, ListResourceRecordSetsCommandInput>
+>;
+
+type RecordSetsPageWithCaa = State<
+  ListResourceRecordSetsCommandOutput,
+  ListResourceRecordSetsCommandInput
+> & {
+  /**
+   * CAA values in the page's hosted zone, keyed by record name
+   */
+  _caa: Record<string, string[]>;
+};
+
+type RecordWithContext = WithCallContext<
+  ResourceRecordSet,
+  ListResourceRecordSetsCommandInput
+> & {
+  Caa?: CaaRecord;
+};
+
+/**
+ * CAA records apply to the name they're defined on and to all names beneath it, unless overridden.
+ * Walk up the record's name to find the closest CAA record set within its zone.
+ * Note: CNAME targets are not followed.
+ */
+function findCaaRecord(
+  name: string,
+  caaByName: Record<string, string[]>,
+): CaaRecord | undefined {
+  let candidate = name;
+  for (;;) {
+    const values = caaByName[candidate];
+    if (values != null) {
+      return { name: candidate, values };
+    }
+    const separator = candidate.indexOf(".");
+    if (separator === -1 || separator === candidate.length - 1) {
+      return undefined;
+    }
+    candidate = candidate.slice(separator + 1);
+  }
+}
+
 export const Route53RecordEntity: TranslatedEntity<
   Route53Record,
-  State<
-    ListResourceRecordSetsCommandOutput,
-    ListResourceRecordSetsCommandInput
-  >,
-  WithCallContext<ResourceRecordSet, ListResourceRecordSetsCommandInput>
+  RecordSetsPageWithCaa,
+  RecordWithContext
 > = {
-  version: "0.1.1",
+  version: "0.2.0",
   debugLabel: "route53-record",
   provider: "aws",
   command: "ListResourceRecordSets",
@@ -45,13 +102,35 @@ export const Route53RecordEntity: TranslatedEntity<
   nodeType: "route53-record",
   selector: "Route53|ListResourceRecordSets|[]",
 
-  getState(state, context) {
-    return evaluateSelector(
+  async getState(state, context) {
+    const recordPages = await evaluateSelector<RecordSetsPage>(
       context.account,
       context.region,
       Route53RecordEntity.selector,
       state,
     );
+    // Record sets are paginated per hosted zone, so a zone's CAA records can span several pages
+    const caaByZone: Record<string, Record<string, string[]>> = {};
+    const zoneKey = (page: RecordSetsPage) =>
+      page._parameters?.HostedZoneId ?? "";
+    for (const page of recordPages) {
+      const zoneId = zoneKey(page);
+      const zoneCaa = caaByZone[zoneId] ?? {};
+      caaByZone[zoneId] = zoneCaa;
+      for (const record of page._result.ResourceRecordSets ?? []) {
+        if (record.Type === "CAA" && record.Name != null) {
+          zoneCaa[record.Name] = (zoneCaa[record.Name] ?? []).concat(
+            (record.ResourceRecords ?? [])
+              .map((caa) => caa.Value)
+              .filter((value) => value != null),
+          );
+        }
+      }
+    }
+    return recordPages.map((page) => ({
+      ...page,
+      _caa: caaByZone[zoneKey(page)] ?? {},
+    }));
   },
 
   translate(val) {
@@ -64,6 +143,10 @@ export const Route53RecordEntity: TranslatedEntity<
       )
       .map((record) =>
         Object.assign(record, {
+          Caa:
+            record.Name != null
+              ? findCaaRecord(record.Name, val._caa)
+              : undefined,
           $metadata: val._metadata,
           $parameters: val._parameters,
         }),
@@ -143,6 +226,10 @@ export const Route53RecordEntity: TranslatedEntity<
         route53Context.resourceRecords = val.ResourceRecords.map(
           (record) => record.Value,
         ).filter((record) => record != null);
+      }
+
+      if (val.Caa != null) {
+        route53Context.caa = val.Caa;
       }
 
       return route53Context;
