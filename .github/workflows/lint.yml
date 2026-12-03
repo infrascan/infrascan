@@ -23,6 +23,6 @@ jobs:
       - name: Build
         run: pnpm --filter "...[origin/main]..." run --if-present build
       - name: Lint
-        run: pnpm --filter "...[origin/main]" run -if-present lint
+        run: pnpm --filter "...[origin/main]" run --if-present lint
       - name: Test
         run: pnpm --filter "...[origin/main]" run --if-present test
