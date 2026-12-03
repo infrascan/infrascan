@@ -24,7 +24,7 @@ const connector = buildFsConnector(tmpDir);
 
 t.test(
   "State is pulled correctly from Route53, and formatted as expected",
-  async ({ equal, ok }) => {
+  async ({ equal, ok, same }) => {
     const testContext = {
       region: "us-east-1",
       account: "0".repeat(8),
@@ -56,6 +56,21 @@ t.test(
     const s3DnsName = "s3-website-bucket-mydomain.amazonaws.com.";
     mockedRoute53Client.on(ListResourceRecordSetsCommand).resolves({
       ResourceRecordSets: [
+        {
+          Name: "mydomain.com",
+          Type: "CAA",
+          TTL: 300,
+          ResourceRecords: [
+            { Value: '0 issue "amazon.com"' },
+            { Value: '0 iodef "mailto:security@mydomain.com"' },
+          ],
+        },
+        {
+          Name: cloudfrontRecordName,
+          Type: "CAA",
+          TTL: 300,
+          ResourceRecords: [{ Value: '0 issue "letsencrypt.org"' }],
+        },
         {
           Name: cloudfrontRecordName,
           Type: "A",
@@ -141,6 +156,7 @@ t.test(
       equal(edges.length, 0);
     }
 
+    const nodes: Route53Record[] = [];
     for (const entity of Route53Scanner.entities ?? []) {
       const nodeProducer = generateNodesFromEntity(
         connector,
@@ -148,6 +164,7 @@ t.test(
         entity,
       );
       for await (const node of nodeProducer) {
+        nodes.push(node as unknown as Route53Record);
         ok(node.$graph.id);
         ok(node.$graph.label);
         ok(node.$metadata.version);
@@ -160,6 +177,24 @@ t.test(
         ok((node as unknown as Route53Record).route53);
       }
     }
+
+    // CAA record sets are folded into the records they govern, rather than emitted as nodes
+    equal(nodes.length, 4);
+    const findNode = (name: string) =>
+      nodes.find((node) => node.$graph.id === name);
+    // A CAA record set on the record's own name takes precedence
+    same(findNode(cloudfrontRecordName)?.route53.caa, {
+      name: cloudfrontRecordName,
+      values: ['0 issue "letsencrypt.org"'],
+    });
+    // Otherwise the closest parent's CAA record set applies
+    same(findNode(elbRecordName)?.route53.caa, {
+      name: "mydomain.com",
+      values: [
+        '0 issue "amazon.com"',
+        '0 iodef "mailto:security@mydomain.com"',
+      ],
+    });
   },
 );
 
