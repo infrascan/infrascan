@@ -15,6 +15,7 @@ The `@infrascan/aws` package simplifies the process of setting up the complete i
 
 This package wraps and registers the following AWS service scanners:
 
+- **@infrascan/aws-acm-scanner** - Scans ACM certificates, their key algorithms and the resources using them
 - **@infrascan/aws-api-gateway-scanner** - Scans API Gateway resources
 - **@infrascan/aws-autoscaling-scanner** - Scans Auto Scaling groups and configurations
 - **@infrascan/aws-cloudfront-scanner** - Scans CloudFront distributions
@@ -22,8 +23,9 @@ This package wraps and registers the following AWS service scanners:
 - **@infrascan/aws-dynamodb-scanner** - Scans DynamoDB tables and configurations
 - **@infrascan/aws-ec2-scanner** - Scans EC2 instances, security groups, and VPC resources
 - **@infrascan/aws-ecs-scanner** - Scans ECS clusters, services, and task definitions
-- **@infrascan/aws-elastic-load-balancing-scanner** - Scans Application and Network Load Balancers
+- **@infrascan/aws-elastic-load-balancing-scanner** - Scans Application and Network Load Balancers, their listeners, TLS policies and target groups
 - **@infrascan/aws-kinesis-scanner** - Scans Kinesis streams and analytics
+- **@infrascan/aws-kms-scanner** - Scans KMS keys, their key specs and aliases
 - **@infrascan/aws-lambda-scanner** - Scans Lambda functions and configurations
 - **@infrascan/aws-rds-scanner** - Scans RDS instances, DB clusters (Aurora and Multi-AZ), RDS Proxies, and Aurora global clusters
 - **@infrascan/aws-route53-scanner** - Scans Route 53 hosted zones and records
