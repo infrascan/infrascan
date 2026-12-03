@@ -2,18 +2,12 @@ import { resolveFunctionCallParameters } from "@infrascan/core";
 import {
   AutoScalingClient,
   AutoScalingServiceException,
-} from "@aws-sdk/client-auto-scaling";
-import {
   DescribeAutoScalingGroupsCommand,
   DescribeAutoScalingGroupsCommandInput,
   DescribeAutoScalingGroupsCommandOutput,
-} from "@aws-sdk/client-auto-scaling";
-import {
   DescribePoliciesCommand,
   DescribePoliciesCommandInput,
   DescribePoliciesCommandOutput,
-} from "@aws-sdk/client-auto-scaling";
-import {
   DescribeLifecycleHooksCommand,
   DescribeLifecycleHooksCommandInput,
   DescribeLifecycleHooksCommandOutput,
@@ -107,7 +101,9 @@ export async function DescribePolicies(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: DescribePoliciesCommandInput = parameters;
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribePoliciesCommandInput =
+        structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new DescribePoliciesCommand(preparedParams);

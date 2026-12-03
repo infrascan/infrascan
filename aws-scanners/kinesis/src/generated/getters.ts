@@ -32,7 +32,7 @@ export async function ListStreams(
   let pagingToken: string | undefined;
   do {
     const preparedParams: ListStreamsCommandInput = {};
-    preparedParams.NextToken = pagingToken;
+    preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new ListStreamsCommand(preparedParams);
       const result: ListStreamsCommandOutput = await client.send(cmd);
@@ -45,7 +45,7 @@ export async function ListStreams(
         _parameters: preparedParams,
         _result: result,
       });
-      pagingToken = result.NextToken;
+      pagingToken = result["NextToken"];
       if (pagingToken != null) {
         getterDebug("Found pagination token in response");
       } else {
@@ -154,8 +154,10 @@ export async function ListStreamConsumers(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: ListStreamConsumersCommandInput = parameters;
-      preparedParams.NextToken = pagingToken;
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: ListStreamConsumersCommandInput =
+        structuredClone(parameters);
+      preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new ListStreamConsumersCommand(preparedParams);
         const result: ListStreamConsumersCommandOutput = await client.send(cmd);
@@ -168,7 +170,7 @@ export async function ListStreamConsumers(
           _parameters: preparedParams,
           _result: result,
         });
-        pagingToken = result.NextToken;
+        pagingToken = result["NextToken"];
         if (pagingToken != null) {
           getterDebug("Found pagination token in response");
         } else {

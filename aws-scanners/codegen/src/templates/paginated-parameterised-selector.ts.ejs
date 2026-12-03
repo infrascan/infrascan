@@ -9,11 +9,12 @@ export async function <%= getter.id ?? getter.fn %>(
     const state: GenericState[] = [];
     getterDebug("Fetching state");
     const resolvers = <%- JSON.stringify(getter.parameters) %>;
-    const parameterQueue = await resolveFunctionCallParameters(context.account, context.region, resolvers, stateConnector) as <%= getter.id ?? getter.fn %>CommandInput[];
+    const parameterQueue = await resolveFunctionCallParameters(context.account, context.region, resolvers, stateConnector) as <%= getter.fn %>CommandInput[];
     for(const parameters of parameterQueue) {
         let pagingToken: string | undefined;
         do {
-            const preparedParams: <%= getter.id ?? getter.fn %>CommandInput = parameters;
+            // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+            const preparedParams: <%= getter.fn %>CommandInput = structuredClone(parameters);
             preparedParams["<%= getter.paginationToken.request %>"] = pagingToken;
             try {
                 const cmd = new <%= getter.fn %>Command(preparedParams);

@@ -1,106 +1,67 @@
 import { resolveFunctionCallParameters } from "@infrascan/core";
-import { EC2Client, EC2ServiceException } from "@aws-sdk/client-ec2";
 import {
+  EC2Client,
+  EC2ServiceException,
   DescribeVpcsCommand,
   DescribeVpcsCommandInput,
   DescribeVpcsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeSubnetsCommand,
   DescribeSubnetsCommandInput,
   DescribeSubnetsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeSecurityGroupsCommand,
   DescribeSecurityGroupsCommandInput,
   DescribeSecurityGroupsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeLaunchTemplatesCommand,
   DescribeLaunchTemplatesCommandInput,
   DescribeLaunchTemplatesCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeLaunchTemplateVersionsCommand,
   DescribeLaunchTemplateVersionsCommandInput,
   DescribeLaunchTemplateVersionsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeNetworkInterfacesCommand,
   DescribeNetworkInterfacesCommandInput,
   DescribeNetworkInterfacesCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeNatGatewaysCommand,
   DescribeNatGatewaysCommandInput,
   DescribeNatGatewaysCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeVpcAttributeCommand,
   DescribeVpcAttributeCommandInput,
   DescribeVpcAttributeCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeRouteTablesCommand,
   DescribeRouteTablesCommandInput,
   DescribeRouteTablesCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeInternetGatewaysCommand,
   DescribeInternetGatewaysCommandInput,
   DescribeInternetGatewaysCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeEgressOnlyInternetGatewaysCommand,
   DescribeEgressOnlyInternetGatewaysCommandInput,
   DescribeEgressOnlyInternetGatewaysCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeVpcEndpointsCommand,
   DescribeVpcEndpointsCommandInput,
   DescribeVpcEndpointsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeNetworkAclsCommand,
   DescribeNetworkAclsCommandInput,
   DescribeNetworkAclsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeVpcPeeringConnectionsCommand,
   DescribeVpcPeeringConnectionsCommandInput,
   DescribeVpcPeeringConnectionsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeTransitGatewaysCommand,
   DescribeTransitGatewaysCommandInput,
   DescribeTransitGatewaysCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeTransitGatewayAttachmentsCommand,
   DescribeTransitGatewayAttachmentsCommandInput,
   DescribeTransitGatewayAttachmentsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeVpnGatewaysCommand,
   DescribeVpnGatewaysCommandInput,
   DescribeVpnGatewaysCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeManagedPrefixListsCommand,
   DescribeManagedPrefixListsCommandInput,
   DescribeManagedPrefixListsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeDhcpOptionsCommand,
   DescribeDhcpOptionsCommandInput,
   DescribeDhcpOptionsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeFlowLogsCommand,
   DescribeFlowLogsCommandInput,
   DescribeFlowLogsCommandOutput,
-} from "@aws-sdk/client-ec2";
-import {
   DescribeAddressesCommand,
   DescribeAddressesCommandInput,
   DescribeAddressesCommandOutput,
@@ -192,7 +153,9 @@ export async function DescribeSubnets(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: DescribeSubnetsCommandInput = parameters;
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeSubnetsCommandInput =
+        structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new DescribeSubnetsCommand(preparedParams);
@@ -374,8 +337,9 @@ export async function DescribeLaunchTemplateVersions(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: DescribeLaunchTemplateVersionsCommandInput =
-        parameters;
+        structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new DescribeLaunchTemplateVersionsCommand(preparedParams);
@@ -439,7 +403,9 @@ export async function DescribeNetworkInterfaces(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: DescribeNetworkInterfacesCommandInput = parameters;
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeNetworkInterfacesCommandInput =
+        structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new DescribeNetworkInterfacesCommand(preparedParams);
@@ -503,7 +469,9 @@ export async function DescribeNatGateways(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: DescribeNatGatewaysCommandInput = parameters;
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeNatGatewaysCommandInput =
+        structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new DescribeNatGatewaysCommand(preparedParams);
