@@ -2,18 +2,15 @@ import {
   evaluateSelectorGlobally,
   resolveFunctionCallParameters,
 } from "@infrascan/core";
-import { LambdaClient, LambdaServiceException } from "@aws-sdk/client-lambda";
 import {
+  LambdaClient,
+  LambdaServiceException,
   ListFunctionsCommand,
   ListFunctionsCommandInput,
   ListFunctionsCommandOutput,
-} from "@aws-sdk/client-lambda";
-import {
   GetFunctionCommand,
   GetFunctionCommandInput,
   GetFunctionCommandOutput,
-} from "@aws-sdk/client-lambda";
-import {
   ListEventSourceMappingsCommand,
   ListEventSourceMappingsCommandInput,
   ListEventSourceMappingsCommandOutput,
@@ -161,7 +158,10 @@ export async function ListEventSourceMappings(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: ListEventSourceMappingsCommandInput = parameters;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: ListEventSourceMappingsCommandInput = {
+        ...parameters,
+      };
       preparedParams["Marker"] = pagingToken;
       try {
         const cmd = new ListEventSourceMappingsCommand(preparedParams);

@@ -1,31 +1,22 @@
 import { resolveFunctionCallParameters } from "@infrascan/core";
-import { RDSClient, RDSServiceException } from "@aws-sdk/client-rds";
 import {
+  RDSClient,
+  RDSServiceException,
   DescribeDBInstancesCommand,
   DescribeDBInstancesCommandInput,
   DescribeDBInstancesCommandOutput,
-} from "@aws-sdk/client-rds";
-import {
   DescribeDBClustersCommand,
   DescribeDBClustersCommandInput,
   DescribeDBClustersCommandOutput,
-} from "@aws-sdk/client-rds";
-import {
   DescribeDBSubnetGroupsCommand,
   DescribeDBSubnetGroupsCommandInput,
   DescribeDBSubnetGroupsCommandOutput,
-} from "@aws-sdk/client-rds";
-import {
   DescribeDBProxiesCommand,
   DescribeDBProxiesCommandInput,
   DescribeDBProxiesCommandOutput,
-} from "@aws-sdk/client-rds";
-import {
   DescribeDBProxyTargetsCommand,
   DescribeDBProxyTargetsCommandInput,
   DescribeDBProxyTargetsCommandOutput,
-} from "@aws-sdk/client-rds";
-import {
   DescribeGlobalClustersCommand,
   DescribeGlobalClustersCommandInput,
   DescribeGlobalClustersCommandOutput,
@@ -280,7 +271,10 @@ export async function DescribeDBProxyTargets(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: DescribeDBProxyTargetsCommandInput = parameters;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeDBProxyTargetsCommandInput = {
+        ...parameters,
+      };
       preparedParams["Marker"] = pagingToken;
       try {
         const cmd = new DescribeDBProxyTargetsCommand(preparedParams);

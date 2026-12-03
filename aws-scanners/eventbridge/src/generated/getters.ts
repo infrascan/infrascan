@@ -5,28 +5,18 @@ import {
 import {
   EventBridgeClient,
   EventBridgeServiceException,
-} from "@aws-sdk/client-eventbridge";
-import {
   ListEventBusesCommand,
   ListEventBusesCommandInput,
   ListEventBusesCommandOutput,
-} from "@aws-sdk/client-eventbridge";
-import {
   DescribeEventBusCommand,
   DescribeEventBusCommandInput,
   DescribeEventBusCommandOutput,
-} from "@aws-sdk/client-eventbridge";
-import {
   ListRulesCommand,
   ListRulesCommandInput,
   ListRulesCommandOutput,
-} from "@aws-sdk/client-eventbridge";
-import {
   ListApiDestinationsCommand,
   ListApiDestinationsCommandInput,
   ListApiDestinationsCommandOutput,
-} from "@aws-sdk/client-eventbridge";
-import {
   ListConnectionsCommand,
   ListConnectionsCommandInput,
   ListConnectionsCommandOutput,
@@ -174,7 +164,8 @@ export async function ListRules(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: ListRulesCommandInput = parameters;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: ListRulesCommandInput = { ...parameters };
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new ListRulesCommand(preparedParams);

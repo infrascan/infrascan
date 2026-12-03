@@ -175,6 +175,36 @@ t.test(
     equal(mockedClient.commandCalls(ListEventBusesCommand).length, 1);
     equal(mockedClient.commandCalls(DescribeEventBusCommand).length, 2);
     equal(mockedClient.commandCalls(ListRulesCommand).length, 3);
+    // Each page must be requested with (and record) its own token, not the last page's
+    same(
+      mockedClient
+        .commandCalls(ListRulesCommand)
+        .map((call) => [
+          call.args[0].input.EventBusName,
+          call.args[0].input.NextToken,
+        ]),
+      [
+        ["default", undefined],
+        ["default", "page-2"],
+        ["orders", undefined],
+      ],
+    );
+    const storedRulePages = await connector.getGlobalStateForServiceFunction(
+      "EventBridge",
+      "ListRules",
+    );
+    same(
+      storedRulePages.map(
+        (page: {
+          _parameters?: { EventBusName?: string; NextToken?: string };
+        }) => [page._parameters?.EventBusName, page._parameters?.NextToken],
+      ),
+      [
+        ["default", undefined],
+        ["default", "page-2"],
+        ["orders", undefined],
+      ],
+    );
     equal(mockedClient.commandCalls(ListTargetsByRuleCommand).length, 3);
     equal(mockedClient.commandCalls(ListApiDestinationsCommand).length, 1);
     equal(mockedClient.commandCalls(ListConnectionsCommand).length, 1);

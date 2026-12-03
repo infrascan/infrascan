@@ -2,28 +2,18 @@ import { resolveFunctionCallParameters } from "@infrascan/core";
 import {
   ApiGatewayV2Client,
   ApiGatewayV2ServiceException,
-} from "@aws-sdk/client-apigatewayv2";
-import {
   GetApisCommand,
   GetApisCommandInput,
   GetApisCommandOutput,
-} from "@aws-sdk/client-apigatewayv2";
-import {
   GetDomainNamesCommand,
   GetDomainNamesCommandInput,
   GetDomainNamesCommandOutput,
-} from "@aws-sdk/client-apigatewayv2";
-import {
   GetRoutesCommand,
   GetRoutesCommandInput,
   GetRoutesCommandOutput,
-} from "@aws-sdk/client-apigatewayv2";
-import {
   GetIntegrationsCommand,
   GetIntegrationsCommandInput,
   GetIntegrationsCommandOutput,
-} from "@aws-sdk/client-apigatewayv2";
-import {
   GetAuthorizersCommand,
   GetAuthorizersCommandInput,
   GetAuthorizersCommandOutput,
@@ -165,7 +155,8 @@ export async function GetRoutes(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: GetRoutesCommandInput = parameters;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: GetRoutesCommandInput = { ...parameters };
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new GetRoutesCommand(preparedParams);
@@ -230,7 +221,8 @@ export async function GetIntegrations(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: GetIntegrationsCommandInput = parameters;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: GetIntegrationsCommandInput = { ...parameters };
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new GetIntegrationsCommand(preparedParams);
@@ -295,7 +287,8 @@ export async function GetAuthorizers(
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
     do {
-      const preparedParams: GetAuthorizersCommandInput = parameters;
+      // Copy the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: GetAuthorizersCommandInput = { ...parameters };
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new GetAuthorizersCommand(preparedParams);
