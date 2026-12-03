@@ -1,5 +1,12 @@
 # @infrascan/cli
 
+## 0.10.1
+
+### Patch Changes
+
+- Updated dependencies [[`6370423b7eadd7e66ac2917f2d94dc4a2cf7e5ee`](https://github.com/infrascan/infrascan/commit/6370423b7eadd7e66ac2917f2d94dc4a2cf7e5ee)]:
+  - @infrascan/aws@0.7.0
+
 ## 0.10.0
 
 ### Minor Changes

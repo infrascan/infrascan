@@ -1,5 +1,11 @@
 # @infrascan/shared-types
 
+## 0.11.0
+
+### Minor Changes
+
+- [#182](https://github.com/infrascan/infrascan/pull/182) [`9d4b67c202f3d9521592a7a9c6d7b9860a1632dc`](https://github.com/infrascan/infrascan/commit/9d4b67c202f3d9521592a7a9c6d7b9860a1632dc) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Add a shared `tls` component to `BaseState` describing the endpoints a resource exposes and the TLS policy, protocols, cipher suites (in server preference order) and certificates applied to each.
+
 ## 0.10.0
 
 ### Minor Changes

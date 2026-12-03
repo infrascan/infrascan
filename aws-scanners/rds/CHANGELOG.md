@@ -1,5 +1,18 @@
 # @infrascan/aws-rds-scanner
 
+## 0.9.0
+
+### Minor Changes
+
+- [#182](https://github.com/infrascan/infrascan/pull/182) [`9d4b67c202f3d9521592a7a9c6d7b9860a1632dc`](https://github.com/infrascan/infrascan/commit/9d4b67c202f3d9521592a7a9c6d7b9860a1632dc) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Surface encryption in transit and at rest for RDS. Instances now report their `caCertificateIdentifier`, server `certificate` (CA identifier and expiry) and `storageEncrypted` flag under `rds.instance`, clusters report their server `certificate` under `rds.cluster` where RDS provides one, and proxies populate the shared `tls` component from `RequireTLS`.
+
+### Patch Changes
+
+- [#181](https://github.com/infrascan/infrascan/pull/181) [`4b4dbe5a5465859bac5e37baab12989e3a35966b`](https://github.com/infrascan/infrascan/commit/4b4dbe5a5465859bac5e37baab12989e3a35966b) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Regenerate getters from the fixed codegen templates. Paginated getters with resolved parameters now copy those parameters for each page, so every stored page records the pagination token it was actually requested with rather than the last page's token. Generated files now also share a single SDK import block, and pagination fields consistently use bracket notation.
+
+- Updated dependencies []:
+  - @infrascan/core@0.7.0
+
 ## 0.8.0
 
 ### Minor Changes
