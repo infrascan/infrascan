@@ -1494,6 +1494,9 @@ importers:
         specifier: ^10.2.4
         version: 10.2.6
     devDependencies:
+      '@infrascan/aws-ec2-scanner':
+        specifier: workspace:^
+        version: link:../../aws-scanners/ec2
       '@infrascan/aws-ecs-scanner':
         specifier: workspace:^
         version: link:../../aws-scanners/ecs

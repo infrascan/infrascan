@@ -1,6 +1,5 @@
 {
   "name": "@infrascan/mcp-tools",
-  "private": true,
   "version": "0.0.0",
   "description": "MCP tools for querying an Infrascan infrastructure graph",
   "main": "./dist/index.js",
@@ -49,6 +48,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@infrascan/aws-ec2-scanner": "workspace:^",
     "@infrascan/aws-ecs-scanner": "workspace:^",
     "@infrascan/tsconfig": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.28.0",

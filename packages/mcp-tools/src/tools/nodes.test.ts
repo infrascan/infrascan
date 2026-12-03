@@ -30,10 +30,12 @@ const ids = (response: unknown) =>
   (response as Response).nodes.map((node) => node.resource.id);
 
 const LAMBDA = "arn:aws:lambda:us-east-1:123456789012:function:api";
+const SUBNET = "arn:aws:ec2:us-east-1:123456789012:subnet/subnet-abc";
 
-test("get_nodes — returns full nodes by resource id, and lists the misses", async (t) => {
+test("get_nodes — returns full nodes by resource id or VPC short id, and lists the misses", async (t) => {
   const server = makeServer([
     typed("lambda-function", LAMBDA, "api"),
+    typed("ec2-subnet", SUBNET, "subnet-abc"),
     typed("ec2-route-table", "rtb-1", "rtb-1", {
       routeTable: { main: true, routes: [] },
     }),
@@ -41,11 +43,11 @@ test("get_nodes — returns full nodes by resource id, and lists the misses", as
   ]);
 
   const result = (await callTool(server, "get_nodes", {
-    ids: [LAMBDA, " rtb-1", "sg-missing"],
+    ids: [LAMBDA, "subnet-abc", " rtb-1", "sg-missing"],
   })) as Response;
 
-  t.same(ids(result), [LAMBDA, "rtb-1"]);
-  t.match(result.nodes[1], { routeTable: { main: true } }, "full node");
+  t.same(ids(result), [LAMBDA, SUBNET, "rtb-1"]);
+  t.match(result.nodes[2], { routeTable: { main: true } }, "full node");
   t.same(result.notFound, ["sg-missing"]);
 });
 
@@ -63,7 +65,7 @@ test("get_nodes — matches ids exactly, never by substring", async (t) => {
   t.same((result as Response).notFound, ["sg-aaa"]);
 });
 
-test("get_nodes — does not match a node by its label", async (t) => {
+test("get_nodes — does not match a non-VPC node by its label", async (t) => {
   const server = makeServer([typed("lambda-function", LAMBDA, "api")]);
 
   const result = await callTool(server, "get_nodes", { ids: ["api"] });
