@@ -91,7 +91,7 @@ export const RDSProxyEntity: TranslatedEntity<
   ProxyPageWithTargets,
   ProxyWithContext
 > = {
-  version: "0.1.0",
+  version: "0.2.0",
   debugLabel: "rds-proxy",
   provider: "aws",
   command: "DescribeDBProxies",
@@ -219,6 +219,16 @@ export const RDSProxyEntity: TranslatedEntity<
     dns(val) {
       return {
         domains: val.Endpoint != null ? [val.Endpoint] : [],
+      };
+    },
+
+    tls(val) {
+      return {
+        required: val.RequireTLS,
+        endpoints:
+          val.Endpoint != null
+            ? [{ protocol: val.RequireTLS ? "TLS" : undefined }]
+            : [],
       };
     },
 
