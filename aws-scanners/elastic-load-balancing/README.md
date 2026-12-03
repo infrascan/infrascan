@@ -2,7 +2,7 @@
 
 A scanner module for AWS Elastic Load Balancing, designed to be used with the [@infrascan/sdk](../../packages/sdk).
 
-This module pulls information about the Elastic Load Balancing resources in an AWS account by calling: `DescribeLoadBalancers`, `DescribeTargetGroups`, `DescribeListeners`, and `DescribeRules`.
+This module pulls information about the Elastic Load Balancing resources in an AWS account by calling: `DescribeLoadBalancers`, `DescribeTargetGroups`, `DescribeListeners`, `DescribeRules`, and `DescribeSSLPolicies`.
 
 ## Quickstart
 

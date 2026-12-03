@@ -14,6 +14,9 @@ import {
   DescribeRulesCommand,
   DescribeRulesCommandInput,
   DescribeRulesCommandOutput,
+  DescribeSSLPoliciesCommand,
+  DescribeSSLPoliciesCommandInput,
+  DescribeSSLPoliciesCommandOutput,
 } from "@aws-sdk/client-elastic-load-balancing-v2";
 import type {
   Connector,
@@ -233,6 +236,60 @@ export async function DescribeRules(
     context.region,
     "ElasticLoadBalancingV2",
     "DescribeRules",
+    state,
+  );
+}
+
+export async function DescribeSSLPolicies(
+  client: ElasticLoadBalancingV2Client,
+  stateConnector: Connector,
+  context: AwsContext,
+  logger: Logger = console,
+): Promise<void> {
+  const getterDebug = debug("elastic-load-balancing-v2:DescribeSSLPolicies");
+  const state: GenericState[] = [];
+  getterDebug("Fetching state");
+  let pagingToken: string | undefined;
+  do {
+    const preparedParams: DescribeSSLPoliciesCommandInput = {};
+    preparedParams["Marker"] = pagingToken;
+    try {
+      const cmd = new DescribeSSLPoliciesCommand(preparedParams);
+      const result: DescribeSSLPoliciesCommandOutput = await client.send(cmd);
+      state.push({
+        _metadata: {
+          account: context.account,
+          region: context.region,
+          timestamp: Date.now(),
+        },
+        _parameters: preparedParams,
+        _result: result,
+      });
+      pagingToken = result["NextMarker"];
+      if (pagingToken != null) {
+        getterDebug("Found pagination token in response");
+      } else {
+        getterDebug("No pagination token found in response");
+      }
+    } catch (err: unknown) {
+      if (err instanceof ElasticLoadBalancingV2ServiceException) {
+        if (err?.$retryable) {
+          logger.warn("Encountered retryable error", err);
+        } else {
+          logger.warn("Encountered unretryable error", err);
+        }
+      } else {
+        logger.error("Encountered unexpected error", err);
+      }
+      pagingToken = undefined;
+    }
+  } while (pagingToken != null);
+  getterDebug("Recording state");
+  await stateConnector.onServiceScanCompleteCallback(
+    context.account,
+    context.region,
+    "ElasticLoadBalancingV2",
+    "DescribeSSLPolicies",
     state,
   );
 }

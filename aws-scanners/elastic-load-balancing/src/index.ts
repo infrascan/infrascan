@@ -6,6 +6,7 @@ import {
   DescribeTargetGroups,
   DescribeListeners,
   DescribeRules,
+  DescribeSSLPolicies,
 } from "./generated/getters";
 import { getEdges } from "./edges";
 import { ElasticLoadBalancerEntity } from "./graph";
@@ -24,6 +25,7 @@ const ElasticLoadBalancingV2Scanner: ServiceModule<
     DescribeTargetGroups,
     DescribeListeners,
     DescribeRules,
+    DescribeSSLPolicies,
   ],
   getEdges,
   entities: [ElasticLoadBalancerEntity],
