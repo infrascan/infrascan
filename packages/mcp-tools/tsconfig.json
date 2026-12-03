@@ -1,0 +1,11 @@
+{
+  "extends": "@infrascan/tsconfig/base.json",
+  "include": ["src"],
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "Node16",
+    "rootDir": "src",
+    "declarationMap": false,
+    "outDir": "./dist"
+  }
+}
