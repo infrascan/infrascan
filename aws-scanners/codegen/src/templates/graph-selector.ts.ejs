@@ -30,9 +30,8 @@ export async function getEdges(stateConnector: Connector): Promise<SelectedEdge[
         // Handle case of one to many edges
         if (Array.isArray(target)) {
             return target.map((edgeTarget) => formatEdge(source, edgeTarget));
-        } else {
-            return formatEdge(source, target);
         }
+        return formatEdge(source, target);
     });
     edgesDebug(`Evaluated <%- escapedSelector %>: ${<%= edgesVariable %>.length} Edges found`);
     edges.push(...<%= edgesVariable %>);

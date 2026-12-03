@@ -3,16 +3,22 @@
 <%_ const hasParameterisedGetter = getters && getters.some((getter) => getter.parameters != null); -%>
 <%_ const serviceClientClass=`${clientKey}Client`; -%>
 <%_ const serviceErrorType=`${clientKey}ServiceException`; -%>
+<%_ const commandNames = getters.map(({ fn }) => fn).filter((fn, idx, all) => all.indexOf(fn) === idx); -%>
 <%# Begin template %>
 <%_ if(hasParameterisedGetter && hasRoles) { -%>
 import { evaluateSelectorGlobally, resolveFunctionCallParameters } from "@infrascan/core";
 <%_ } else if (hasParameterisedGetter) { -%>
 import { resolveFunctionCallParameters } from "@infrascan/core";
 <%_ } -%>
-import { <%= serviceClientClass %>, <%= serviceErrorType %> } from "@aws-sdk/client-<%=service%>";
-<%_ getters.forEach(({ fn }) => { -%>
-import { <%=fn%>Command,<%=fn%>CommandInput,<%=fn%>CommandOutput } from "@aws-sdk/client-<%=service%>";
+import {
+    <%= serviceClientClass %>,
+    <%= serviceErrorType %>,
+<%_ commandNames.forEach((fn) => { -%>
+    <%=fn%>Command,
+    <%=fn%>CommandInput,
+    <%=fn%>CommandOutput,
 <%_ }); -%>
+} from "@aws-sdk/client-<%=service%>";
 import type { 
     Connector, 
     GenericState, 
