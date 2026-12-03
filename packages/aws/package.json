@@ -42,7 +42,6 @@
     "@infrascan/tsconfig": "workspace:*"
   },
   "dependencies": {
-    "@infrascan/aws-acm-scanner": "workspace:^",
     "@infrascan/aws-api-gateway-scanner": "workspace:^",
     "@infrascan/aws-autoscaling-scanner": "workspace:^",
     "@infrascan/aws-cloudfront-scanner": "workspace:^",
@@ -53,7 +52,6 @@
     "@infrascan/aws-eventbridge-scanner": "workspace:^",
     "@infrascan/aws-elastic-load-balancing-scanner": "workspace:^",
     "@infrascan/aws-kinesis-scanner": "workspace:^",
-    "@infrascan/aws-kms-scanner": "workspace:^",
     "@infrascan/aws-lambda-scanner": "workspace:^",
     "@infrascan/aws-rds-scanner": "workspace:^",
     "@infrascan/aws-route53-scanner": "workspace:^",

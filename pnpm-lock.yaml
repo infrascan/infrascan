@@ -1264,9 +1264,6 @@ importers:
 
   packages/aws:
     dependencies:
-      '@infrascan/aws-acm-scanner':
-        specifier: workspace:^
-        version: link:../../aws-scanners/acm
       '@infrascan/aws-api-gateway-scanner':
         specifier: workspace:^
         version: link:../../aws-scanners/api-gateway
@@ -1297,9 +1294,6 @@ importers:
       '@infrascan/aws-kinesis-scanner':
         specifier: workspace:^
         version: link:../../aws-scanners/kinesis
-      '@infrascan/aws-kms-scanner':
-        specifier: workspace:^
-        version: link:../../aws-scanners/kms
       '@infrascan/aws-lambda-scanner':
         specifier: workspace:^
         version: link:../../aws-scanners/lambda

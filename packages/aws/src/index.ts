@@ -1,5 +1,4 @@
 import type Infrascan from "@infrascan/sdk";
-import AcmScanner from "@infrascan/aws-acm-scanner";
 import ApiGatewayScanner from "@infrascan/aws-api-gateway-scanner";
 import AutoscalingScanner from "@infrascan/aws-autoscaling-scanner";
 import CloudfrontScanner from "@infrascan/aws-cloudfront-scanner";
@@ -10,7 +9,6 @@ import ECSScanner from "@infrascan/aws-ecs-scanner";
 import EventBridgeScanner from "@infrascan/aws-eventbridge-scanner";
 import ElasticLoadBalancingScanner from "@infrascan/aws-elastic-load-balancing-scanner";
 import KinesisScanner from "@infrascan/aws-kinesis-scanner";
-import KMSScanner from "@infrascan/aws-kms-scanner";
 import LambdaScanner from "@infrascan/aws-lambda-scanner";
 import RDSScanner from "@infrascan/aws-rds-scanner";
 import Route53Scanner from "@infrascan/aws-route53-scanner";
@@ -19,7 +17,6 @@ import SNSScanner from "@infrascan/aws-sns-scanner";
 import SFNScanner from "@infrascan/aws-step-function-scanner";
 import SQSScanner from "@infrascan/aws-sqs-scanner";
 
-export type * as ACM from "@infrascan/aws-acm-scanner";
 export type * as ApiGateway from "@infrascan/aws-api-gateway-scanner";
 export type * as Cloudfront from "@infrascan/aws-cloudfront-scanner";
 export type * as CloudwatchLogs from "@infrascan/aws-cloudwatch-logs-scanner";
@@ -28,7 +25,6 @@ export type * as ECS from "@infrascan/aws-ecs-scanner";
 export type * as EventBridge from "@infrascan/aws-eventbridge-scanner";
 export type * as ElasticLoadBalancing from "@infrascan/aws-elastic-load-balancing-scanner";
 export type * as Kinesis from "@infrascan/aws-kinesis-scanner";
-export type * as KMS from "@infrascan/aws-kms-scanner";
 export type * as Lambda from "@infrascan/aws-lambda-scanner";
 export type * as RDS from "@infrascan/aws-rds-scanner";
 export type * as Route53 from "@infrascan/aws-route53-scanner";
@@ -38,7 +34,6 @@ export type * as SQS from "@infrascan/aws-sqs-scanner";
 export type * as StepFunction from "@infrascan/aws-step-function-scanner";
 
 export function registerAwsScanners(infrascanClient: Infrascan): Infrascan {
-  infrascanClient.registerScanner(AcmScanner);
   infrascanClient.registerScanner(ApiGatewayScanner);
   infrascanClient.registerScanner(AutoscalingScanner);
   infrascanClient.registerScanner(CloudfrontScanner);
@@ -49,7 +44,6 @@ export function registerAwsScanners(infrascanClient: Infrascan): Infrascan {
   infrascanClient.registerScanner(EventBridgeScanner);
   infrascanClient.registerScanner(ElasticLoadBalancingScanner);
   infrascanClient.registerScanner(KinesisScanner);
-  infrascanClient.registerScanner(KMSScanner);
   infrascanClient.registerScanner(LambdaScanner);
   infrascanClient.registerScanner(RDSScanner);
   infrascanClient.registerScanner(Route53Scanner);
