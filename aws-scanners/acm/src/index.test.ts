@@ -124,6 +124,22 @@ t.test(
         Object.values(KeyAlgorithm).sort(),
       );
     }
+    // Each page must be requested with (and record) its own token, not the last page's
+    same(
+      listCallInputs.map((input) => input.NextToken),
+      [undefined, "page-2"],
+    );
+    const storedListPages = await connector.getGlobalStateForServiceFunction(
+      "ACM",
+      "ListCertificates",
+    );
+    same(
+      storedListPages.map(
+        (page: { _parameters?: { NextToken?: string } }) =>
+          page._parameters?.NextToken,
+      ),
+      [undefined, "page-2"],
+    );
 
     equal(mockedClient.commandCalls(DescribeCertificateCommand).length, 3);
     same(
