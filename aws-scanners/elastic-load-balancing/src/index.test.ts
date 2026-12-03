@@ -108,6 +108,12 @@ t.test(
         {
           Name: sslPolicyName,
           SslProtocols: ["TLSv1.2", "TLSv1.3"],
+          // Returned out of preference order to check they're sorted by priority
+          Ciphers: [
+            { Name: "ECDHE-RSA-AES128-GCM-SHA256", Priority: 3 },
+            { Name: "TLS_AES_128_GCM_SHA256", Priority: 1 },
+            { Name: "TLS_AES_256_GCM_SHA384", Priority: 2 },
+          ],
         },
         {
           Name: "ELBSecurityPolicy-2016-08",
@@ -208,6 +214,11 @@ t.test(
             protocol: "HTTPS",
             policy: sslPolicyName,
             protocols: ["TLSv1.2", "TLSv1.3"],
+            ciphers: [
+              { name: "TLS_AES_128_GCM_SHA256", priority: 1 },
+              { name: "TLS_AES_256_GCM_SHA384", priority: 2 },
+              { name: "ECDHE-RSA-AES128-GCM-SHA256", priority: 3 },
+            ],
             certificates: [certificateArn],
           },
           {
@@ -215,6 +226,7 @@ t.test(
             protocol: "HTTP",
             policy: undefined,
             protocols: undefined,
+            ciphers: undefined,
             certificates: [],
           },
         ]);
@@ -295,6 +307,7 @@ t.test(
         equal(node.tls?.endpoints.length, 2);
         equal(node.tls?.endpoints[0].policy, sslPolicyName);
         equal(node.tls?.endpoints[0].protocols, undefined);
+        equal(node.tls?.endpoints[0].ciphers, undefined);
         same(node.loadBalancer.targetGroups, []);
       }
     }

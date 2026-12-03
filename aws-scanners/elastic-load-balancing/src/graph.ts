@@ -10,6 +10,7 @@ import type {
   Listener,
   LoadBalancer,
   LoadBalancerTypeEnum,
+  SslPolicy,
   TargetGroup,
 } from "@aws-sdk/client-elastic-load-balancing-v2";
 import { evaluateSelector, tryNormalizeDateEpoch } from "@infrascan/core";
@@ -19,6 +20,7 @@ import {
   type State,
   type WithCallContext,
   type Serialized,
+  type TlsCipher,
   type TlsConfig,
 } from "@infrascan/shared-types";
 
@@ -115,9 +117,9 @@ type LoadBalancersPageWithContext = State<
    */
   _targetGroups: Record<string, TargetGroup[]>;
   /**
-   * TLS protocol versions supported by each SSL policy, keyed by policy name
+   * TLS protocol versions and ciphers supported by each SSL policy, keyed by policy name
    */
-  _sslPolicies: Record<string, string[]>;
+  _sslPolicies: Record<string, ResolvedSslPolicy>;
 };
 
 type LoadBalancerWithContext = WithCallContext<
@@ -126,8 +128,32 @@ type LoadBalancerWithContext = WithCallContext<
 > & {
   Listeners: Listener[];
   TargetGroups: TargetGroup[];
-  SslPolicyProtocols: Record<string, string[]>;
+  SslPolicies: Record<string, ResolvedSslPolicy>;
 };
+
+/**
+ * The TLS protocol versions and cipher suites an SSL policy resolves to
+ */
+interface ResolvedSslPolicy {
+  protocols: string[];
+  ciphers: TlsCipher[];
+}
+
+function resolveSslPolicy(policy: Serialized<SslPolicy>): ResolvedSslPolicy {
+  const ciphers = (policy.Ciphers ?? [])
+    .filter((cipher) => cipher.Name != null)
+    .map((cipher) => ({ name: cipher.Name!, priority: cipher.Priority }))
+    // Order by the server's preference, keeping ciphers without a priority last
+    .sort(
+      (a, b) =>
+        (a.priority ?? Number.MAX_SAFE_INTEGER) -
+        (b.priority ?? Number.MAX_SAFE_INTEGER),
+    );
+  return {
+    protocols: policy.SslProtocols ?? [],
+    ciphers,
+  };
+}
 
 const ENCRYPTED_LISTENER_PROTOCOLS = new Set(["HTTPS", "TLS"]);
 
@@ -159,7 +185,11 @@ function getTlsConfig(val: Serialized<LoadBalancerWithContext>): TlsConfig {
     policy: listener.SslPolicy,
     protocols:
       listener.SslPolicy != null
-        ? val.SslPolicyProtocols[listener.SslPolicy]
+        ? val.SslPolicies[listener.SslPolicy]?.protocols
+        : undefined,
+    ciphers:
+      listener.SslPolicy != null
+        ? val.SslPolicies[listener.SslPolicy]?.ciphers
         : undefined,
     certificates: (listener.Certificates ?? [])
       .map((cert) => cert.CertificateArn)
@@ -258,11 +288,11 @@ export const ElasticLoadBalancerEntity: TranslatedEntity<
       targetGroups[lbArn] = Array.from(groups.values());
     }
 
-    const sslPolicies: Record<string, string[]> = {};
+    const sslPolicies: Record<string, ResolvedSslPolicy> = {};
     for (const page of policyPages) {
       for (const policy of page._result.SslPolicies ?? []) {
         if (policy.Name != null) {
-          sslPolicies[policy.Name] = policy.SslProtocols ?? [];
+          sslPolicies[policy.Name] = resolveSslPolicy(policy);
         }
       }
     }
@@ -282,7 +312,7 @@ export const ElasticLoadBalancerEntity: TranslatedEntity<
         ...loadBalancer,
         Listeners: lbArn != null ? val._listeners[lbArn] ?? [] : [],
         TargetGroups: lbArn != null ? val._targetGroups[lbArn] ?? [] : [],
-        SslPolicyProtocols: val._sslPolicies,
+        SslPolicies: val._sslPolicies,
         $metadata: val._metadata,
         $parameters: val._parameters,
       };

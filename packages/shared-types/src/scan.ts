@@ -326,6 +326,20 @@ export interface EncryptionConfig {
 }
 
 /**
+ * A TLS cipher suite supported by an endpoint
+ */
+export interface TlsCipher {
+  /**
+   * The cipher suite name as reported by the provider e.g. ECDHE-ECDSA-AES128-GCM-SHA256, TLS_AES_128_GCM_SHA256
+   */
+  name: string;
+  /**
+   * The server's preference order for the cipher where reported, lower values are preferred
+   */
+  priority?: number;
+}
+
+/**
  * A single endpoint on which a resource accepts (or makes) connections, and the TLS settings applied to it.
  * Resources with several listeners (e.g. a load balancer) have one endpoint per listener.
  */
@@ -346,6 +360,10 @@ export interface TlsEndpoint {
    * The TLS protocol versions the endpoint can negotiate, where the policy can be resolved e.g. TLSv1.2, TLSv1.3
    */
   protocols?: string[];
+  /**
+   * The cipher suites the endpoint supports, ordered by the server's preference, where the policy can be resolved
+   */
+  ciphers?: TlsCipher[];
   /**
    * The minimum TLS protocol version the endpoint accepts, where the provider reports one
    */
