@@ -247,3 +247,248 @@ t.test(
     equal(graph.edges.length, 1);
   },
 );
+
+t.test(
+  "Viewer and origin TLS settings are exposed on distribution nodes",
+  async ({ equal, same, ok }) => {
+    const tlsConnector = buildFsConnector(mkdtempSync(baseDirectory));
+    const tlsContext = {
+      region: "us-east-1",
+      account: "2".repeat(12),
+    };
+    const certificateArn = `arn:aws:acm:us-east-1:${tlsContext.account}:certificate/abcd-1234`;
+    const baseDistribution = {
+      Status: "Deployed",
+      LastModifiedTime: new Date(),
+      Aliases: { Quantity: 0 },
+      CustomErrorResponses: { Quantity: 0 },
+      Comment: "",
+      PriceClass: "PriceClass_All",
+      Enabled: true,
+      Staging: false,
+      Restrictions: {
+        GeoRestriction: { RestrictionType: "none" as const, Quantity: 0 },
+      },
+      IsIPV6Enabled: true,
+    };
+    const customOriginArn = `arn:aws:cloudfront::${tlsContext.account}:distribution/CUSTOMCERT`;
+    const allowAllArn = `arn:aws:cloudfront::${tlsContext.account}:distribution/ALLOWALL`;
+    const defaultCertArn = `arn:aws:cloudfront::${tlsContext.account}:distribution/DEFAULTCERT`;
+
+    const cloudfrontClient = CloudfrontScanner.getClient(
+      fromProcess(),
+      tlsContext,
+    );
+    const mockedCloudfrontClient = mockClient(cloudfrontClient);
+    mockedCloudfrontClient.on(ListDistributionsCommand).resolves({
+      DistributionList: {
+        Marker: "",
+        MaxItems: 10,
+        Quantity: 3,
+        IsTruncated: false,
+        Items: [
+          {
+            ...baseDistribution,
+            Id: "CUSTOMCERT",
+            ARN: customOriginArn,
+            DomainName: "d1.cloudfront.net",
+            Origins: {
+              Quantity: 1,
+              Items: [
+                {
+                  Id: "api-origin",
+                  DomainName: "api.example.com",
+                  CustomOriginConfig: {
+                    HTTPPort: 80,
+                    HTTPSPort: 8443,
+                    OriginProtocolPolicy: "https-only",
+                    OriginSslProtocols: {
+                      Quantity: 1,
+                      Items: ["TLSv1.2"],
+                    },
+                  },
+                },
+              ],
+            },
+            DefaultCacheBehavior: {
+              TargetOriginId: "api-origin",
+              ViewerProtocolPolicy: "redirect-to-https",
+            },
+            CacheBehaviors: {
+              Quantity: 1,
+              Items: [
+                {
+                  PathPattern: "/secure/*",
+                  TargetOriginId: "api-origin",
+                  ViewerProtocolPolicy: "https-only",
+                },
+              ],
+            },
+            ViewerCertificate: {
+              CloudFrontDefaultCertificate: false,
+              ACMCertificateArn: certificateArn,
+              SSLSupportMethod: "sni-only",
+              MinimumProtocolVersion: "TLSv1.2_2021",
+              CertificateSource: "acm",
+            },
+            WebACLId: `arn:aws:wafv2:us-east-1:${tlsContext.account}:global/webacl/example/1234`,
+            HttpVersion: "http2and3",
+          },
+          {
+            ...baseDistribution,
+            Id: "ALLOWALL",
+            ARN: allowAllArn,
+            DomainName: "d2.cloudfront.net",
+            Origins: { Quantity: 0, Items: [] },
+            DefaultCacheBehavior: {
+              TargetOriginId: "",
+              ViewerProtocolPolicy: "redirect-to-https",
+            },
+            CacheBehaviors: {
+              Quantity: 1,
+              Items: [
+                {
+                  PathPattern: "/legacy/*",
+                  TargetOriginId: "",
+                  ViewerProtocolPolicy: "allow-all",
+                },
+              ],
+            },
+            ViewerCertificate: {
+              CloudFrontDefaultCertificate: false,
+              IAMCertificateId: "ASCAEXAMPLE",
+              SSLSupportMethod: "sni-only",
+              MinimumProtocolVersion: "TLSv1",
+              CertificateSource: "iam",
+            },
+            WebACLId: "",
+            HttpVersion: "http2",
+          },
+          {
+            ...baseDistribution,
+            Id: "DEFAULTCERT",
+            ARN: defaultCertArn,
+            DomainName: "d3.cloudfront.net",
+            Origins: {
+              Quantity: 1,
+              Items: [
+                {
+                  Id: "s3-origin",
+                  DomainName: "bucket.s3.amazonaws.com",
+                  S3OriginConfig: { OriginAccessIdentity: "" },
+                },
+              ],
+            },
+            DefaultCacheBehavior: {
+              TargetOriginId: "s3-origin",
+              ViewerProtocolPolicy: "https-only",
+            },
+            CacheBehaviors: { Quantity: 0 },
+            ViewerCertificate: {
+              CloudFrontDefaultCertificate: true,
+              MinimumProtocolVersion: "TLSv1",
+              CertificateSource: "cloudfront",
+            },
+            WebACLId: "",
+            HttpVersion: "http2",
+          },
+        ],
+      },
+    });
+
+    for (const getter of CloudfrontScanner.getters) {
+      await getter(cloudfrontClient, tlsConnector, tlsContext);
+    }
+
+    const nodes = new Map<string, BaseState & Record<string, unknown>>();
+    for (const entity of CloudfrontScanner.entities ?? []) {
+      for await (const node of generateNodesFromEntity(
+        tlsConnector,
+        tlsContext,
+        entity,
+      )) {
+        nodes.set(node.$graph.id, node as BaseState & Record<string, unknown>);
+      }
+    }
+    equal(nodes.size, 3);
+
+    // ACM certificate, modern policy, every behaviour forces HTTPS, custom origin
+    const customNode = nodes.get(customOriginArn);
+    ok(customNode);
+    equal(customNode?.$metadata.version, "0.2.0");
+    same(customNode?.tls, {
+      endpoints: [
+        {
+          port: 443,
+          protocol: "HTTPS",
+          policy: "TLSv1.2_2021",
+          minimumProtocolVersion: "TLSv1.2_2021",
+          certificates: [certificateArn],
+        },
+      ],
+      required: true,
+    });
+    equal(customNode?.tls?.endpoints[0].protocols, undefined);
+    const customDistribution = customNode?.distribution as
+      | Record<string, unknown>
+      | undefined;
+    same(customDistribution?.viewerCertificate, {
+      minimumProtocolVersion: "TLSv1.2_2021",
+      sslSupportMethod: "sni-only",
+      acmCertificateArn: certificateArn,
+      cloudFrontDefaultCertificate: false,
+      certificateSource: "acm",
+    });
+    equal(customDistribution?.httpVersion, "http2and3");
+    equal(customDistribution?.viewerProtocolPolicy, "redirect-to-https");
+    equal(
+      customDistribution?.webAclId,
+      `arn:aws:wafv2:us-east-1:${tlsContext.account}:global/webacl/example/1234`,
+    );
+    same(customDistribution?.origins, [
+      {
+        id: "api-origin",
+        domainName: "api.example.com",
+        originProtocolPolicy: "https-only",
+        originSslProtocols: ["TLSv1.2"],
+        httpsPort: 8443,
+      },
+    ]);
+    // Existing fields are preserved
+    equal(
+      (customDistribution?.cacheBehaviours as unknown[] | undefined)?.length,
+      1,
+    );
+
+    // A single allow-all behaviour means TLS is not required
+    const allowAllNode = nodes.get(allowAllArn);
+    ok(allowAllNode);
+    equal(allowAllNode?.tls?.required, false);
+    same(allowAllNode?.tls?.endpoints[0].certificates, ["ASCAEXAMPLE"]);
+    equal(allowAllNode?.tls?.endpoints[0].minimumProtocolVersion, "TLSv1");
+    const allowAllDistribution = allowAllNode?.distribution as
+      | Record<string, unknown>
+      | undefined;
+    equal(allowAllDistribution?.webAclId, undefined);
+    same(allowAllDistribution?.origins, []);
+
+    // Default *.cloudfront.net certificate presents no custom certificate
+    const defaultCertNode = nodes.get(defaultCertArn);
+    ok(defaultCertNode);
+    equal(defaultCertNode?.tls?.required, true);
+    equal(defaultCertNode?.tls?.endpoints.length, 1);
+    equal(defaultCertNode?.tls?.endpoints[0].certificates, undefined);
+    equal(defaultCertNode?.tls?.endpoints[0].policy, "TLSv1");
+    const defaultCertDistribution = defaultCertNode?.distribution as
+      | Record<string, unknown>
+      | undefined;
+    same(defaultCertDistribution?.viewerCertificate, {
+      minimumProtocolVersion: "TLSv1",
+      cloudFrontDefaultCertificate: true,
+      certificateSource: "cloudfront",
+    });
+    same(defaultCertDistribution?.origins, [
+      { id: "s3-origin", domainName: "bucket.s3.amazonaws.com" },
+    ]);
+  },
+);
