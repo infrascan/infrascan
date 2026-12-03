@@ -21,8 +21,8 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Build
-        run: pnpm --filter "...[origin/main]..." run build
+        run: pnpm --filter "...[origin/main]..." run --if-present build
       - name: Lint
-        run: pnpm --filter "...[origin/main]" run lint
+        run: pnpm --filter "...[origin/main]" run -if-present lint
       - name: Test
-        run: pnpm --filter "...[origin/main]" run test
+        run: pnpm --filter "...[origin/main]" run --if-present test
