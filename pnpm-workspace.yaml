@@ -18,7 +18,7 @@ linkWorkspacePackages: false
 minimumReleaseAge: 10080
 
 # Install scripts are denied by default. Trust is opt-in and enumerated here:
-# esbuild (pulled in via tsup) needs its script to place the platform binary.
+# esbuild (pulled in via vite, for apps/render) needs its script to place the platform binary.
 # Anything not listed as `true` stays blocked.
 allowBuilds:
   esbuild: true
