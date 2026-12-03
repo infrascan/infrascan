@@ -1349,12 +1349,18 @@ importers:
       '@infrascan/informational-serializer':
         specifier: workspace:^
         version: link:../informational-serializer
+      '@infrascan/mcp-tools':
+        specifier: workspace:^
+        version: link:../mcp-tools
       '@infrascan/sdk':
         specifier: workspace:^
         version: link:../sdk
       '@inquirer/prompts':
         specifier: ^7.10.1
         version: 7.10.1(@types/node@24.19.2)
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.28.0
+        version: 1.32.2(supports-color@8.1.1)(zod@4.6.7)
       '@rushstack/ts-command-line':
         specifier: ^4.15.2
         version: 4.23.7(@types/node@24.19.2)
@@ -1389,6 +1395,9 @@ importers:
       '@types/ejs':
         specifier: ^3.1.5
         version: 3.1.5
+      tap:
+        specifier: ^21
+        version: 21.8.0(@types/node@24.19.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@8.1.1)(typescript@5.8.3)
       ts-node:
         specifier: ^10.9.1
         version: 10.9.2(@types/node@24.19.2)(typescript@5.8.3)
