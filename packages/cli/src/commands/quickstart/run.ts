@@ -1,6 +1,6 @@
 import { createWriteStream, mkdirSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
-import { join, relative, resolve } from "path";
+import { join, resolve } from "path";
 import buildFsConnector from "@infrascan/fs-connector";
 import Infrascan from "@infrascan/sdk";
 import type { Logger, ScanMetadata } from "@infrascan/sdk";
@@ -24,14 +24,10 @@ import {
 } from "../../state";
 import { Account, ROLE_SESSION_NAME } from "./account";
 import { errorMessage } from "./errors";
+import { displayPath, formatNextSteps } from "./next-steps";
 import createScanProgressRenderer from "./scan-progress";
 
 const LOG_FILE = "quickstart.log";
-
-function displayPath(path: string): string {
-  const relativePath = relative(process.cwd(), path);
-  return relativePath.startsWith("..") ? path : `./${relativePath}`;
-}
 
 /**
  * Scans one account into the connector's state.
@@ -161,11 +157,9 @@ export default async function scanAndGraph(
     progress.log(`  Scan state:          ${displayPath(stateDirectory)}`);
     progress.log(`  Scan log:            ${displayPath(logPath)}`);
     progress.log("");
-    progress.log(
-      `View it with: infrascan render --input ${displayPath(
-        visualPath,
-      )} --browser`,
-    );
+    for (const line of formatNextSteps({ visualPath, informationalPath })) {
+      progress.log(line);
+    }
   } catch (err) {
     logStream.write(
       `${new Date().toISOString()} ERROR ${

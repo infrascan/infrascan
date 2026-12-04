@@ -46,8 +46,10 @@ infrascan quickstart -c environment.json
 
 While scanning, a single status line shows which service is being scanned in which region. Once complete, the graph files are written to the current directory, or to the directory given with `--output`:
 
-- `graph.json`: the visual graph, which can be viewed with `infrascan render --input ./graph.json --browser` (the end of the run prints the exact command)
-- `graph.informational.json`: the informational graph (see [Graph](#graph))
+- `graph.json`: the visual graph, which can be viewed with `infrascan render --input ./graph.json --browser`
+- `graph.informational.json`: the informational graph (see [Graph](#graph)), which an AI assistant can query with [`infrascan mcp`](#mcp)
+
+The run ends with these next steps, filled in with the paths it wrote: the `render` command, the `mcp` command, and how to add the MCP server to Claude Code (a `claude mcp add` command) and to Claude Desktop (a `claude_desktop_config.json` snippet).
 
 The raw scan state (`metadata.json` and a JSON file per service call) and `quickstart.log`, which holds the verbose output from the scan, always go to a new temporary directory, so they don't build up in your working directory. Its path is printed at the end of the run, and the `graph` command can read it again with `infrascan graph --input <path>`.
 
