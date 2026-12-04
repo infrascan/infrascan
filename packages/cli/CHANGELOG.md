@@ -1,5 +1,11 @@
 # @infrascan/cli
 
+## 0.13.1
+
+### Patch Changes
+
+- [#203](https://github.com/infrascan/infrascan/pull/203) [`5e0a91f4bb5952893699d1fbf37bcb6f009ab843`](https://github.com/infrascan/infrascan/commit/5e0a91f4bb5952893699d1fbf37bcb6f009ab843) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Stop passing the scan region to the `fromIni` and `fromNodeProviderChain` credential providers, so their region is inferred from the profile and environment defaults.
+
 ## 0.13.0
 
 ### Minor Changes
