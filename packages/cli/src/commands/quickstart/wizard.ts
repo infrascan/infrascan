@@ -2,7 +2,8 @@ import type { SharedConfigFiles } from "@smithy/types";
 import { writeConfig } from "../../config";
 import { scanConfigFromCredentialSource } from "../../credentials";
 import { promptAddAnotherAccount, promptSaveEnvironment } from "../../prompts";
-import { Account, AccountFlags, resolveAccount } from "./account";
+import type { Account } from "../../accounts";
+import { AccountFlags, resolveAccount } from "./account";
 
 /**
  * Resolves an account from the flags and prompts. When no credential flags were given, keeps offering to add another

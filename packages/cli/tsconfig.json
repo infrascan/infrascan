@@ -8,5 +8,10 @@
     "rootDir": "./src",
     "baseUrl": "index.ts",
     "strictPropertyInitialization": false
+  },
+  "ts-node": {
+    "compilerOptions": {
+      "module": "commonjs"
+    }
   }
 }

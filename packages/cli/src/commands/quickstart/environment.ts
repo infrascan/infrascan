@@ -1,10 +1,7 @@
 import type { SharedConfigFiles } from "@smithy/types";
+import { Account, accountsFromScanConfig } from "../../accounts";
 import { getConfig } from "../../config";
-import {
-  credentialSourceFromScanConfig,
-  hasEnvCredentials,
-} from "../../credentials";
-import { Account, AccountFlags, defaultRegionFor } from "./account";
+import { AccountFlags } from "./account";
 import { errorMessage, usageError } from "./errors";
 
 /**
@@ -30,19 +27,9 @@ export default function readEnvironment(
   if (config.length === 0) {
     throw usageError(`${path} doesn't list any accounts.`);
   }
-  return config.map((accountConfig) => {
-    const { regions, defaultRegion } = accountConfig;
-    const credentialSource = credentialSourceFromScanConfig(accountConfig);
-    if (credentialSource.kind === "env" && !hasEnvCredentials()) {
-      throw usageError(
-        `${path} uses environment credentials, but AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY aren't set.`,
-      );
-    }
-    return {
-      credentialSource,
-      defaultRegion:
-        defaultRegion ?? defaultRegionFor(credentialSource, awsConfig),
-      regions: flags.regions.length > 0 ? [...flags.regions] : regions,
-    };
-  });
+  try {
+    return accountsFromScanConfig(config, awsConfig, flags.regions);
+  } catch (err) {
+    throw usageError(`${path}: ${errorMessage(err)}`);
+  }
 }

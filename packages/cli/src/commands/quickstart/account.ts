@@ -2,7 +2,7 @@ import { STSClient, GetCallerIdentityCommand } from "@aws-sdk/client-sts";
 import { EC2Client, DescribeRegionsCommand } from "@aws-sdk/client-ec2";
 import type { SharedConfigFiles } from "@smithy/types";
 import type { CredentialProviderFactory } from "@infrascan/sdk";
-import { getDefaultRegion } from "../../config";
+import { Account, defaultRegionFor } from "../../accounts";
 import {
   CredentialSource,
   CredentialSourceKind,
@@ -21,8 +21,6 @@ import {
 import { ProgressLine } from "../../progress";
 import { errorMessage, usageError } from "./errors";
 
-// Matches the fallback used by @infrascan/sdk when no default region is given.
-const FALLBACK_REGION = "us-east-1";
 export const ROLE_SESSION_NAME = "infrascan-cli-quickstart";
 
 /**
@@ -33,16 +31,6 @@ export type AccountFlags = {
   roleToAssume?: string;
   credentialSource?: CredentialSourceKind;
   regions: readonly string[];
-};
-
-/**
- * An account to scan, with its credentials and regions resolved.
- */
-export type Account = {
-  credentialSource: CredentialSource;
-  defaultRegion: string;
-  /** Regions to scan. Undefined scans every region enabled for the account, as in the scan command. */
-  regions?: string[];
 };
 
 async function getCallerArn(
@@ -67,20 +55,6 @@ async function listEnabledRegions(
     .map(({ RegionName }) => RegionName)
     .filter((name): name is string => name != null)
     .sort();
-}
-
-export function defaultRegionFor(
-  credentialSource: CredentialSource,
-  awsConfig?: SharedConfigFiles,
-): string {
-  return (
-    getDefaultRegion(
-      awsConfig?.configFile,
-      credentialSource.kind === "profile"
-        ? credentialSource.profile
-        : undefined,
-    ) ?? FALLBACK_REGION
-  );
 }
 
 /**
