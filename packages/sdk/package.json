@@ -17,10 +17,10 @@
   "scripts": {
     "dev": "node ./dist/index.js",
     "build": "tsdown --config ../../internal/tsconfig/tsdown.config.mjs",
-    "test": "echo \"Error: no test specified\"",
+    "test": "tap --allow-incomplete-coverage",
     "lint": "tsc --noEmit && prettier \"src/**/*.ts\" -c && eslint .",
     "lint:fix": "prettier src/**/*.ts -w ; eslint . --fix",
-    "clean": "rm -rf dist node_modules"
+    "clean": "rm -rf dist node_modules .tap"
   },
   "repository": {
     "type": "git",
@@ -58,6 +58,7 @@
     "@typescript-eslint/parser": "^8.35.0",
     "eslint-config-custom": "workspace:*",
     "@infrascan/tsconfig": "workspace:*",
+    "tap": "^21",
     "typescript": "5.8.3"
   }
 }

@@ -144,6 +144,7 @@ export async function scanService(
   context: AwsContext,
   retryStrategy?: RetryStrategy,
   logger: Logger = console,
+  signal?: AbortSignal,
 ): Promise<void> {
   const serviceClient = serviceScanner.getClient(
     credentials,
@@ -151,11 +152,13 @@ export async function scanService(
     retryStrategy ?? new AdaptiveRetryStrategy(async () => 5),
   );
   for (const scannerFn of serviceScanner.getters) {
+    signal?.throwIfAborted();
     await scannerFn(serviceClient, connector, context, logger);
   }
   if (serviceScanner.getIamRoles != null) {
     const iamRoles = await serviceScanner.getIamRoles(connector);
     for (const { roleArn } of iamRoles) {
+      signal?.throwIfAborted();
       await scanIamRole(iamStorage, iamClient, roleArn).catch((err) => {
         logger.error(
           "An error occurred while scanning role:",

@@ -122,6 +122,11 @@ export default class Infrascan {
    *
    * Pass `opts.onProgress` to be notified as each region and service is scanned (see {@link ScanProgressEvent}),
    * and `opts.logger` to receive the scan's log messages instead of `console`.
+   *
+   * Pass `opts.signal` to stop the scan early. The signal is checked between the steps of a scan: before each region,
+   * each service, each of a service's getters and each IAM role lookup, so a step already running finishes first. Once aborted, the scan rejects with
+   * the signal's reason (an `AbortError` unless another reason was given) and writes no further state: the IAM roles
+   * gathered so far are not saved, and any state already written for the services which ran is left in place.
    */
   async performScan(
     credentialProvider: ScanCredentialProvider,
@@ -132,8 +137,11 @@ export default class Infrascan {
       retryStrategy?: RetryStrategy;
       onProgress?: ScanProgressListener;
       logger?: Logger;
+      signal?: AbortSignal;
     },
   ): Promise<ScanMetadata> {
+    const signal = opts?.signal;
+    signal?.throwIfAborted();
     const defaultRegion = opts?.defaultRegion ?? AWS_DEFAULT_REGION;
     const logger = opts?.logger ?? console;
     const emitProgress: ScanProgressListener = opts?.onProgress ?? (() => {});
@@ -142,7 +150,9 @@ export default class Infrascan {
       defaultRegion,
     );
 
+    signal?.throwIfAborted();
     const globalCaller = await whoami(credentials, defaultRegion);
+    signal?.throwIfAborted();
     if (globalCaller?.Account == null) {
       throw new Error(
         "Failed to get caller identity. Please make sure that the credentials provided are correct.",
@@ -190,6 +200,7 @@ export default class Infrascan {
         serviceIndex,
         serviceCount: globalServiceEntries.length,
       } as const;
+      signal?.throwIfAborted();
       emitProgress({ type: "service-start", ...globalProgress });
       await scanService(
         serviceScanner,
@@ -200,11 +211,13 @@ export default class Infrascan {
         scanContext,
         opts?.retryStrategy,
         logger,
+        signal,
       );
       emitProgress({ type: "service-complete", ...globalProgress });
     }
 
     // Get all available regions for this account from the AWS API
+    signal?.throwIfAborted();
     const regionsToScan = await getAllRegions(
       credentials,
       defaultRegion,
@@ -217,6 +230,7 @@ export default class Infrascan {
     });
     const regionalServiceEntries = Object.entries(this.regionalScannerRegistry);
     for (const [regionIndex, region] of regionsToScan.entries()) {
+      signal?.throwIfAborted();
       scanContext.region = region;
       const regionBoundCredentials = await resolveCredentialsFromProvider(
         credentialProvider,
@@ -239,6 +253,7 @@ export default class Infrascan {
           regionIndex,
           regionCount: regionsToScan.length,
         } as const;
+        signal?.throwIfAborted();
         emitProgress({ type: "service-start", ...regionalProgress });
         await scanService(
           serviceScanner,
@@ -249,6 +264,7 @@ export default class Infrascan {
           scanContext,
           undefined,
           logger,
+          signal,
         );
         emitProgress({ type: "service-complete", ...regionalProgress });
         logger.info(`Completed scan of ${serviceName} in ${region}`);
@@ -257,6 +273,7 @@ export default class Infrascan {
       logger.info(`Completed scan of ${region}`);
     }
 
+    signal?.throwIfAborted();
     await connector.onServiceScanCompleteCallback(
       scanContext.account,
       defaultRegion,
@@ -297,14 +314,19 @@ export default class Infrascan {
    * ```
    *
    * Pass `opts.logger` to receive log messages produced while building the graph instead of `console`.
+   *
+   * Pass `opts.signal` to stop building the graph early. The signal is checked between services, regions and accounts
+   * and before serializing; once aborted, the call rejects with the signal's reason without serializing the graph.
    */
   async generateGraph<T>(
     scanMetadata: ScanMetadata | ScanMetadata[],
     connector: Connector,
     graphSerializer: GraphSerializer<T>,
-    opts?: { logger?: Logger },
+    opts?: { logger?: Logger; signal?: AbortSignal },
   ): Promise<T> {
     const logger = opts?.logger ?? console;
+    const signal = opts?.signal;
+    signal?.throwIfAborted();
     const serviceNodeMap: ServiceNodesMap = {};
     const graph = Graph();
 
@@ -320,11 +342,13 @@ export default class Infrascan {
       ? scanMetadata
       : [scanMetadata];
     for (const { account, regions, defaultRegion } of metadataList) {
+      signal?.throwIfAborted();
       const context = { account, region: defaultRegion };
       const accountNode = buildAccountNode(account);
       addNodeToGraphUnchecked(graph, accountNode, logger);
 
       for (const serviceScanner of globalServiceEntries) {
+        signal?.throwIfAborted();
         const serviceNodeIds: string[] = [];
         logger.info(`Getting Nodes: ${serviceScanner.service}`);
         for (const graphableEntity of serviceScanner.entities ?? []) {
@@ -348,11 +372,13 @@ export default class Infrascan {
       }
 
       for (const region of regions) {
+        signal?.throwIfAborted();
         context.region = region;
         const regionalServiceNodeIds: string[] = [];
         const regionNode = buildRegionNode(account, region);
         addNodeToGraphUnchecked(graph, regionNode, logger);
         for (const regionalServiceScanner of regionalServiceEntries) {
+          signal?.throwIfAborted();
           logger.info(`Getting Nodes: ${regionalServiceScanner.service}`);
           const regionalEntities = regionalServiceScanner.entities ?? [];
           for (const regionalServiceEntity of regionalEntities) {
@@ -397,6 +423,7 @@ export default class Infrascan {
     // Edges are generated independent of the scan context to allow for cross-region or cross-account linking
     const allServices = globalServiceEntries.concat(regionalServiceEntries);
     for (const scanner of allServices) {
+      signal?.throwIfAborted();
       if (scanner.getEdges != null) {
         logger.info(`Getting Edges: ${scanner.service}`);
         const scannerEdges: SelectedEdge[] = await scanner.getEdges(
@@ -411,6 +438,7 @@ export default class Infrascan {
 
     // Generate edges based on IAM Permissions
     for (const scanner of allServices) {
+      signal?.throwIfAborted();
       if (scanner.getIamRoles != null) {
         logger.info(`Getting Role Edges: ${scanner.service}`);
         const resolvedRoles = await scanner.getIamRoles(connector);
@@ -430,10 +458,12 @@ export default class Infrascan {
     }
 
     for (const { id, handler } of this.pluginRegistry.onGraphComplete) {
+      signal?.throwIfAborted();
       logger.debug(`Running ${id} onGraphComplete`);
       await handler(graph);
     }
 
+    signal?.throwIfAborted();
     return graphSerializer(graph);
   }
 }
