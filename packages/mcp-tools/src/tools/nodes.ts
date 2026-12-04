@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import type { Node } from "@infrascan/informational-serializer";
 import type { ScanState } from "./state";
+import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import { VPC_NODE_TYPES } from "./vpc";
 
 /** The most ids one call can ask for: a full node can run to several kB. */
@@ -24,14 +25,18 @@ function textResult(text: string) {
 }
 
 /**
- * get_nodes: the detail half of the summary/detail split. Every other tool
+ * get_infrastructure_entities: the detail half of the summary/detail split. Every other tool
  * returns ids or summaries; this returns the full node for the ids chosen.
  */
-export function registerGetNodes(server: McpServer, state: ScanState) {
+export function registerGetInfrastructureEntities(
+  server: McpServer,
+  state: ScanState,
+) {
   server.registerTool(
-    "get_nodes",
+    "get_infrastructure_entities",
     {
-      description: `Returns the full node for each requested id, with every component recorded for the resource (e.g. network, securityGroups, lambda, routeTable). Use it for detail on ids returned by the other tools. Ids are exact: a resource id (usually an ARN), or for VPC resources their short AWS id (e.g. subnet-…, sg-…, rtb-…) as returned by list_vpc_resources. Responds with { nodes, notFound }, where notFound lists the requested ids that matched nothing.`,
+      title: "Get infrastructure resource details",
+      description: `Returns the full scanned configuration of cloud resources by id: each node holds every component recorded for the resource (e.g. network, securityGroups, lambda, routeTable). Use it for detail on ids returned by the other tools. Ids are exact: a resource id (usually an ARN), or for VPC resources their short AWS id (e.g. subnet-…, sg-…, rtb-…) as returned by list_vpc_resources. Responds with { nodes, notFound }, where notFound lists the requested ids that matched nothing.`,
       inputSchema: {
         ids: z
           .array(z.string().min(1))
@@ -41,7 +46,7 @@ export function registerGetNodes(server: McpServer, state: ScanState) {
             `Up to ${MAX_IDS} ids e.g. ["arn:aws:lambda:us-east-1:123456789012:function:api", "sg-0123456789abcdef0"]`,
           ),
       },
-      annotations: { readOnlyHint: true },
+      annotations: READ_ONLY_ANNOTATIONS,
     },
     ({ ids }) => {
       const requested = [...new Set(ids.map((id) => id.trim()))];

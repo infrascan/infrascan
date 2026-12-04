@@ -1,12 +1,12 @@
 import { test } from "tap";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Node } from "@infrascan/informational-serializer";
-import { registerSearchNodes } from "./search";
+import { registerSearchInfrastructure } from "./search";
 import { makeNode, makeState, callTool } from "./test-helpers";
 
 function makeServer(nodes: Node[]) {
   const server = new McpServer({ name: "test", version: "1.0.0" });
-  registerSearchNodes(server, makeState(nodes));
+  registerSearchInfrastructure(server, makeState(nodes));
   return server;
 }
 
@@ -17,7 +17,9 @@ interface Page {
 }
 
 async function search(server: McpServer, input: Record<string, unknown>) {
-  return (await callTool(server, "search_nodes", input)) as Page | string;
+  return (await callTool(server, "search_infrastructure", input)) as
+    | Page
+    | string;
 }
 
 const ids = (page: Page | string) =>
@@ -51,7 +53,7 @@ const nodes = [
   node("global", {}), // no location component
 ];
 
-test("search_nodes — filters by each attribute, returning summaries", async (t) => {
+test("search_infrastructure — filters by each attribute, returning summaries", async (t) => {
   const server = makeServer(nodes);
 
   t.same(await search(server, { region: "eu-west-1" }), {
@@ -79,7 +81,7 @@ test("search_nodes — filters by each attribute, returning summaries", async (t
   t.same(ids(await search(server, { category: "database" })), ["eu-b-db"]);
 });
 
-test("search_nodes — a node must match every filter given", async (t) => {
+test("search_infrastructure — a node must match every filter given", async (t) => {
   const server = makeServer(nodes);
 
   t.same(
@@ -94,12 +96,12 @@ test("search_nodes — a node must match every filter given", async (t) => {
   );
 });
 
-test("search_nodes — with no filters, lists every node", async (t) => {
+test("search_infrastructure — with no filters, lists every node", async (t) => {
   const server = makeServer(nodes);
   t.equal(((await search(server, {})) as Page).total, nodes.length);
 });
 
-test("search_nodes — restates the filters when nothing matches", async (t) => {
+test("search_infrastructure — restates the filters when nothing matches", async (t) => {
   const server = makeServer(nodes);
 
   const result = await search(server, {
@@ -110,7 +112,7 @@ test("search_nodes — restates the filters when nothing matches", async (t) => 
   t.match(result, /No nodes found matching region eu-west-1, category storage/);
 });
 
-test("search_nodes — pages through every match with the cursor", async (t) => {
+test("search_infrastructure — pages through every match with the cursor", async (t) => {
   const server = makeServer(
     Array.from({ length: 130 }, (_, i) =>
       node(`n-${i}`, { region: "eu-west-1" }),
@@ -171,7 +173,7 @@ const networked = [
   makeNode("plain", "plain"), // no network component
 ];
 
-test("search_nodes — cidr matches blocks and bare addresses of either family", async (t) => {
+test("search_infrastructure — cidr matches blocks and bare addresses of either family", async (t) => {
   const server = makeServer(networked);
 
   t.same(ids(await search(server, { cidr: ["10.0.0.0/16"] })), ["nat", "task"]);
@@ -182,7 +184,7 @@ test("search_nodes — cidr matches blocks and bare addresses of either family",
   ]);
 });
 
-test("search_nodes — matches security group, subnet and load balancer", async (t) => {
+test("search_infrastructure — matches security group, subnet and load balancer", async (t) => {
   const server = makeServer(networked);
 
   t.same(ids(await search(server, { securityGroup: "sg-aaa111" })), ["nat"]);
@@ -194,7 +196,7 @@ test("search_nodes — matches security group, subnet and load balancer", async 
   ]);
 });
 
-test("search_nodes — rejects an unusable cidr or pattern with a clear message", async (t) => {
+test("search_infrastructure — rejects an unusable cidr or pattern with a clear message", async (t) => {
   const server = makeServer(networked);
 
   await t.rejects(search(server, { cidr: ["10.0.0.0/99x"] }));
@@ -214,7 +216,7 @@ const named = [
   makeNode("d", "empty-dns", { dns: {} } as Partial<Node>),
 ];
 
-test("search_nodes — matches names exactly, by glob or by regex", async (t) => {
+test("search_infrastructure — matches names exactly, by glob or by regex", async (t) => {
   const server = makeServer(named);
 
   t.same(ids(await search(server, { name: "prod-api" })), ["a"]);
@@ -227,7 +229,7 @@ test("search_nodes — matches names exactly, by glob or by regex", async (t) =>
   ]);
 });
 
-test("search_nodes — matches domains, ignoring a recorded trailing dot", async (t) => {
+test("search_infrastructure — matches domains, ignoring a recorded trailing dot", async (t) => {
   const server = makeServer(named);
 
   t.same(ids(await search(server, { domain: "api.example.com" })), ["a"]);

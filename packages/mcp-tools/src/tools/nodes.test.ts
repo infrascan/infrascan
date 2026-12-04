@@ -1,12 +1,12 @@
 import { test } from "tap";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Node } from "@infrascan/informational-serializer";
-import { MAX_IDS, registerGetNodes } from "./nodes";
+import { MAX_IDS, registerGetInfrastructureEntities } from "./nodes";
 import { makeNode, makeState, callTool } from "./test-helpers";
 
 function makeServer(nodes: Node[]) {
   const server = new McpServer({ name: "test", version: "1.0.0" });
-  registerGetNodes(server, makeState(nodes));
+  registerGetInfrastructureEntities(server, makeState(nodes));
   return server;
 }
 
@@ -32,7 +32,7 @@ const ids = (response: unknown) =>
 const LAMBDA = "arn:aws:lambda:us-east-1:123456789012:function:api";
 const SUBNET = "arn:aws:ec2:us-east-1:123456789012:subnet/subnet-abc";
 
-test("get_nodes — returns full nodes by resource id or VPC short id, and lists the misses", async (t) => {
+test("get_infrastructure_entities — returns full nodes by resource id or VPC short id, and lists the misses", async (t) => {
   const server = makeServer([
     typed("lambda-function", LAMBDA, "api"),
     typed("ec2-subnet", SUBNET, "subnet-abc"),
@@ -42,7 +42,7 @@ test("get_nodes — returns full nodes by resource id or VPC short id, and lists
     typed("ec2-route-table", "rtb-2", "rtb-2"),
   ]);
 
-  const result = (await callTool(server, "get_nodes", {
+  const result = (await callTool(server, "get_infrastructure_entities", {
     ids: [LAMBDA, "subnet-abc", " rtb-1", "sg-missing"],
   })) as Response;
 
@@ -51,13 +51,13 @@ test("get_nodes — returns full nodes by resource id or VPC short id, and lists
   t.same(result.notFound, ["sg-missing"]);
 });
 
-test("get_nodes — matches ids exactly, never by substring", async (t) => {
+test("get_infrastructure_entities — matches ids exactly, never by substring", async (t) => {
   const server = makeServer([
     typed("ec2-security-group", "sg-aaa111", "sg-aaa111"),
     typed("ec2-security-group", "sg-bbb", "sg-bbb"),
   ]);
 
-  const result = await callTool(server, "get_nodes", {
+  const result = await callTool(server, "get_infrastructure_entities", {
     ids: ["sg-aaa", "sg-bbb"],
   });
 
@@ -65,18 +65,20 @@ test("get_nodes — matches ids exactly, never by substring", async (t) => {
   t.same((result as Response).notFound, ["sg-aaa"]);
 });
 
-test("get_nodes — does not match a non-VPC node by its label", async (t) => {
+test("get_infrastructure_entities — does not match a non-VPC node by its label", async (t) => {
   const server = makeServer([typed("lambda-function", LAMBDA, "api")]);
 
-  const result = await callTool(server, "get_nodes", { ids: ["api"] });
+  const result = await callTool(server, "get_infrastructure_entities", {
+    ids: ["api"],
+  });
 
   t.match(result as string, /No nodes found for api/);
 });
 
-test("get_nodes — rejects more than the maximum number of ids", async (t) => {
+test("get_infrastructure_entities — rejects more than the maximum number of ids", async (t) => {
   const server = makeServer([]);
   await t.rejects(
-    callTool(server, "get_nodes", {
+    callTool(server, "get_infrastructure_entities", {
       ids: Array.from({ length: MAX_IDS + 1 }, (_, i) => `id-${i}`),
     }),
   );

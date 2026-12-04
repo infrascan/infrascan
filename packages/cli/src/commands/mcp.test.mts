@@ -33,7 +33,7 @@ test("mcp serves the graph tools over stdio", async (t) => {
   t.teardown(() => client.close());
 
   const result = await client.callTool({
-    name: "search_nodes",
+    name: "search_infrastructure",
     arguments: { name: "worker" },
   });
 
