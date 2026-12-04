@@ -142,7 +142,7 @@ export const KeyEntity: TranslatedEntity<
       return {
         id: val.Arn!,
         label: val.Aliases[0]?.AliasName ?? val.KeyId!,
-        nodeClass: "informational",
+        nodeClass: "visual",
         nodeType: KeyEntity.nodeType,
         parent: `${val.$metadata.account}-${val.$metadata.region}`,
       };
