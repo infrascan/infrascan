@@ -94,6 +94,7 @@ This project aims to be able to generate arbitrary infrastructure diagrams in mo
 <details>
   <summary>Supported Services</summary>
 
+- ACM
 - Api-Gateway
 - Autoscaling
 - Cloudfront
@@ -102,6 +103,7 @@ This project aims to be able to generate arbitrary infrastructure diagrams in mo
 - EC2
 - ECS
 - Elastic Load Balancing
+- KMS
 - Lambda
 - RDS
 - Route53
