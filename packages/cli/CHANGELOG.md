@@ -1,5 +1,11 @@
 # @infrascan/cli
 
+## 0.13.0
+
+### Minor Changes
+
+- [#201](https://github.com/infrascan/infrascan/pull/201) [`326bacd998cb760a9c13ed3adf892ea8e461cc0c`](https://github.com/infrascan/infrascan/commit/326bacd998cb760a9c13ed3adf892ea8e461cc0c) Thanks [@lfarrel6](https://github.com/lfarrel6)! - quickstart now ends with next steps: the `render` command to view the graph, the `mcp` command to serve the informational graph to an AI assistant, and how to add that MCP server to Claude Code (`claude mcp add`) and Claude Desktop (a `claude_desktop_config.json` snippet).
+
 ## 0.12.1
 
 ### Patch Changes
