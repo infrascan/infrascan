@@ -3,10 +3,10 @@ import { tmpdir } from "os";
 import { join, relative, resolve } from "path";
 import buildFsConnector from "@infrascan/fs-connector";
 import Infrascan from "@infrascan/sdk";
+import { serializeGraph as serializeVisualGraph } from "@infrascan/cytoscape-serializer";
+import { serializeGraph as serializeInformationalGraph } from "@infrascan/informational-serializer";
 import type { Account } from "../../accounts";
 import { describeCredentialSource } from "../../credentials";
-import { scanEnvironment } from "../../pipeline";
-import type { ScanEnvironmentEvent } from "../../pipeline";
 import {
   ProgressLine,
   createStreamLogger,
@@ -18,6 +18,8 @@ import {
   writeGraphOutput,
   writeScanMetadata,
 } from "../../state";
+import { scanAccounts } from "../../scan-accounts";
+import type { ScanAccountsEvent } from "../../scan-accounts";
 import { ROLE_SESSION_NAME } from "./account";
 import { errorMessage } from "./errors";
 import createScanProgressRenderer from "./scan-progress";
@@ -30,62 +32,32 @@ function displayPath(path: string): string {
 }
 
 /**
- * Renders the progress of a whole run: each account's credentials and regions, the scan itself, and the summary
- * lines once the scan and graph are done.
+ * Renders scan progress: each account's credentials and regions, then the scan itself.
  */
-function createRunProgressRenderer(
-  progress: ProgressLine,
-  accountCount: number,
-) {
+function createAccountProgressRenderer(progress: ProgressLine) {
   const renderScanProgress = createScanProgressRenderer(progress);
-  const startedAt = Date.now();
   let requestedRegions: string[] | undefined;
-  return (event: ScanEnvironmentEvent) => {
-    switch (event.type) {
-      case "account-scan-start": {
-        const { credentialSource, regions } = event.account;
-        requestedRegions = regions;
-        progress.log(
-          `Using ${describeCredentialSource(credentialSource)} · regions: ${
-            regions?.join(", ") ?? "all enabled"
-          }`,
-        );
-        progress.update("Connecting to AWS…");
-        break;
-      }
-      case "regions-resolved": {
-        const skipped = (requestedRegions ?? []).filter(
-          (region) => !event.regions.includes(region),
-        );
-        if (skipped.length > 0) {
-          progress.log(`  ⚠ Skipping unknown region(s): ${skipped.join(", ")}`);
-        }
-        break;
-      }
-      case "scan-complete": {
-        const regionCount = event.metadata.reduce(
-          (total, { regions }) => total + regions.length,
-          0,
-        );
-        const accounts = accountCount > 1 ? `${accountCount} accounts, ` : "";
-        progress.succeed(
-          `Scanned ${accounts}${regionCount} region(s) in ${formatDuration(
-            Date.now() - startedAt,
-          )}`,
-        );
-        break;
-      }
-      case "graph-start":
-        progress.update("Building graph…");
-        break;
-      case "graph-complete":
-        progress.succeed(
-          `Built graph with ${event.nodeCount} nodes and ${event.edgeCount} edges`,
-        );
-        break;
-      default:
-        renderScanProgress(event);
+  return (event: ScanAccountsEvent) => {
+    if (event.type === "account-scan-start") {
+      const { credentialSource, regions } = event.account;
+      requestedRegions = regions;
+      progress.log(
+        `Using ${describeCredentialSource(credentialSource)} · regions: ${
+          regions?.join(", ") ?? "all enabled"
+        }`,
+      );
+      progress.update("Connecting to AWS…");
+      return;
     }
+    if (event.type === "regions-resolved" && requestedRegions != null) {
+      const skipped = requestedRegions.filter(
+        (region) => !event.regions.includes(region),
+      );
+      if (skipped.length > 0) {
+        progress.log(`  ⚠ Skipping unknown region(s): ${skipped.join(", ")}`);
+      }
+    }
+    renderScanProgress(event);
   };
 }
 
@@ -114,22 +86,44 @@ export default async function scanAndGraph(
 
   // Everything the SDK and scanners log goes to the log file rather than the terminal.
   const logger = createStreamLogger(logStream);
+  const startedAt = Date.now();
   try {
     const connector = buildFsConnector(stateDirectory, {
       createTargetDirectory: true,
     });
-    const renderProgress = createRunProgressRenderer(progress, accounts.length);
-    const graphs = await scanEnvironment(infrascanClient, accounts, connector, {
-      logger,
-      roleSessionName: ROLE_SESSION_NAME,
-      onProgress: (event) => {
-        // Saved before graphing, so a failed graph can be retried with `infrascan graph`.
-        if (event.type === "scan-complete") {
-          writeScanMetadata(stateDirectory, event.metadata);
-        }
-        renderProgress(event);
+    const scanMetadata = await scanAccounts(
+      infrascanClient,
+      accounts,
+      connector,
+      {
+        logger,
+        roleSessionName: ROLE_SESSION_NAME,
+        onProgress: createAccountProgressRenderer(progress),
       },
-    });
+    );
+    writeScanMetadata(stateDirectory, scanMetadata);
+    const regionCount = scanMetadata.reduce(
+      (total, { regions }) => total + regions.length,
+      0,
+    );
+    const accountCount =
+      accounts.length > 1 ? `${accounts.length} accounts, ` : "";
+    progress.succeed(
+      `Scanned ${accountCount}${regionCount} region(s) in ${formatDuration(
+        Date.now() - startedAt,
+      )}`,
+    );
+
+    progress.update("Building graph…");
+    const graphs = await infrascanClient.generateGraph(
+      scanMetadata,
+      connector,
+      (graph) => ({
+        visual: serializeVisualGraph(graph),
+        informational: serializeInformationalGraph(graph),
+      }),
+      { logger },
+    );
     const visualPath = writeGraphOutput(
       graphDirectory,
       graphs.visual,
@@ -139,6 +133,9 @@ export default async function scanAndGraph(
       graphDirectory,
       graphs.informational,
       INFORMATIONAL_GRAPH_FILE,
+    );
+    progress.succeed(
+      `Built graph with ${graphs.informational.nodes.length} nodes and ${graphs.informational.edges.length} edges`,
     );
 
     progress.log("");
