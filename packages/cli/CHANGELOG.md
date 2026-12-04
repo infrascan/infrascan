@@ -1,5 +1,11 @@
 # @infrascan/cli
 
+## 0.12.0
+
+### Minor Changes
+
+- [#192](https://github.com/infrascan/infrascan/pull/192) [`4a335b07ff727736e629b9b9c90b25abf7271791`](https://github.com/infrascan/infrascan/commit/4a335b07ff727736e629b9b9c90b25abf7271791) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Add `infrascan mcp`, which serves the informational graph to AI assistants over the Model Context Protocol (stdio), using `@infrascan/mcp-tools`.
+
 ## 0.11.0
 
 ### Minor Changes
