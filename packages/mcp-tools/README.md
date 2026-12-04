@@ -22,15 +22,27 @@ const server = createInfrascanMcpServer(buildScanState(graph));
 await server.connect(new StdioServerTransport());
 ```
 
+The server sends [instructions](https://modelcontextprotocol.io/specification/latest/basic/lifecycle#initialization) that clients such as Claude Code put in the model's context. They say what the graph is (the user's own cloud infrastructure, as a point-in-time scan), which providers, accounts and regions it covers, and which kinds of question to answer with the tools, so a model uses them without the user naming Infrascan.
+
 To offer the tools on your own `McpServer`, next to its own tools, call `registerTools` instead:
 
 ```ts
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { buildScanState, registerTools } from "@infrascan/mcp-tools";
+import {
+  buildScanState,
+  buildServerInstructions,
+  registerTools,
+} from "@infrascan/mcp-tools";
 
-const server = new McpServer({ name: "my-server", version: "1.0.0" });
-registerTools(server, buildScanState(graph));
+const state = buildScanState(graph);
+const server = new McpServer(
+  { name: "my-server", version: "1.0.0" },
+  { instructions: buildServerInstructions(state) },
+);
+registerTools(server, state);
 ```
+
+Tools carry no server instructions, so pass `buildServerInstructions(state)` in your server's own instructions, joined with any of your own.
 
 `@modelcontextprotocol/sdk` and `zod` are peer dependencies, so the server you create and the tools share one copy of each.
 

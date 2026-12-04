@@ -13,6 +13,7 @@ import type {
   VpnGatewayState,
 } from "@infrascan/aws-ec2-scanner";
 import type { ScanState } from "./state";
+import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import {
   PAGINATION_DESCRIPTION,
   paginate,
@@ -265,7 +266,8 @@ function registerListVpcResources(server: McpServer, state: ScanState) {
   server.registerTool(
     "list_vpc_resources",
     {
-      description: `Lists the networking resources in a VPC as { id, type } items, ordered by type, with the count of each type in counts. Use this first to orient around a VPC, then pass the IDs to get_nodes for the details. Optionally narrow to specific types. ${PAGINATION_DESCRIPTION} ${VPC_RESOURCE_KINDS.map(
+      title: "List VPC networking resources",
+      description: `Lists the networking resources of a VPC in the user's scanned AWS infrastructure. Use it for questions about how a VPC's traffic is routed and allowed, or what is attached to it. Items are { id, type }, ordered by type, with the count of each type in counts. Use this first to orient around a VPC, then pass the IDs to get_nodes for the details. Optionally narrow to specific types. ${PAGINATION_DESCRIPTION} ${VPC_RESOURCE_KINDS.map(
         (kind) => `${kind.type}: ${kind.summary}`,
       ).join(" ")}`,
       inputSchema: {
@@ -279,7 +281,7 @@ function registerListVpcResources(server: McpServer, state: ScanState) {
           .describe("Only list these resource types. Omit to list every type."),
         ...paginationInput,
       },
-      annotations: { readOnlyHint: true },
+      annotations: READ_ONLY_ANNOTATIONS,
     },
     ({ vpcId, types, limit, cursor }) => {
       const kinds =

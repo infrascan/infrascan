@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { buildServerInstructions } from "./instructions";
 import { registerTools } from "./tools/index";
 import type { ScanState } from "./tools/state";
 
@@ -14,14 +15,21 @@ import type { ScanState } from "./tools/state";
  * server construction makes the server straightforward to test by injecting a
  * hand-crafted ScanState.
  *
+ * The server's instructions, from buildServerInstructions, tell the model
+ * what the graph covers and when to use the tools.
+ *
  * To offer the tools on any other MCP server, under its own name and next to
  * its own tools, call registerTools instead.
  */
 export function createInfrascanMcpServer(state: ScanState): McpServer {
-  const server = new McpServer({
-    name: "infrascan-mcp-server",
-    version: "1.0.0",
-  });
+  const server = new McpServer(
+    {
+      name: "infrascan-mcp-server",
+      title: "Infrascan",
+      version: "1.0.0",
+    },
+    { instructions: buildServerInstructions(state) },
+  );
 
   registerTools(server, state);
 
