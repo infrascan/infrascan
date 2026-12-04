@@ -10,7 +10,7 @@ function registerGetNeighbouringNodes(server: McpServer, fixture: ScanState) {
     {
       title: "Get related infrastructure resources",
       description:
-        "Returns the ids of the cloud resources related to a resource, up to a given depth. Use it to find what a resource can access or is accessed by, what it depends on, or what a change to it would affect. Relationships can be permission based (permitted access via IAM), network based (e.g. a load balancer target group), or structural (e.g. a trigger for a serverless function). For example, the relationship between a service and a load balancer, a resource and its logging group etc. Responds with { ids }, which includes the requested node; pass them to get_nodes for detail.",
+        "Returns the ids of the cloud resources related to a resource, up to a given depth. Use it to find what a resource can access or is accessed by, what it depends on, or what a change to it would affect. Relationships can be permission based (permitted access via IAM), network based (e.g. a load balancer target group), or structural (e.g. a trigger for a serverless function). For example, the relationship between a service and a load balancer, a resource and its logging group etc. Responds with { ids }, which includes the requested node; pass them to get_infrastructure_entities for detail.",
       inputSchema: {
         id: z
           .string()
@@ -81,7 +81,7 @@ function registerGetAvailableCategories(server: McpServer, fixture: ScanState) {
     {
       title: "List infrastructure resource categories",
       description:
-        "Returns the categories of the resources in the scanned cloud infrastructure (e.g. compute, storage), for the category filter on search_nodes. Responds with { categories }.",
+        "Returns the categories of the resources in the scanned cloud infrastructure (e.g. compute, storage), for the category filter on search_infrastructure. Responds with { categories }.",
       inputSchema: {},
       annotations: READ_ONLY_ANNOTATIONS,
     },

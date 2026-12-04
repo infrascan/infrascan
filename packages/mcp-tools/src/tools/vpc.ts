@@ -26,7 +26,7 @@ import {
  * One tool covers every resource kind, keeping the tool list short:
  * `list_vpc_resources` returns the ids in a VPC by kind (compact and paged with
  * the shared cursor, so a large VPC does not flood the context), and
- * `get_nodes` returns the full nodes for chosen ids. Nodes are matched on
+ * `get_infrastructure_entities` returns the full nodes for chosen ids. Nodes are matched on
  * their `$graph.nodeType`, and
  * the AWS response for each resource is carried in a component named after it
  * (e.g. `routeTable`, `networkAcl`).
@@ -267,7 +267,7 @@ function registerListVpcResources(server: McpServer, state: ScanState) {
     "list_vpc_resources",
     {
       title: "List VPC networking resources",
-      description: `Lists the networking resources of a VPC in the user's scanned AWS infrastructure. Use it for questions about how a VPC's traffic is routed and allowed, or what is attached to it. Items are { id, type }, ordered by type, with the count of each type in counts. Use this first to orient around a VPC, then pass the IDs to get_nodes for the details. Optionally narrow to specific types. ${PAGINATION_DESCRIPTION} ${VPC_RESOURCE_KINDS.map(
+      description: `Lists the networking resources of a VPC in the user's scanned AWS infrastructure. Use it for questions about how a VPC's traffic is routed and allowed, or what is attached to it. Items are { id, type }, ordered by type, with the count of each type in counts. Use this first to orient around a VPC, then pass the IDs to get_infrastructure_entities for the details. Optionally narrow to specific types. ${PAGINATION_DESCRIPTION} ${VPC_RESOURCE_KINDS.map(
         (kind) => `${kind.type}: ${kind.summary}`,
       ).join(" ")}`,
       inputSchema: {

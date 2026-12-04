@@ -25,12 +25,15 @@ function textResult(text: string) {
 }
 
 /**
- * get_nodes: the detail half of the summary/detail split. Every other tool
+ * get_infrastructure_entities: the detail half of the summary/detail split. Every other tool
  * returns ids or summaries; this returns the full node for the ids chosen.
  */
-export function registerGetNodes(server: McpServer, state: ScanState) {
+export function registerGetInfrastructureEntities(
+  server: McpServer,
+  state: ScanState,
+) {
   server.registerTool(
-    "get_nodes",
+    "get_infrastructure_entities",
     {
       title: "Get infrastructure resource details",
       description: `Returns the full scanned configuration of cloud resources by id: each node holds every component recorded for the resource (e.g. network, securityGroups, lambda, routeTable). Use it for detail on ids returned by the other tools. Ids are exact: a resource id (usually an ARN), or for VPC resources their short AWS id (e.g. subnet-…, sg-…, rtb-…) as returned by list_vpc_resources. Responds with { nodes, notFound }, where notFound lists the requested ids that matched nothing.`,

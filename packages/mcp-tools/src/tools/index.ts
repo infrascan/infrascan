@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerGraphFilters } from "./graph";
-import { registerGetNodes } from "./nodes";
-import { registerSearchNodes } from "./search";
+import { registerGetInfrastructureEntities } from "./nodes";
+import { registerSearchInfrastructure } from "./search";
 import { registerVpcResourceFilters } from "./vpc";
 import type { ScanState } from "./state";
 
@@ -13,8 +13,8 @@ import type { ScanState } from "./state";
  * your server's instructions so the model knows when to use them.
  */
 export function registerTools(server: McpServer, state: ScanState): void {
-  registerSearchNodes(server, state);
-  registerGetNodes(server, state);
+  registerSearchInfrastructure(server, state);
+  registerGetInfrastructureEntities(server, state);
   registerVpcResourceFilters(server, state);
   registerGraphFilters(server, state);
 }

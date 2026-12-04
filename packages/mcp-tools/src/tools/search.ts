@@ -17,7 +17,7 @@ import {
 } from "./types";
 
 /**
- * search_nodes: the summary half of the summary/detail split. Each filter is
+ * search_infrastructure: the summary half of the summary/detail split. Each filter is
  * one attribute of a node; a node must match every filter given. Adding a
  * filter means adding a schema field and a matcher below, not a new tool.
  */
@@ -176,12 +176,15 @@ function textResult(message: string) {
   return { content: [{ type: "text" as const, text: message }] };
 }
 
-export function registerSearchNodes(server: McpServer, state: ScanState) {
+export function registerSearchInfrastructure(
+  server: McpServer,
+  state: ScanState,
+) {
   server.registerTool(
-    "search_nodes",
+    "search_infrastructure",
     {
       title: "Search infrastructure resources",
-      description: `Searches the user's scanned cloud infrastructure for resources (Lambda functions, EC2 instances, ECS services, load balancers, buckets, subnets, etc.) by name, DNS name, IP address or CIDR block, region, availability zone, account, category, security group, load balancer or subnet. Use it to find what a name, domain or IP address belongs to, or which resources sit in a place or network. Returns summaries (id, name, nodeType, category) in graph order. A node must match every filter given; omit them all to page through every node. Use get_nodes for the full detail of the ids you need. ${PAGINATION_DESCRIPTION}`,
+      description: `Searches the user's scanned cloud infrastructure for resources (Lambda functions, EC2 instances, ECS services, load balancers, buckets, subnets, etc.) by name, DNS name, IP address or CIDR block, region, availability zone, account, category, security group, load balancer or subnet. Use it to find what a name, domain or IP address belongs to, or which resources sit in a place or network. Returns summaries (id, name, nodeType, category) in graph order. A node must match every filter given; omit them all to page through every node. Use get_infrastructure_entities for the full detail of the ids you need. ${PAGINATION_DESCRIPTION}`,
       inputSchema: {
         ...filters,
         match: supportedMatchersSchema
