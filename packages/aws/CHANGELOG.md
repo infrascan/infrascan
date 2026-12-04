@@ -1,5 +1,11 @@
 # @infrascan/aws
 
+## 0.8.0
+
+### Minor Changes
+
+- [#199](https://github.com/infrascan/infrascan/pull/199) [`15a5c2df53eb3a0608097fad20f19aabdabf36e4`](https://github.com/infrascan/infrascan/commit/15a5c2df53eb3a0608097fad20f19aabdabf36e4) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Register the ACM and KMS scanners in `registerAwsScanners`, and re-export their types as `ACM` and `KMS`. `@infrascan/aws-acm-scanner` and `@infrascan/aws-kms-scanner` are now published with installable dependency ranges, so certificate and key inventory is included in a default AWS scan.
+
 ## 0.7.1
 
 ### Patch Changes
