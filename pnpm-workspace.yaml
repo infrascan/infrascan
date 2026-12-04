@@ -33,6 +33,7 @@ catalog:
   "@aws-sdk/client-dynamodb": 3.1138.0
   "@aws-sdk/client-ec2": 3.1138.0
   "@aws-sdk/client-ecs": 3.1138.0
+  "@aws-sdk/client-elasticache": 3.1138.0
   "@aws-sdk/client-elastic-load-balancing-v2": 3.1138.0
   "@aws-sdk/client-eventbridge": 3.1138.0
   "@aws-sdk/client-iam": 3.1138.0

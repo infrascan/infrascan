@@ -191,6 +191,9 @@ catalogs:
     '@aws-sdk/client-elastic-load-balancing-v2':
       specifier: 3.1138.0
       version: 3.1138.0
+    '@aws-sdk/client-elasticache':
+      specifier: 3.1138.0
+      version: 3.1138.0
     '@aws-sdk/client-eventbridge':
       specifier: 3.1138.0
       version: 3.1138.0
@@ -725,6 +728,52 @@ importers:
       '@aws-sdk/client-ecs':
         specifier: 'catalog:'
         version: 3.1138.0
+      '@aws-sdk/credential-providers':
+        specifier: 'catalog:'
+        version: 3.1138.0
+      '@aws-sdk/types':
+        specifier: 'catalog:'
+        version: 3.974.6
+      '@infrascan/aws-codegen':
+        specifier: workspace:^
+        version: link:../codegen
+      '@infrascan/fs-connector':
+        specifier: workspace:^
+        version: link:../../packages/fs-connector
+      '@infrascan/shared-types':
+        specifier: workspace:^
+        version: link:../../packages/shared-types
+      '@infrascan/tsconfig':
+        specifier: workspace:*
+        version: link:../../internal/tsconfig
+      '@types/debug':
+        specifier: ^4
+        version: 4.1.13
+      aws-sdk-client-mock:
+        specifier: 'catalog:'
+        version: 3.1.0
+      eslint-config-codegen:
+        specifier: workspace:^
+        version: link:../../internal/eslint-config-codegen
+      tap:
+        specifier: ^21
+        version: 21.8.0(@types/node@24.19.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@8.1.1)(typescript@5.8.3)
+      typescript:
+        specifier: 5.8.3
+        version: 5.8.3
+
+  aws-scanners/elasticache:
+    dependencies:
+      '@aws-sdk/client-elasticache':
+        specifier: 'catalog:'
+        version: 3.1138.0
+      '@infrascan/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      debug:
+        specifier: ^4
+        version: 4.4.3(supports-color@8.1.1)
+    devDependencies:
       '@aws-sdk/credential-providers':
         specifier: 'catalog:'
         version: 3.1138.0
@@ -1294,6 +1343,9 @@ importers:
       '@infrascan/aws-elastic-load-balancing-scanner':
         specifier: workspace:^
         version: link:../../aws-scanners/elastic-load-balancing
+      '@infrascan/aws-elasticache-scanner':
+        specifier: workspace:^
+        version: link:../../aws-scanners/elasticache
       '@infrascan/aws-eventbridge-scanner':
         specifier: workspace:^
         version: link:../../aws-scanners/eventbridge
@@ -1704,6 +1756,10 @@ packages:
 
   '@aws-sdk/client-elastic-load-balancing-v2@3.1138.0':
     resolution: {integrity: sha512-JUpZTyT98ChBDYkz6ko2QbxR9Saa8o/IdnKeKvgv4pavLPTOEoCPbFcEpXUReOnoUY0dTInEFARFVtXKLCIVUw==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-elasticache@3.1138.0':
+    resolution: {integrity: sha512-vnXi7huCHb/tUG+oejUhNwCzZ1VQyyjMHNEdfW2XiLSTYfrzd8ILAtkxL9+nwJcyIi4SXHfKVEHbQD/HaT2HTg==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-eventbridge@3.1138.0':
@@ -6045,6 +6101,17 @@ snapshots:
       tslib: 2.8.1
 
   '@aws-sdk/client-elastic-load-balancing-v2@3.1138.0':
+    dependencies:
+      '@aws-sdk/core': 3.978.4
+      '@aws-sdk/credential-provider-node': 3.972.87
+      '@aws-sdk/types': 3.974.6
+      '@smithy/core': 3.36.1
+      '@smithy/fetch-http-handler': 5.8.0
+      '@smithy/node-http-handler': 4.12.1
+      '@smithy/types': 4.19.0
+      tslib: 2.8.1
+
+  '@aws-sdk/client-elasticache@3.1138.0':
     dependencies:
       '@aws-sdk/core': 3.978.4
       '@aws-sdk/credential-provider-node': 3.972.87
