@@ -2,7 +2,7 @@
 
 The Infrascan CLI is a thin wrapper around the Infrascan SDK which outputs its state to the local file system.
 
-The Infrascan CLI exposes four commands: quickstart, scan, graph and render. A scan will read in all of the information that it can from your AWS account, and write it to your local file system. You can then run the graph command to take that scan output and convert it into an infrastructure diagram.
+The Infrascan CLI exposes five commands: quickstart, scan, graph, render and mcp. A scan will read in all of the information that it can from your AWS account, and write it to your local file system. You can then run the graph command to take that scan output and convert it into an infrastructure diagram.
 
 ## Prerequisite
 
@@ -123,3 +123,34 @@ infrascan graph --input ./state --serializer informational
 ```
 
 It is saved to `graph.informational.json` in the state directory, so it doesn't replace the visual `graph.json`. The output keeps every scanned attribute of each node as plain JSON, including its parent id in `$graph.parent`. Edges reference their source and target nodes by id.
+
+### MCP
+
+The `mcp` command lets an AI assistant query your informational graph through the [Model Context Protocol](https://modelcontextprotocol.io): find resources by name, DNS name or IP address, walk their relationships and inspect VPC networking. It serves the tools from [`@infrascan/mcp-tools`](https://www.npmjs.com/package/@infrascan/mcp-tools) over stdio, so it's run by an MCP client rather than by hand. It reads the graph and makes no AWS calls.
+
+Point it at the `graph.informational.json` written by `quickstart` or `graph --serializer informational` (it defaults to `./graph.informational.json`). For example, to add it to Claude Code:
+
+```sh
+claude mcp add infrascan -- npx -y @infrascan/cli mcp --input /absolute/path/to/graph.informational.json
+```
+
+Or in an MCP client's JSON config:
+
+```json
+{
+  "mcpServers": {
+    "infrascan": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@infrascan/cli",
+        "mcp",
+        "--input",
+        "/absolute/path/to/graph.informational.json"
+      ]
+    }
+  }
+}
+```
+
+The graph is read once at startup: restart the server to pick up a new scan.
