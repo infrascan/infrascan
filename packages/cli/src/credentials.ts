@@ -78,11 +78,7 @@ export function resolveCredentialProvider(
     case "env":
       return () => fromEnv();
     case "profile":
-      return (region: string) =>
-        fromIni({
-          profile: source.profile,
-          clientConfig: { region },
-        });
+      return () => fromIni({ profile: source.profile });
     case "role":
       return (region: string) =>
         fromTemporaryCredentials({
@@ -93,8 +89,7 @@ export function resolveCredentialProvider(
           clientConfig: { region },
         });
     default:
-      return (region: string) =>
-        fromNodeProviderChain({ clientConfig: { region } });
+      return () => fromNodeProviderChain();
   }
 }
 
