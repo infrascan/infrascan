@@ -1,5 +1,11 @@
 # @infrascan/aws-kms-scanner
 
+## 0.1.2
+
+### Patch Changes
+
+- [#205](https://github.com/infrascan/infrascan/pull/205) [`e847a42a491a747c72570fdd2ba12185435bfb05`](https://github.com/infrascan/infrascan/commit/e847a42a491a747c72570fdd2ba12185435bfb05) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Mark KMS key nodes as visual, so they are drawn in rendered graphs instead of only appearing in the informational graph.
+
 ## 0.1.1
 
 ### Patch Changes

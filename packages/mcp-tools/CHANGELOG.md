@@ -1,5 +1,13 @@
 # @infrascan/mcp-tools
 
+## 0.2.0
+
+### Minor Changes
+
+- [#207](https://github.com/infrascan/infrascan/pull/207) [`4949620f08efaf6ccf09a96e50ef9d4d9f69c18f`](https://github.com/infrascan/infrascan/commit/4949620f08efaf6ccf09a96e50ef9d4d9f69c18f) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Tell models when to use the MCP tools. `createInfrascanMcpServer`, which `infrascan mcp` serves, now sends server instructions describing the graph as the user's own cloud infrastructure (a point-in-time scan), naming the providers, accounts and regions it covers and the questions the tools answer. They are exported as `buildServerInstructions` for servers that use `registerTools`. Tool descriptions now say they search the user's cloud resources, and every tool has a title and `idempotentHint` and `openWorldHint: false` annotations.
+
+  **Breaking:** `search_nodes` is renamed `search_infrastructure` and `get_nodes` is renamed `get_infrastructure_entities`, so they no longer share names with general-purpose graph tools such as the reference memory server's. Update any client permission rules or prompts that name the old tools.
+
 ## 0.1.1
 
 ### Patch Changes
