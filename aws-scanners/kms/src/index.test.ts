@@ -209,7 +209,7 @@ t.test(
     equal(nodes.length, 3);
     for (const node of nodes) {
       ok(node.$metadata.version);
-      equal(node.$graph.nodeClass, "informational");
+      equal(node.$graph.nodeClass, "visual");
       equal(node.$graph.nodeType, KeyEntity.nodeType);
       equal(node.$graph.parent, `${testContext.account}-${testContext.region}`);
       equal(node.tenant.tenantId, testContext.account);

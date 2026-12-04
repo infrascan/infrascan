@@ -4,7 +4,7 @@ A scanner module for AWS KMS, designed to be used with the [@infrascan/sdk](../.
 
 This module pulls information about the KMS keys in an AWS account by calling: `ListKeys`, `DescribeKey`, and `ListAliases`.
 
-It produces an informational node per key, recording its key spec, key usage, origin and manager, so asymmetric (RSA/ECC) and HMAC keys can be told apart from symmetric ones. The aliases targeting each key are attached to its node. No edges are produced.
+It produces a visual node per key, recording its key spec, key usage, origin and manager, so asymmetric (RSA/ECC) and HMAC keys can be told apart from symmetric ones. The aliases targeting each key are attached to its node. No edges are produced.
 
 The scanner requires the following IAM actions: `kms:ListKeys`, `kms:DescribeKey`, and `kms:ListAliases`. Keys whose key policy does not delegate `kms:DescribeKey` to IAM can't be described, so they are skipped with a warning.
 
