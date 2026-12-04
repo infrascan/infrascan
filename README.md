@@ -102,7 +102,6 @@ This project aims to be able to generate arbitrary infrastructure diagrams in mo
 - DynamoDB
 - EC2
 - ECS
-- ElastiCache
 - Elastic Load Balancing
 - KMS
 - Lambda
