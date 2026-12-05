@@ -23,6 +23,7 @@ This package wraps and registers the following AWS service scanners:
 - **@infrascan/aws-dynamodb-scanner** - Scans DynamoDB tables and configurations
 - **@infrascan/aws-ec2-scanner** - Scans EC2 instances, security groups, and VPC resources
 - **@infrascan/aws-ecs-scanner** - Scans ECS clusters, services, and task definitions
+- **@infrascan/aws-elasticache-scanner** - Scans ElastiCache replication groups, cache clusters (Valkey, Redis OSS and Memcached) and serverless caches
 - **@infrascan/aws-elastic-load-balancing-scanner** - Scans Application and Network Load Balancers, their listeners, TLS policies and target groups
 - **@infrascan/aws-kinesis-scanner** - Scans Kinesis streams and analytics
 - **@infrascan/aws-kms-scanner** - Scans KMS keys, their key specs and aliases
