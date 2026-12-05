@@ -3,6 +3,7 @@ import Matcher from "cidr-matcher";
 import * as z from "zod";
 import type { Node } from "@infrascan/informational-serializer";
 import type { StateProvider } from "../providers/types";
+import { environmentInput } from "./environment";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import {
   PAGINATION_DESCRIPTION,
@@ -193,10 +194,11 @@ export function registerSearchInfrastructure(
             "How name, domain and loadBalancer are matched: exact (default), glob (e.g. api-*) or regex.",
           ),
         ...paginationInput,
+        ...environmentInput,
       },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    async ({ limit, cursor, match, ...given }) => {
+    async ({ limit, cursor, match, environment, ...given }) => {
       const active = (Object.keys(matchers) as (keyof Filters)[]).flatMap(
         (key) => (given[key] == null ? [] : [{ key, value: given[key] }]),
       );
@@ -217,7 +219,7 @@ export function registerSearchInfrastructure(
         throw err;
       }
 
-      const state = await provider.getState();
+      const state = await provider.getState(environment);
       const summaries = state.graph.nodes
         .filter((node) => tests.every((matches) => matches(node)))
         .map((node) => ({

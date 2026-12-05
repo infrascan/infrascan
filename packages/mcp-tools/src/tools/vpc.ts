@@ -14,6 +14,7 @@ import type {
 } from "@infrascan/aws-ec2-scanner";
 import type { ScanState } from "./state";
 import type { StateProvider } from "../providers/types";
+import { environmentInput } from "./environment";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import {
   PAGINATION_DESCRIPTION,
@@ -281,11 +282,12 @@ function registerListVpcResources(server: McpServer, provider: StateProvider) {
           .optional()
           .describe("Only list these resource types. Omit to list every type."),
         ...paginationInput,
+        ...environmentInput,
       },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    async ({ vpcId, types, limit, cursor }) => {
-      const state = await provider.getState();
+    async ({ vpcId, types, limit, cursor, environment }) => {
+      const state = await provider.getState(environment);
       const kinds =
         types == null || types.length === 0
           ? VPC_RESOURCE_KINDS

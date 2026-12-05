@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import type { Node } from "@infrascan/informational-serializer";
 import type { StateProvider } from "../providers/types";
+import { environmentInput } from "./environment";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import { VPC_NODE_TYPES } from "./vpc";
 
@@ -45,11 +46,12 @@ export function registerGetInfrastructureEntities(
           .describe(
             `Up to ${MAX_IDS} ids e.g. ["arn:aws:lambda:us-east-1:123456789012:function:api", "sg-0123456789abcdef0"]`,
           ),
+        ...environmentInput,
       },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    async ({ ids }) => {
-      const state = await provider.getState();
+    async ({ ids, environment }) => {
+      const state = await provider.getState(environment);
       const requested = [...new Set(ids.map((id) => id.trim()))];
       const wanted = new Set(requested);
       const found = new Set<string>();

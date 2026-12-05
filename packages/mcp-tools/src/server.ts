@@ -16,9 +16,14 @@ import type { StateProvider } from "./providers/types";
  * the current state, so a provider whose graph changes is reflected in the
  * tools' answers without restarting the server.
  *
+ * A provider can serve several environments: the tools take an optional
+ * environment argument, passed on to provider.getState, and list_environments
+ * lists the environments to choose from.
+ *
  * The server's instructions, from buildServerInstructions, tell the model
  * what the graph covers and when to use the tools. They are built from the
- * state the provider returns when the server is created.
+ * provider's environments, and the default environment's state, when the
+ * server is created.
  *
  * To offer the tools on any other MCP server, under its own name and next to
  * its own tools, call registerTools instead.
@@ -26,13 +31,17 @@ import type { StateProvider } from "./providers/types";
 export async function createInfrascanMcpServer(
   provider: StateProvider,
 ): Promise<McpServer> {
+  const [environments, state] = await Promise.all([
+    provider.listEnvironments(),
+    provider.getState(),
+  ]);
   const server = new McpServer(
     {
       name: "infrascan-mcp-server",
       title: "Infrascan",
       version: "1.0.0",
     },
-    { instructions: buildServerInstructions(await provider.getState()) },
+    { instructions: buildServerInstructions(state, environments) },
   );
 
   registerTools(server, provider);

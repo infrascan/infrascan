@@ -3,6 +3,7 @@ import * as z from "zod";
 import { Node, Readable } from "@infrascan/shared-types";
 import type { StateProvider } from "../providers/types";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
+import { environmentInput } from "./environment";
 
 function registerGetNeighbouringNodes(
   server: McpServer,
@@ -30,11 +31,12 @@ function registerGetNeighbouringNodes(
           .describe(
             "The graph depth to traverse. 1 will return the direct neighbours, 2 will return the neighbours of neighbours etc. Max 5",
           ),
+        ...environmentInput,
       },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    async ({ id, depth }) => {
-      const state = await provider.getState();
+    async ({ id, depth, environment }) => {
+      const state = await provider.getState(environment);
       const requestedNode = state.deserializedGraph.getNode(id);
       if (requestedNode == null) {
         return {
@@ -89,11 +91,11 @@ function registerGetAvailableCategories(
       title: "List infrastructure resource categories",
       description:
         "Returns the categories of the resources in the scanned cloud infrastructure (e.g. compute, storage), for the category filter on search_infrastructure. Responds with { categories }.",
-      inputSchema: {},
+      inputSchema: { ...environmentInput },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    async () => {
-      const state = await provider.getState();
+    async ({ environment }) => {
+      const state = await provider.getState(environment);
       const categories = new Set(
         state.graph.nodes.map((node) => node.resource.category),
       );
