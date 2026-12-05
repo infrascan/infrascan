@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import Matcher from "cidr-matcher";
 import * as z from "zod";
 import type { Node } from "@infrascan/informational-serializer";
-import type { ScanState } from "./state";
+import type { StateProvider } from "../providers/types";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import {
   PAGINATION_DESCRIPTION,
@@ -178,7 +178,7 @@ function textResult(message: string) {
 
 export function registerSearchInfrastructure(
   server: McpServer,
-  state: ScanState,
+  provider: StateProvider,
 ) {
   server.registerTool(
     "search_infrastructure",
@@ -196,7 +196,7 @@ export function registerSearchInfrastructure(
       },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    ({ limit, cursor, match, ...given }) => {
+    async ({ limit, cursor, match, ...given }) => {
       const active = (Object.keys(matchers) as (keyof Filters)[]).flatMap(
         (key) => (given[key] == null ? [] : [{ key, value: given[key] }]),
       );
@@ -217,6 +217,7 @@ export function registerSearchInfrastructure(
         throw err;
       }
 
+      const state = await provider.getState();
       const summaries = state.graph.nodes
         .filter((node) => tests.every((matches) => matches(node)))
         .map((node) => ({

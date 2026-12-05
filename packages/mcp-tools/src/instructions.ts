@@ -51,6 +51,6 @@ export function buildServerInstructions(state: ScanState): string {
     )}`,
     "Use these tools whenever the user asks about their cloud infrastructure, even without mentioning Infrascan: which resources they have and where; what a resource is connected to, can access or is accessed by (IAM permissions, network paths, triggers); what an IP address, CIDR block or DNS name belongs to; what is in a VPC and how its traffic is routed and allowed (subnets, security groups, route tables, network ACLs, gateways); or what a change to one resource would affect. Look in the graph before guessing or asking the user to run cloud CLI commands.",
     "To find ids, use search_infrastructure (by name, DNS name, IP address or CIDR block, region, account, category, security group, subnet or load balancer) or list_vpc_resources (by VPC id); get_available_categories lists the values of the category filter. Follow relationships with get_neighbouring_node_ids, and read full detail with get_infrastructure_entities.",
-    "The graph is a point-in-time scan read from a file, not a live view, and the tools make no cloud API calls. A resource can have changed since the scan or not have been scanned: say so rather than concluding it does not exist.",
+    "The graph is a point-in-time scan, not a live view, and the tools make no cloud API calls. A resource can have changed since the scan or not have been scanned: say so rather than concluding it does not exist.",
   ].join("\n\n");
 }

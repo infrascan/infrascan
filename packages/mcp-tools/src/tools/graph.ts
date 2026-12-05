@@ -1,10 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import { Node, Readable } from "@infrascan/shared-types";
-import type { ScanState } from "./state";
+import type { StateProvider } from "../providers/types";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 
-function registerGetNeighbouringNodes(server: McpServer, fixture: ScanState) {
+function registerGetNeighbouringNodes(
+  server: McpServer,
+  provider: StateProvider,
+) {
   server.registerTool(
     "get_neighbouring_node_ids",
     {
@@ -30,8 +33,9 @@ function registerGetNeighbouringNodes(server: McpServer, fixture: ScanState) {
       },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    ({ id, depth }) => {
-      const requestedNode = fixture.deserializedGraph.getNode(id);
+    async ({ id, depth }) => {
+      const state = await provider.getState();
+      const requestedNode = state.deserializedGraph.getNode(id);
       if (requestedNode == null) {
         return {
           content: [
@@ -75,7 +79,10 @@ function registerGetNeighbouringNodes(server: McpServer, fixture: ScanState) {
   );
 }
 
-function registerGetAvailableCategories(server: McpServer, fixture: ScanState) {
+function registerGetAvailableCategories(
+  server: McpServer,
+  provider: StateProvider,
+) {
   server.registerTool(
     "get_available_categories",
     {
@@ -85,9 +92,10 @@ function registerGetAvailableCategories(server: McpServer, fixture: ScanState) {
       inputSchema: {},
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    () => {
+    async () => {
+      const state = await provider.getState();
       const categories = new Set(
-        fixture.graph.nodes.map((node) => node.resource.category),
+        state.graph.nodes.map((node) => node.resource.category),
       );
 
       if (categories.size === 0) {
@@ -108,7 +116,10 @@ function registerGetAvailableCategories(server: McpServer, fixture: ScanState) {
   );
 }
 
-export function registerGraphFilters(server: McpServer, fixture: ScanState) {
-  registerGetNeighbouringNodes(server, fixture);
-  registerGetAvailableCategories(server, fixture);
+export function registerGraphFilters(
+  server: McpServer,
+  provider: StateProvider,
+) {
+  registerGetNeighbouringNodes(server, provider);
+  registerGetAvailableCategories(server, provider);
 }

@@ -3,21 +3,22 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createInfrascanMcpServer } from "./server";
 import { buildServerInstructions } from "./instructions";
-import { makeNode, makeState } from "./tools/test-helpers";
-import type { ScanState } from "./tools/state";
+import { makeNode, makeProvider, makeState } from "./tools/test-helpers";
+import { buildScanState } from "./tools/state";
+import type { StateProvider } from "./providers/types";
 
-async function connect(state: ScanState) {
+async function connect(provider: StateProvider) {
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "1.0.0" });
-  await createInfrascanMcpServer(state).connect(serverTransport);
+  await (await createInfrascanMcpServer(provider)).connect(serverTransport);
   await client.connect(clientTransport);
   return client;
 }
 
 t.test("the server sends instructions naming the graph's scope", async (t) => {
   const client = await connect(
-    makeState([
+    makeProvider([
       makeNode("a", "orders-api", {
         location: { code: "us-east-1" },
       }),
@@ -49,7 +50,7 @@ t.test("instructions cap long lists and handle an empty graph", async (t) => {
 });
 
 t.test("every tool has a title and read-only annotations", async (t) => {
-  const client = await connect(makeState([]));
+  const client = await connect(makeProvider([]));
   t.teardown(() => client.close());
 
   const { tools } = await client.listTools();
@@ -62,4 +63,52 @@ t.test("every tool has a title and read-only annotations", async (t) => {
       openWorldHint: false,
     });
   });
+});
+
+t.test("tools read the provider's state on every call", async (t) => {
+  const states = [
+    buildScanState({ nodes: [makeNode("a", "orders-api")], edges: [] }),
+    buildScanState({
+      nodes: [makeNode("a", "orders-api"), makeNode("b", "orders-db")],
+      edges: [],
+    }),
+  ];
+  let current = 0;
+  // An async provider whose graph changes after the server starts.
+  const client = await connect({ getState: async () => states[current] });
+  t.teardown(() => client.close());
+
+  const search = async () => {
+    const result = await client.callTool({
+      name: "search_infrastructure",
+      arguments: {},
+    });
+    const [block] = result.content as { type: "text"; text: string }[];
+    return JSON.parse(block.text).total;
+  };
+
+  t.match(client.getInstructions(), "1 resource");
+  t.equal(await search(), 1);
+  current = 1;
+  t.equal(await search(), 2);
+});
+
+t.test("a provider that fails returns a tool error", async (t) => {
+  let fail = false;
+  const state = makeState([makeNode("a", "orders-api")]);
+  const client = await connect({
+    getState: () => {
+      if (fail) throw new Error("The graph could not be loaded.");
+      return state;
+    },
+  });
+  t.teardown(() => client.close());
+
+  fail = true;
+  const result = await client.callTool({
+    name: "get_available_categories",
+    arguments: {},
+  });
+  t.equal(result.isError, true);
+  t.match(JSON.stringify(result.content), "The graph could not be loaded.");
 });

@@ -2,7 +2,7 @@ import { test } from "tap";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Node } from "@infrascan/informational-serializer";
 import { registerVpcResourceFilters } from "./vpc";
-import { makeNode, makeState, callTool } from "./test-helpers";
+import { makeNode, makeProvider, callTool } from "./test-helpers";
 
 const VPC = "vpc-aaa";
 const OTHER_VPC = "vpc-bbb";
@@ -17,9 +17,9 @@ function makeServer(nodes: Node[] = []) {
         .filter((id): id is string => id != null && !ids.has(id)),
     ),
   ].map((id) => makeEc2Node("ec2-vpc", id));
-  const state = makeState([...parents, ...nodes]);
+  const provider = makeProvider([...parents, ...nodes]);
   const server = new McpServer({ name: "test", version: "1.0.0" });
-  registerVpcResourceFilters(server, state);
+  registerVpcResourceFilters(server, provider);
   return server;
 }
 

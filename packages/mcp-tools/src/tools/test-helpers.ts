@@ -17,6 +17,7 @@ import type {
   InformationalGraph,
 } from "@infrascan/informational-serializer";
 import { buildScanState, type ScanState } from "./state";
+import { StaticStateProvider } from "../providers/static";
 
 // ---------------------------------------------------------------------------
 // Minimal node factory
@@ -66,6 +67,19 @@ export function makeState(
   edges: InformationalGraph["edges"] = [],
 ): ScanState {
   return buildScanState({ nodes, edges });
+}
+
+/**
+ * makeProvider
+ *
+ * Wraps a set of nodes (and optional edges) into an InformationalGraph and
+ * serves it from a StaticStateProvider, for registering tools.
+ */
+export function makeProvider(
+  nodes: Node[],
+  edges: InformationalGraph["edges"] = [],
+): StaticStateProvider {
+  return new StaticStateProvider({ nodes, edges });
 }
 
 // ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import type { Node } from "@infrascan/informational-serializer";
-import type { ScanState } from "./state";
+import type { StateProvider } from "../providers/types";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import { VPC_NODE_TYPES } from "./vpc";
 
@@ -30,7 +30,7 @@ function textResult(text: string) {
  */
 export function registerGetInfrastructureEntities(
   server: McpServer,
-  state: ScanState,
+  provider: StateProvider,
 ) {
   server.registerTool(
     "get_infrastructure_entities",
@@ -48,7 +48,8 @@ export function registerGetInfrastructureEntities(
       },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    ({ ids }) => {
+    async ({ ids }) => {
+      const state = await provider.getState();
       const requested = [...new Set(ids.map((id) => id.trim()))];
       const wanted = new Set(requested);
       const found = new Set<string>();

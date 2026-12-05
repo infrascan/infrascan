@@ -4,7 +4,10 @@ import {
   CommandLineStringParameter,
 } from "@rushstack/ts-command-line";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { buildScanState, createInfrascanMcpServer } from "@infrascan/mcp-tools";
+import {
+  createInfrascanMcpServer,
+  StaticStateProvider,
+} from "@infrascan/mcp-tools";
 import type { InformationalGraph } from "@infrascan/informational-serializer";
 import { INFORMATIONAL_GRAPH_FILE } from "../state";
 
@@ -54,9 +57,12 @@ export default class McpCmd extends CommandLineAction {
   }
 
   protected async onExecute(): Promise<void> {
+    // The graph is resolved once, from --input, and served unchanged.
     const graph = readInformationalGraph(this.#graphPath.value as string);
+    const server = await createInfrascanMcpServer(
+      new StaticStateProvider(graph),
+    );
     // stdout carries the protocol from here on: nothing else may print to it.
-    const server = createInfrascanMcpServer(buildScanState(graph));
     await server.connect(new StdioServerTransport());
   }
 }

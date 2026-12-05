@@ -1,7 +1,12 @@
 import { test } from "tap";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerGraphFilters } from "./graph";
-import { makeNode, makeState, callTool, callToolResult } from "./test-helpers";
+import {
+  makeNode,
+  makeProvider,
+  callTool,
+  callToolResult,
+} from "./test-helpers";
 import type { Node } from "@infrascan/informational-serializer";
 import type { InformationalGraph } from "@infrascan/informational-serializer";
 
@@ -12,9 +17,9 @@ function edge(id: string, source: string, target: string): Edge {
 }
 
 function makeServer(nodes: Node[] = []) {
-  const state = makeState(nodes);
+  const provider = makeProvider(nodes);
   const server = new McpServer({ name: "test", version: "1.0.0" });
-  registerGraphFilters(server, state);
+  registerGraphFilters(server, provider);
   return server;
 }
 
@@ -27,9 +32,9 @@ test("get_neighbouring_node_ids — returns direct neighbours at depth 1", async
   const b = makeNode("arn:b", "node-b");
   const c = makeNode("arn:c", "node-c");
 
-  const state = makeState([a, b, c], [edge("e1", "arn:a", "arn:b")]);
+  const provider = makeProvider([a, b, c], [edge("e1", "arn:a", "arn:b")]);
   const server = new McpServer({ name: "test", version: "1.0.0" });
-  registerGraphFilters(server, state);
+  registerGraphFilters(server, provider);
 
   const result = await callTool(server, "get_neighbouring_node_ids", {
     id: "arn:a",
@@ -42,13 +47,13 @@ test("get_neighbouring_node_ids — returns direct neighbours at depth 1", async
 test("get_neighbouring_node_ids — follows edges in both directions up to depth", async (t) => {
   // a -> b <- c -> d: from a, c is two steps away and d is three.
   const nodes = ["a", "b", "c", "d"].map((n) => makeNode(`arn:${n}`, n));
-  const state = makeState(nodes, [
+  const provider = makeProvider(nodes, [
     edge("e1", "arn:a", "arn:b"),
     edge("e2", "arn:c", "arn:b"),
     edge("e3", "arn:c", "arn:d"),
   ]);
   const server = new McpServer({ name: "test", version: "1.0.0" });
-  registerGraphFilters(server, state);
+  registerGraphFilters(server, provider);
 
   const result = await callTool(server, "get_neighbouring_node_ids", {
     id: "arn:a",
@@ -67,12 +72,12 @@ test("get_neighbouring_node_ids — lists each node once in a densely connected 
       .slice(i + 1)
       .map((target) => edge(`${source}-${target}`, source, target)),
   );
-  const state = makeState(
+  const provider = makeProvider(
     ids.map((id) => makeNode(id, id)),
     edges,
   );
   const server = new McpServer({ name: "test", version: "1.0.0" });
-  registerGraphFilters(server, state);
+  registerGraphFilters(server, provider);
 
   const result = (await callTool(server, "get_neighbouring_node_ids", {
     id: "arn:0",
