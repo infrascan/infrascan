@@ -1,5 +1,11 @@
 # @infrascan/aws
 
+## 0.9.0
+
+### Minor Changes
+
+- [#210](https://github.com/infrascan/infrascan/pull/210) [`e5c26d8db44d8d683b6eff3bde5c55e57c96fb83`](https://github.com/infrascan/infrascan/commit/e5c26d8db44d8d683b6eff3bde5c55e57c96fb83) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Register the ElastiCache scanner, so scans now include Valkey and Redis OSS replication groups, cache clusters (including Memcached) and serverless caches.
+
 ## 0.8.0
 
 ### Minor Changes
