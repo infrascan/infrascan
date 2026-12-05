@@ -1343,6 +1343,9 @@ importers:
       '@infrascan/aws-elastic-load-balancing-scanner':
         specifier: workspace:^
         version: link:../../aws-scanners/elastic-load-balancing
+      '@infrascan/aws-elasticache-scanner':
+        specifier: workspace:^
+        version: link:../../aws-scanners/elasticache
       '@infrascan/aws-eventbridge-scanner':
         specifier: workspace:^
         version: link:../../aws-scanners/eventbridge
