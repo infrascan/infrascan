@@ -10,9 +10,9 @@ import type {
   Graph,
   BaseState,
   Logger,
+  ScanMetadata,
 } from "@infrascan/shared-types";
 import { IAMStorage } from "./aws/helpers/iam";
-import type { ScanMetadata } from "./scan";
 import type { StoredRole } from "./aws/helpers/iam";
 import type { ServiceNodesMap } from "./index";
 

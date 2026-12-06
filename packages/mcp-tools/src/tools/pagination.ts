@@ -9,8 +9,10 @@ import * as z from "zod";
  * contract everywhere means the model learns it once.
  *
  * The cursor is opaque to the model: base64url JSON holding the offset of the
- * next item. Offsets are safe because a ScanState is immutable for the life of
- * the server, so callers must list items in a stable order (e.g. graph order).
+ * next item. Offsets are safe because a snapshot's ScanState never changes and
+ * the description tells the model to pass the other arguments, its graph
+ * included, unchanged. Callers must list items in a stable order (e.g. graph
+ * order).
  */
 
 export const DEFAULT_PAGE_SIZE = 50;

@@ -155,4 +155,6 @@ Or in an MCP client's JSON config:
 }
 ```
 
-The graph is read once at startup: restart the server to pick up a new scan.
+The server reads the graph file again whenever it changes, so a new scan written to the same path is served without restarting it.
+
+The server offers a `list_graphs` tool next to the query tools. It describes the file as one snapshot of the `default` environment, with an id made from the file's modification time (e.g. `default-20261205143012`), and the accounts and regions scanned when a `metadata.json` from `infrascan scan` sits next to the graph. Every query tool takes that id as an optional `graph` argument, which can be left out while there is a single graph.

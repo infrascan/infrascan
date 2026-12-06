@@ -2,7 +2,7 @@
 
 [Model Context Protocol](https://modelcontextprotocol.io) tools that let a model query an infrastructure graph produced by Infrascan: find resources by name, DNS name, IP address or CIDR block, walk their relationships, and inspect VPC networking.
 
-The tools are read-only and work in memory over one graph. They make no network or cloud API calls.
+The tools are read-only and work in memory. They make no network or cloud API calls.
 
 ## The graph
 
@@ -10,39 +10,62 @@ The tools read the informational graph, `{ nodes, edges }`, produced by `@infras
 
 The current scanners cover AWS, so some tools take AWS identifiers (account ids, regions, availability zones, VPC resource ids).
 
-## Usage
+## Graph stores
 
-Build the state once, then create a server and attach any MCP transport (stdio, in-memory, streamable HTTP):
+The server reads graphs from a `GraphStore`: a set of immutable snapshots, each one scan of an environment such as `prod` or `staging`.
 
 ```ts
-import { buildScanState, createInfrascanMcpServer } from "@infrascan/mcp-tools";
+interface GraphStore {
+  list(): Promise<GraphRef[]>;
+  get(id: string): Promise<InformationalGraph | undefined>;
+}
+
+// A snapshot's manifest
+interface GraphRef {
+  id: string; // "<environment>-YYYYMMDDHHMMSS", the scan's start time in UTC
+  environment: string;
+  startedAt: string; // ISO 8601, UTC
+  completedAt: string; // ISO 8601, UTC
+  scans: ScanMetadata[]; // accounts and regions scanned
+}
+```
+
+A snapshot id must name contents that never change: a new scan makes a new id. The server builds each snapshot's state once and caches it by id, and asks the store on every call, so snapshots stored after the server started are served without restarting it. `get` receives ids from the model, so a store validates an id before building a path or key from it.
+
+## Usage
+
+Create a server over a store, then attach any MCP transport (stdio, in-memory, streamable HTTP):
+
+```ts
+import { createInfrascanMcpServer } from "@infrascan/mcp-tools";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
-const server = createInfrascanMcpServer(buildScanState(graph));
+const server = createInfrascanMcpServer(store);
 await server.connect(new StdioServerTransport());
 ```
 
-The server sends [instructions](https://modelcontextprotocol.io/specification/latest/basic/lifecycle#initialization) that clients such as Claude Code put in the model's context. They say what the graph is (the user's own cloud infrastructure, as a point-in-time scan), which providers, accounts and regions it covers, and which kinds of question to answer with the tools, so a model uses them without the user naming Infrascan.
+The server sends [instructions](https://modelcontextprotocol.io/specification/latest/basic/lifecycle#initialization) that clients such as Claude Code put in the model's context. They say what the graphs are (the user's own cloud infrastructure, as point-in-time scans), to call `list_graphs` first, and which kinds of question to answer with the tools, so a model uses them without the user naming Infrascan. They are fixed text, because a client reads them only once: each graph's accounts and regions come from `list_graphs`.
 
-To offer the tools on your own `McpServer`, next to its own tools, call `registerTools` instead:
+To offer the tools on your own `McpServer`, next to its own tools, register them yourself:
 
 ```ts
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
-  buildScanState,
-  buildServerInstructions,
+  SERVER_INSTRUCTIONS,
+  createStateResolver,
+  registerListGraphs,
   registerTools,
 } from "@infrascan/mcp-tools";
 
-const state = buildScanState(graph);
 const server = new McpServer(
   { name: "my-server", version: "1.0.0" },
-  { instructions: buildServerInstructions(state) },
+  { instructions: SERVER_INSTRUCTIONS },
 );
-registerTools(server, state);
+registerListGraphs(server, store);
+registerTools(server, createStateResolver(store));
 ```
 
-Tools carry no server instructions, so pass `buildServerInstructions(state)` in your server's own instructions, joined with any of your own.
+The query tools never see the store: `registerTools` takes a `ResolveState`, `(graph?: string) => Promise<ScanState>`, and `createStateResolver` builds the caching one for a store. Tools carry no server instructions, so pass `SERVER_INSTRUCTIONS` in your server's own instructions, joined with any of your own.
 
 `@modelcontextprotocol/sdk` and `zod` are peer dependencies, so the server you create and the tools share one copy of each.
 
@@ -50,11 +73,14 @@ Tools carry no server instructions, so pass `buildServerInstructions(state)` in 
 
 | Tool                          | Returns                                                                                                                                                                                                                                                                                     |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_graphs`                 | The snapshots in the store: id, environment, scan start and completion times, and the accounts and regions scanned, grouped by environment with the latest first.                                                                                                                           |
 | `search_infrastructure`       | Paged summaries (id, name, type, category) of the nodes matching every filter given: name, DNS name, region, availability zone, account, category, IP address or CIDR block, security group, load balancer, subnet. Names, DNS names and load balancers match exactly, by glob or by regex. |
 | `get_infrastructure_entities` | Full nodes for up to 20 exact ids: resource ids (usually ARNs) or VPC resources' short ids.                                                                                                                                                                                                 |
 | `get_available_categories`    | The categories present in the graph.                                                                                                                                                                                                                                                        |
 | `get_neighbouring_node_ids`   | Ids of nodes related to a node, up to depth 5, across permission, network and structural edges.                                                                                                                                                                                             |
 | `list_vpc_resources`          | Paged ids of the networking resources in a VPC, by kind, with per-kind counts.                                                                                                                                                                                                              |
+
+Every tool but `list_graphs` takes an optional `graph` argument: a snapshot id from `list_graphs`. It may be omitted only when the store holds a single snapshot; otherwise the tool returns an error listing the ids, rather than guess between environments. To compare two snapshots, call the same tool with each id.
 
 Paged tools take `limit` and `cursor` and respond with `{ items, total, nextCursor }`; call again with `nextCursor` until it is absent.
 

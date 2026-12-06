@@ -117,24 +117,6 @@ export type ScanProgressEvent =
 
 export type ScanProgressListener = (event: ScanProgressEvent) => void;
 
-/**
- * Returned type from a call to perform scan
- */
-export type ScanMetadata = {
-  /**
-   * The account ID scanned
-   */
-  account: string;
-  /**
-   * The regions scanned
-   */
-  regions: string[];
-  /**
-   * The region considered as default for the scan. Used to scrape state for global services.
-   */
-  defaultRegion: string;
-};
-
 export async function scanService(
   serviceScanner: ServiceModule<unknown, "aws">,
   credentials: AwsCredentialIdentityProvider,

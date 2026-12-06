@@ -1,59 +1,77 @@
 import t from "tap";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import {
+  CallToolResultSchema,
+  type CallToolResult,
+} from "@modelcontextprotocol/sdk/types.js";
+import type { InformationalGraph } from "@infrascan/informational-serializer";
 import { createInfrascanMcpServer } from "./server";
-import { buildServerInstructions } from "./instructions";
-import { makeNode, makeState } from "./tools/test-helpers";
-import type { ScanState } from "./tools/state";
+import { SERVER_INSTRUCTIONS } from "./instructions";
+import type { GraphRef, GraphStore } from "./store";
+import { makeNode, makeStore } from "./tools/test-helpers";
 
-async function connect(state: ScanState) {
+async function connect(store: GraphStore) {
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "1.0.0" });
-  await createInfrascanMcpServer(state).connect(serverTransport);
+  await createInfrascanMcpServer(store).connect(serverTransport);
   await client.connect(clientTransport);
   return client;
 }
 
-t.test("the server sends instructions naming the graph's scope", async (t) => {
-  const client = await connect(
-    makeState([
-      makeNode("a", "orders-api", {
-        location: { code: "us-east-1" },
-      }),
-      makeNode("b", "orders-db", {
-        location: { code: "eu-west-1" },
-        tenant: { provider: "aws", tenantId: "210987654321" },
-      }),
-    ]),
+async function call(
+  client: Client,
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<CallToolResult> {
+  return CallToolResultSchema.parse(
+    await client.callTool({ name, arguments: args }),
   );
+}
+
+function text(result: CallToolResult): string {
+  const block = result.content.find((b) => b.type === "text");
+  return block?.type === "text" ? block.text : "";
+}
+
+const graphOf = (...names: string[]): InformationalGraph => ({
+  nodes: names.map((name) => makeNode(`arn:${name}`, name)),
+  edges: [],
+});
+
+const prod = {
+  ref: { id: "prod-20261205143012" },
+  graph: graphOf("orders-api"),
+};
+const prodOlder = {
+  ref: { id: "prod-20261201090000" },
+  graph: graphOf("orders-api", "legacy-worker"),
+};
+const staging = {
+  ref: { id: "staging-eu-20261204110000" },
+  graph: graphOf("orders-api", "orders-db"),
+};
+
+t.test("the instructions are fixed text pointing at list_graphs", async (t) => {
+  const client = await connect(makeStore([]));
   t.teardown(() => client.close());
 
   const instructions = client.getInstructions() ?? "";
+  t.equal(instructions, SERVER_INSTRUCTIONS);
   t.match(instructions, "cloud infrastructure");
-  t.match(instructions, "2 resources");
-  t.match(instructions, "provider aws");
-  t.match(instructions, "accounts 123456789012, 210987654321");
-  t.match(instructions, "regions us-east-1, eu-west-1");
+  t.match(instructions, "Call list_graphs first");
   t.match(instructions, "point-in-time");
   const { tools } = await client.listTools();
   tools.forEach((tool) => t.match(instructions, tool.name));
 });
 
-t.test("instructions cap long lists and handle an empty graph", async (t) => {
-  const nodes = Array.from({ length: 12 }, (_, i) =>
-    makeNode(`n${i}`, `n${i}`, { location: { code: `region-${i}` } }),
-  );
-  t.match(buildServerInstructions(makeState(nodes)), "region-9 and 2 more");
-  t.match(buildServerInstructions(makeState([])), "This graph is empty");
-});
-
 t.test("every tool has a title and read-only annotations", async (t) => {
-  const client = await connect(makeState([]));
+  const client = await connect(makeStore([]));
   t.teardown(() => client.close());
 
   const { tools } = await client.listTools();
-  t.ok(tools.length > 0);
+  t.ok(tools.length > 1);
   tools.forEach((tool) => {
     t.ok(tool.title, `${tool.name} has a title`);
     t.match(tool.annotations, {
@@ -62,4 +80,170 @@ t.test("every tool has a title and read-only annotations", async (t) => {
       openWorldHint: false,
     });
   });
+});
+
+t.test("every query tool takes an optional graph argument", async (t) => {
+  const client = await connect(makeStore([]));
+  t.teardown(() => client.close());
+
+  const { tools } = await client.listTools();
+  tools
+    .filter((tool) => tool.name !== "list_graphs")
+    .forEach((tool) => {
+      t.ok(tool.inputSchema.properties?.graph, `${tool.name} takes graph`);
+      t.notOk(
+        tool.inputSchema.required?.includes("graph"),
+        `${tool.name}: graph is optional`,
+      );
+    });
+});
+
+t.test("list_graphs lists by environment, latest first", async (t) => {
+  const scans = [
+    {
+      account: "123456789012",
+      regions: ["eu-west-1"],
+      defaultRegion: "eu-west-1",
+    },
+  ];
+  const client = await connect(
+    makeStore([
+      prodOlder,
+      { ...staging, ref: { ...staging.ref, scans } },
+      prod,
+    ]),
+  );
+  t.teardown(() => client.close());
+
+  const { graphs } = JSON.parse(text(await call(client, "list_graphs"))) as {
+    graphs: GraphRef[];
+  };
+  t.same(
+    graphs.map((ref) => ref.id),
+    ["prod-20261205143012", "prod-20261201090000", "staging-eu-20261204110000"],
+  );
+  t.match(graphs[2], {
+    environment: "staging-eu",
+    startedAt: String,
+    completedAt: String,
+    scans,
+  });
+});
+
+t.test("list_graphs says when there are no graphs", async (t) => {
+  const client = await connect(makeStore([]));
+  t.teardown(() => client.close());
+
+  const result = await call(client, "list_graphs");
+  t.notOk(result.isError);
+  t.match(text(result), "no graphs yet");
+});
+
+t.test("a tool reads the only graph when graph is omitted", async (t) => {
+  const client = await connect(makeStore([prod]));
+  t.teardown(() => client.close());
+
+  const result = await call(client, "search_infrastructure", {});
+  t.notOk(result.isError);
+  t.match(text(result), "arn:orders-api");
+});
+
+t.test("a tool refuses to guess between several graphs", async (t) => {
+  const client = await connect(makeStore([prod, staging]));
+  t.teardown(() => client.close());
+
+  const result = await call(client, "search_infrastructure", {});
+  t.ok(result.isError);
+  t.match(text(result), "There are 2 graphs, so pass one as graph");
+  t.match(text(result), "prod-20261205143012, staging-eu-20261204110000");
+  t.match(text(result), "list_graphs");
+});
+
+t.test("a tool errors when there are no graphs", async (t) => {
+  const client = await connect(makeStore([]));
+  t.teardown(() => client.close());
+
+  const result = await call(client, "get_available_categories");
+  t.ok(result.isError);
+  t.match(text(result), "no graphs yet");
+});
+
+t.test("a tool errors for an unknown graph id", async (t) => {
+  const client = await connect(makeStore([prod]));
+  t.teardown(() => client.close());
+
+  const result = await call(client, "search_infrastructure", {
+    graph: "prod-20990101000000",
+  });
+  t.ok(result.isError);
+  t.match(text(result), "No graph with id prod-20990101000000");
+});
+
+t.test("two graph ids compare two snapshots", async (t) => {
+  const client = await connect(makeStore([prod, prodOlder, staging]));
+  t.teardown(() => client.close());
+
+  const search = async (graph: string) =>
+    text(await call(client, "search_infrastructure", { graph }));
+  t.notMatch(await search(prod.ref.id), "legacy-worker");
+  t.match(await search(prodOlder.ref.id), "legacy-worker");
+  t.match(await search(staging.ref.id), "orders-db");
+});
+
+t.test(
+  "each graph is loaded once and then served from the cache",
+  async (t) => {
+    const store = makeStore([prod, staging]);
+    const client = await connect(store);
+    t.teardown(() => client.close());
+
+    for (let i = 0; i < 3; i += 1) {
+      await call(client, "search_infrastructure", { graph: prod.ref.id });
+      await call(client, "get_available_categories", { graph: staging.ref.id });
+    }
+    t.same(Object.fromEntries(store.gets), {
+      [prod.ref.id]: 1,
+      [staging.ref.id]: 1,
+    });
+  },
+);
+
+t.test("graphs added after the server started are served", async (t) => {
+  const snapshots = [prod];
+  const store: GraphStore = {
+    list: async () => makeStore(snapshots).list(),
+    get: async (id) => makeStore(snapshots).get(id),
+  };
+  const client = await connect(store);
+  t.teardown(() => client.close());
+
+  t.notOk((await call(client, "search_infrastructure", {})).isError);
+  snapshots.push(staging);
+  t.match(text(await call(client, "list_graphs")), staging.ref.id);
+  t.match(
+    text(
+      await call(client, "search_infrastructure", { graph: staging.ref.id }),
+    ),
+    "orders-db",
+  );
+});
+
+t.test("a failed load is not cached", async (t) => {
+  let fail = true;
+  const inner = makeStore([prod]);
+  const store: GraphStore = {
+    list: inner.list,
+    get: async (id) => {
+      if (fail) throw new Error("disk on fire");
+      return inner.get(id);
+    },
+  };
+  const client = await connect(store);
+  t.teardown(() => client.close());
+
+  const failed = await call(client, "search_infrastructure", {});
+  t.ok(failed.isError);
+  t.match(text(failed), "disk on fire");
+  fail = false;
+  t.notOk((await call(client, "search_infrastructure", {})).isError);
 });

@@ -1,7 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import type { Node } from "@infrascan/informational-serializer";
-import type { ScanState } from "./state";
+import type { ResolveState } from "./state";
+import { graphInput } from "./graph-input";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import { VPC_NODE_TYPES } from "./vpc";
 
@@ -30,7 +31,7 @@ function textResult(text: string) {
  */
 export function registerGetInfrastructureEntities(
   server: McpServer,
-  state: ScanState,
+  resolveState: ResolveState,
 ) {
   server.registerTool(
     "get_infrastructure_entities",
@@ -45,10 +46,12 @@ export function registerGetInfrastructureEntities(
           .describe(
             `Up to ${MAX_IDS} ids e.g. ["arn:aws:lambda:us-east-1:123456789012:function:api", "sg-0123456789abcdef0"]`,
           ),
+        ...graphInput,
       },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    ({ ids }) => {
+    async ({ ids, graph }) => {
+      const state = await resolveState(graph);
       const requested = [...new Set(ids.map((id) => id.trim()))];
       const wanted = new Set(requested);
       const found = new Set<string>();

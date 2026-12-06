@@ -95,6 +95,6 @@ export function formatNextSteps({
       .join(" ")}`,
     "  To add it to Claude Desktop, merge this into claude_desktop_config.json and restart the app:",
     ...claudeDesktopConfig.split("\n").map((line) => `    ${line}`),
-    "  The graph is read once at startup: restart the server after a new scan.",
+    "  The server reads the graph again when the file changes: a new quickstart to the same directory needs no restart.",
   ];
 }
