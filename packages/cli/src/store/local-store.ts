@@ -1,0 +1,340 @@
+import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import type { GraphRef, GraphStore } from "@infrascan/mcp-tools";
+import type { InformationalGraph } from "@infrascan/informational-serializer";
+import { type EnvironmentFile, validateEnvironmentFile } from "../config";
+import { GRAPH_FILE, INFORMATIONAL_GRAPH_FILE } from "../state";
+import { EnvironmentExistsError } from "./errors";
+import {
+  assertEnvironmentName,
+  environmentOfSnapshot,
+  isEnvironmentName,
+} from "./names";
+
+/** Where the store lives unless --store names another. */
+export const DEFAULT_STORE = join(homedir(), ".infrascan", "store");
+
+/** The default store's path as help text shows it. */
+export const DEFAULT_STORE_LABEL = "~/.infrascan/store";
+
+/** The newest store layout this build reads and writes. */
+export const STORE_VERSION = 1;
+
+export const STORE_FILE = "store.json";
+export const ENVIRONMENT_FILE = "environment.json";
+export const SNAPSHOTS_DIRECTORY = "snapshots";
+export const SNAPSHOT_FILE = "snapshot.json";
+export { GRAPH_FILE, INFORMATIONAL_GRAPH_FILE };
+export { EnvironmentExistsError };
+
+/** What the store root holds when it is opened. */
+export type RootState = "missing" | "empty" | "store";
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function isMissing(err: unknown): boolean {
+  return (err as NodeJS.ErrnoException)?.code === "ENOENT";
+}
+
+function isExisting(err: unknown): boolean {
+  return (err as NodeJS.ErrnoException)?.code === "EEXIST";
+}
+
+async function readJson(path: string): Promise<unknown> {
+  return JSON.parse(await readFile(path, "utf8"));
+}
+
+/** Directory entries which are directories, by name. */
+async function subdirectories(path: string): Promise<string[]> {
+  const entries = await readdir(path, { withFileTypes: true });
+  return entries.filter((entry) => entry.isDirectory()).map((e) => e.name);
+}
+
+/** The problem with a manifest read from `<environment>/snapshots/<id>`, or undefined when it matches. */
+function manifestProblem(
+  manifest: unknown,
+  id: string,
+  environment: string,
+): string | undefined {
+  const ref = manifest as Partial<GraphRef> | null;
+  if (ref == null || typeof ref !== "object") return "it is not an object";
+  if (ref.id !== id) {
+    return `its id is ${JSON.stringify(ref.id)}, not its folder name ${id}`;
+  }
+  if (ref.environment !== environment) {
+    return `its environment is ${JSON.stringify(
+      ref.environment,
+    )}, not its environment folder ${environment}`;
+  }
+  if (
+    typeof ref.startedAt !== "string" ||
+    typeof ref.completedAt !== "string" ||
+    !Array.isArray(ref.scans)
+  ) {
+    return "it is missing startedAt, completedAt or scans";
+  }
+  return undefined;
+}
+
+/**
+ * LocalStore
+ *
+ * The local graph store: a directory of environments, each holding its
+ * environment.json and a snapshots folder of immutable snapshots.
+ *
+ * ```
+ * <root>/
+ *   store.json                     { "version": 1 }
+ *   <environment>/
+ *     environment.json             { "name", "accounts" }
+ *     snapshots/<environment>-YYYYMMDDHHMMSS/
+ *       snapshot.json              manifest, written last
+ *       graph.json                 cytoscape graph, for render
+ *       graph.informational.json   informational graph, for MCP
+ * ```
+ *
+ * Reads never create files and only trust snapshots whose manifest matches
+ * their folders. A root that does not exist, or is empty, is an empty store;
+ * one with other files and no store.json is refused.
+ */
+export class LocalStore implements GraphStore {
+  readonly root: string;
+
+  readonly #warn: (message: string) => void;
+
+  /**
+   * `warn` reports skipped snapshots. It defaults to stderr, because stdout
+   * carries the MCP protocol when the store is served.
+   */
+  constructor(
+    root: string = DEFAULT_STORE,
+    warn: (message: string) => void = (message) => console.error(message),
+  ) {
+    this.root = resolve(root);
+    this.#warn = warn;
+  }
+
+  environmentDirectory(environment: string): string {
+    assertEnvironmentName(environment);
+    return join(this.root, environment);
+  }
+
+  snapshotsDirectory(environment: string): string {
+    return join(this.environmentDirectory(environment), SNAPSHOTS_DIRECTORY);
+  }
+
+  snapshotDirectory(id: string): string {
+    const environment = environmentOfSnapshot(id);
+    if (environment == null) {
+      throw new Error(`${JSON.stringify(id)} is not a snapshot id.`);
+    }
+    return join(this.snapshotsDirectory(environment), id);
+  }
+
+  /**
+   * What the root holds, refusing a directory which is not an Infrascan store
+   * and a store written by a newer Infrascan.
+   */
+  async check(): Promise<RootState> {
+    try {
+      if (!(await stat(this.root)).isDirectory()) {
+        throw new Error(`${this.root} is not a directory.`);
+      }
+    } catch (err) {
+      if (isMissing(err)) return "missing";
+      throw err;
+    }
+
+    let marker: unknown;
+    try {
+      marker = await readJson(join(this.root, STORE_FILE));
+    } catch (err) {
+      if (!isMissing(err)) {
+        throw new Error(
+          `Could not read ${join(this.root, STORE_FILE)}: ${errorMessage(err)}`,
+        );
+      }
+      const entries = (await readdir(this.root)).filter(
+        (name) => !name.startsWith("."),
+      );
+      if (entries.length === 0) return "empty";
+      throw new Error(
+        `${this.root} is not an Infrascan store: it holds other files and no ${STORE_FILE}. Pass --store a new or empty directory.`,
+      );
+    }
+
+    const { version } = (marker ?? {}) as { version?: unknown };
+    if (typeof version !== "number" || !Number.isInteger(version)) {
+      throw new Error(
+        `${join(
+          this.root,
+          STORE_FILE,
+        )} is not an Infrascan store marker: expected { "version": ${STORE_VERSION} }.`,
+      );
+    }
+    if (version > STORE_VERSION) {
+      throw new Error(
+        `${this.root} is a version ${version} store, but this Infrascan reads up to version ${STORE_VERSION}. Upgrade Infrascan to use it.`,
+      );
+    }
+    return "store";
+  }
+
+  /**
+   * Creates the root (mode 0700, as graph nodes carry resource configuration)
+   * and its store.json, unless the root is already a store.
+   */
+  async initialise(): Promise<void> {
+    await mkdir(this.root, { recursive: true, mode: 0o700 });
+    if ((await this.check()) === "store") return;
+    try {
+      await writeFile(
+        join(this.root, STORE_FILE),
+        `${JSON.stringify({ version: STORE_VERSION })}\n`,
+        { flag: "wx" },
+      );
+    } catch (err) {
+      // Another writer created it first.
+      if (!isExisting(err)) throw err;
+      await this.check();
+    }
+  }
+
+  /** The environment's environment.json, or undefined when it has none. */
+  async readEnvironment(
+    environment: string,
+  ): Promise<EnvironmentFile | undefined> {
+    const path = join(this.environmentDirectory(environment), ENVIRONMENT_FILE);
+    if ((await this.check()) !== "store") return undefined;
+    let file: EnvironmentFile;
+    try {
+      file = validateEnvironmentFile(await readJson(path));
+    } catch (err) {
+      if (isMissing(err)) return undefined;
+      throw new Error(`Could not read ${path}: ${errorMessage(err)}`);
+    }
+    if (file.name !== environment) {
+      throw new Error(
+        `${path} names the environment ${JSON.stringify(
+          file.name,
+        )}, but its folder is ${environment}. Make them match to scan it.`,
+      );
+    }
+    return file;
+  }
+
+  /**
+   * Writes a new environment's environment.json, creating the store on its
+   * first write. Never overwrites: throws EnvironmentExistsError when the
+   * environment already has one.
+   */
+  async createEnvironment(file: EnvironmentFile): Promise<void> {
+    const directory = this.environmentDirectory(file.name);
+    await this.initialise();
+    await mkdir(directory, { recursive: true });
+    try {
+      await writeFile(
+        join(directory, ENVIRONMENT_FILE),
+        `${JSON.stringify(file, null, 2)}\n`,
+        { flag: "wx" },
+      );
+    } catch (err) {
+      if (isExisting(err)) {
+        throw new EnvironmentExistsError(
+          `The environment ${file.name} already exists in ${this.root}.`,
+        );
+      }
+      throw err;
+    }
+  }
+
+  async list(): Promise<GraphRef[]> {
+    if ((await this.check()) !== "store") return [];
+    const environments = (await subdirectories(this.root)).filter(
+      isEnvironmentName,
+    );
+    const refs = await Promise.all(
+      environments.map((environment) => this.#listEnvironment(environment)),
+    );
+    return refs.flat();
+  }
+
+  /** The committed snapshots of one environment. */
+  async #listEnvironment(environment: string): Promise<GraphRef[]> {
+    let ids: string[];
+    try {
+      ids = await subdirectories(this.snapshotsDirectory(environment));
+    } catch (err) {
+      if (isMissing(err)) return [];
+      throw err;
+    }
+    const refs = await Promise.all(
+      ids
+        .filter((id) => environmentOfSnapshot(id) === environment)
+        .map((id) => this.#readListedManifest(id, environment)),
+    );
+    return refs.filter((ref): ref is GraphRef => ref != null);
+  }
+
+  /**
+   * A snapshot's manifest, or undefined when it has none (the scan is running,
+   * or failed before committing) or it is corrupt, which is warned about.
+   */
+  async #readListedManifest(
+    id: string,
+    environment: string,
+  ): Promise<GraphRef | undefined> {
+    const path = join(this.snapshotDirectory(id), SNAPSHOT_FILE);
+    let manifest: unknown;
+    try {
+      manifest = await readJson(path);
+    } catch (err) {
+      if (!isMissing(err)) {
+        this.#warn(`Skipping snapshot ${id}: ${errorMessage(err)}`);
+      }
+      return undefined;
+    }
+    const problem = manifestProblem(manifest, id, environment);
+    if (problem != null) {
+      this.#warn(`Skipping snapshot ${id}: ${path} is corrupt: ${problem}.`);
+      return undefined;
+    }
+    return manifest as GraphRef;
+  }
+
+  async get(id: string): Promise<InformationalGraph | undefined> {
+    const environment = environmentOfSnapshot(id);
+    if (environment == null || (await this.check()) !== "store") {
+      return undefined;
+    }
+    const directory = this.snapshotDirectory(id);
+    let manifest: unknown;
+    try {
+      manifest = await readJson(join(directory, SNAPSHOT_FILE));
+    } catch (err) {
+      if (isMissing(err)) return undefined;
+      throw new Error(`Could not read snapshot ${id}: ${errorMessage(err)}`);
+    }
+    const problem = manifestProblem(manifest, id, environment);
+    if (problem != null) {
+      throw new Error(`Snapshot ${id} is corrupt: ${problem}.`);
+    }
+
+    const path = join(directory, INFORMATIONAL_GRAPH_FILE);
+    let graph: Partial<InformationalGraph> | null;
+    try {
+      graph = (await readJson(path)) as Partial<InformationalGraph> | null;
+    } catch (err) {
+      throw new Error(`Could not read ${path}: ${errorMessage(err)}`);
+    }
+    if (!Array.isArray(graph?.nodes) || !Array.isArray(graph?.edges)) {
+      throw new Error(
+        `${path} is not an informational graph: expected { nodes, edges }.`,
+      );
+    }
+    return graph as InformationalGraph;
+  }
+}

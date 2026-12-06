@@ -1,4 +1,3 @@
-import { existsSync } from "fs";
 import { checkbox, confirm, input, select } from "@inquirer/prompts";
 import type { SharedConfigFiles } from "@smithy/types";
 import type { CredentialSourceKind } from "./credentials";
@@ -154,33 +153,17 @@ export async function promptAddAnotherAccount(
   });
 }
 
-export const DEFAULT_ENVIRONMENT_FILE = "./infrascan-environment.json";
-
 /**
- * Asks whether to save the environment to a config file, returning the path to save to, if any.
+ * Asks for the name of the environment to save the scan into.
  */
-export async function promptSaveEnvironment(): Promise<string | undefined> {
-  const save = await confirm({
-    message:
-      "Save this environment to a config file for infrascan scan -c / quickstart -c?",
-    default: false,
+export async function promptEnvironmentName(opts: {
+  defaultName?: string;
+  validate: (name: string) => string | true;
+}): Promise<string> {
+  const name = await input({
+    message: "Name this environment (it is saved in your Infrascan store):",
+    default: opts.defaultName,
+    validate: (value) => opts.validate(value.trim()),
   });
-  if (!save) {
-    return undefined;
-  }
-  const path = (
-    await input({
-      message: "Config file path:",
-      default: DEFAULT_ENVIRONMENT_FILE,
-      validate: (value) => value.trim().length > 0 || "Enter a file path.",
-    })
-  ).trim();
-  if (existsSync(path)) {
-    const overwrite = await confirm({
-      message: `${path} already exists. Overwrite it?`,
-      default: false,
-    });
-    return overwrite ? path : undefined;
-  }
-  return path;
+  return name.trim();
 }

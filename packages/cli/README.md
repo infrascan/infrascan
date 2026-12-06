@@ -2,6 +2,8 @@
 
 The Infrascan CLI is a thin wrapper around the Infrascan SDK which outputs its state to the local file system.
 
+Scans are kept in your Infrascan store, `~/.infrascan/store`: a directory of environments (such as `prod` or `staging-eu`), each holding immutable snapshots of its scans. `quickstart` and `scan --env` write snapshots into it, and `mcp` serves them to AI assistants. Every command that uses the store takes `--store <path>` to use one somewhere else.
+
 The Infrascan CLI exposes five commands: quickstart, scan, graph, render and mcp. A scan will read in all of the information that it can from your AWS account, and write it to your local file system. You can then run the graph command to take that scan output and convert it into an infrastructure diagram.
 
 ## Prerequisite
@@ -24,9 +26,9 @@ It's interactive, and prompts for anything you didn't pass as a flag:
 2. Which profile to use (when using a profile).
 3. Which regions to scan. The default region from your AWS config is preselected.
 4. Whether to add another account to the environment. Each one goes through the same steps, and every account is scanned into one combined graph.
-5. Whether to save the environment to a file in the scan config format, so `infrascan quickstart -c` and `infrascan scan -c` can reuse it.
+5. What to name the environment, offering `default`. Pass `--env <name>` to skip this.
 
-Adding accounts and saving are only offered when credentials aren't given as flags. Regions given with `--region` apply to every account added.
+Adding accounts is only offered when credentials aren't given as flags. Regions given with `--region` apply to every account added.
 
 Credentials and regions can also be given as flags, which mirror the `profile` and `roleToAssume` keys of the scan config file:
 
@@ -44,14 +46,22 @@ To scan several accounts into one graph, pass an environment file with `--config
 infrascan quickstart -c environment.json
 ```
 
-While scanning, a single status line shows which service is being scanned in which region. Once complete, the graph files are written to the current directory, or to the directory given with `--output`:
+Every run is saved into your store, without asking, as a new snapshot of the environment: `~/.infrascan/store/<environment>/snapshots/<environment>-YYYYMMDDHHMMSS/`. The environment is the one named with `--env`; otherwise quickstart asks for a name, or uses `default` without a terminal. A new environment's accounts are saved in its `environment.json`, so `infrascan scan --env <name>` can scan it again. An existing environment is reused when it lists the same accounts, and is never overwritten: with different accounts, quickstart asks for another name, or exits with an error without a terminal.
 
-- `graph.json`: the visual graph, which can be viewed with `infrascan render --input ./graph.json --browser`
+```sh
+infrascan quickstart --env staging-eu --region eu-west-1
+infrascan quickstart -c environment.json --env prod --store /srv/infrascan
+```
+
+While scanning, a single status line shows which service is being scanned in which region. Once complete, the snapshot holds:
+
+- `graph.json`: the visual graph, which can be viewed with `infrascan render --input <path>/graph.json --browser`
 - `graph.informational.json`: the informational graph (see [Graph](#graph)), which an AI assistant can query with [`infrascan mcp`](#mcp)
+- `snapshot.json`: the snapshot's id, environment, scan start and completion times, and the accounts and regions scanned
 
-The run ends with these next steps, filled in with the paths it wrote: the `render` command, the `mcp` command, and how to add the MCP server to Claude Code (a `claude mcp add` command) and to Claude Desktop (a `claude_desktop_config.json` snippet).
+The run reports the environment, the snapshot id and the paths it wrote, and ends with next steps: the `render` command, the `mcp` command, how to add the MCP server to Claude Code (a `claude mcp add` command) and to Claude Desktop (a `claude_desktop_config.json` snippet), and the `scan --env` command to scan the environment again.
 
-The raw scan state (`metadata.json` and a JSON file per service call) and `quickstart.log`, which holds the verbose output from the scan, always go to a new temporary directory, so they don't build up in your working directory. Its path is printed at the end of the run, and the `graph` command can read it again with `infrascan graph --input <path>`.
+The raw scan state (`metadata.json` and a JSON file per service call) goes to a new temporary directory, which is deleted once the snapshot is saved and kept when the scan fails. `quickstart.log`, which holds the verbose output from the scan, goes to a temporary directory of its own. Both paths are printed when they're kept.
 
 ### Fastest Possible
 
@@ -92,6 +102,8 @@ To run a scan command, we first need to create the config file. The config file 
 ]
 ```
 
+The accounts can also be wrapped in an object, `{ "accounts": [...] }`, the format of a store's `environment.json`.
+
 Each entry is one account. If `regions` is left out, every region enabled for the account is scanned: regions that need no opt-in, plus opt-in regions the account has opted into.
 
 The scan command takes our config file and an output directory as arguments. The output directory is where all of the state generated during the scan will be written. This will be used by our graph command to produce an infrastructure diagram.
@@ -105,6 +117,15 @@ An entry's credentials come from `profile`, then `roleToAssume`, then `"credenti
 The config file is checked when it's loaded: an unknown key (such as a misspelt `"regoins"`) or a value of the wrong type is an error, and every problem in the file is listed at once.
 
 The state directory should contain JSON files in the format of: `<AccountID>-<Region>-<Service>-<FunctionCalled>.json`.
+
+To scan an environment saved in your store instead, pass `--env`. It reads the environment's accounts from its `environment.json`, scans them, builds both graphs and writes a new snapshot into the store, where `infrascan mcp` serves it. `--region` replaces the regions of every account for this scan. `--env` can't be combined with `--config` or `--output`.
+
+```sh
+infrascan scan --env prod
+infrascan scan --env prod --store /srv/infrascan
+```
+
+The snapshot's id is the environment and the scan's start time in UTC, e.g. `prod-20261205143012`. Two scans of one environment that start in the same second collide, and the second fails before scanning. A scan that fails leaves no snapshot behind, and keeps its raw scan data in a temporary directory, whose path it prints.
 
 ### Graph
 
@@ -128,12 +149,12 @@ It is saved to `graph.informational.json` in the state directory, so it doesn't 
 
 ### MCP
 
-The `mcp` command lets an AI assistant query your informational graph through the [Model Context Protocol](https://modelcontextprotocol.io): find resources by name, DNS name or IP address, walk their relationships and inspect VPC networking. It serves the tools from [`@infrascan/mcp-tools`](https://www.npmjs.com/package/@infrascan/mcp-tools) over stdio, so it's run by an MCP client rather than by hand. It reads the graph and makes no AWS calls.
+The `mcp` command lets an AI assistant query the graphs in your store through the [Model Context Protocol](https://modelcontextprotocol.io): list the snapshots of each environment, find resources by name, DNS name or IP address, walk their relationships and inspect VPC networking. It serves the tools from [`@infrascan/mcp-tools`](https://www.npmjs.com/package/@infrascan/mcp-tools) over stdio, so it's run by an MCP client rather than by hand. It reads the store and makes no AWS calls.
 
-Point it at the `graph.informational.json` written by `quickstart` or `graph --serializer informational` (it defaults to `./graph.informational.json`). For example, to add it to Claude Code:
+It serves `~/.infrascan/store` by default, so it needs no flags. For example, to add it to Claude Code:
 
 ```sh
-claude mcp add infrascan -- npx -y @infrascan/cli mcp --input /absolute/path/to/graph.informational.json
+claude mcp add infrascan -- npx -y @infrascan/cli mcp
 ```
 
 Or in an MCP client's JSON config:
@@ -143,18 +164,12 @@ Or in an MCP client's JSON config:
   "mcpServers": {
     "infrascan": {
       "command": "npx",
-      "args": [
-        "-y",
-        "@infrascan/cli",
-        "mcp",
-        "--input",
-        "/absolute/path/to/graph.informational.json"
-      ]
+      "args": ["-y", "@infrascan/cli", "mcp"]
     }
   }
 }
 ```
 
-The server reads the graph file again whenever it changes, so a new scan written to the same path is served without restarting it.
+To serve a store somewhere else, add `--store` with its absolute path: `mcp --store /srv/infrascan`. A `--store` path that doesn't exist, or a directory that isn't an Infrascan store, stops the server at startup with an error. A missing default store is served as an empty one.
 
-The server offers a `list_graphs` tool next to the query tools. It describes the file as one snapshot of the `default` environment, with an id made from the file's modification time (e.g. `default-20261205143012`), and the accounts and regions scanned when a `metadata.json` from `infrascan scan` sits next to the graph. Every query tool takes that id as an optional `graph` argument, which can be left out while there is a single graph.
+The server reads the store on every call, so new scans are served without restarting it. Its `list_graphs` tool lists each snapshot's id, environment, scan times, and accounts and regions, and every other tool takes a snapshot id as its `graph` argument, which can be left out while the store holds a single snapshot.

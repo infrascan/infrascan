@@ -1,13 +1,10 @@
 import type { SharedConfigFiles } from "@smithy/types";
-import { writeConfig } from "../../config";
-import { scanConfigFromCredentialSource } from "../../credentials";
-import { promptAddAnotherAccount, promptSaveEnvironment } from "../../prompts";
+import { promptAddAnotherAccount } from "../../prompts";
 import { Account, AccountFlags, resolveAccount } from "./account";
 
 /**
  * Resolves an account from the flags and prompts. When no credential flags were given, keeps offering to add another
- * account to the environment, then offers to save the environment in the scan config format. Regions given with
- * --region apply to every account.
+ * account to the environment. Regions given with --region apply to every account.
  */
 export default async function resolveAccounts(
   flags: AccountFlags,
@@ -26,16 +23,5 @@ export default async function resolveAccounts(
     accounts.push(await resolveAccount({ regions: flags.regions }, awsConfig));
   }
 
-  const savePath = await promptSaveEnvironment();
-  if (savePath != null) {
-    writeConfig(
-      savePath,
-      accounts.map(({ credentialSource, regions }) =>
-        scanConfigFromCredentialSource(credentialSource, regions),
-      ),
-    );
-    console.log(`✔ Saved environment to ${savePath}`);
-    console.log(`  Reuse it with: infrascan quickstart -c ${savePath}`);
-  }
   return accounts;
 }
