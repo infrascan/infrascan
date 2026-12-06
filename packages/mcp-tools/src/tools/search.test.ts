@@ -2,11 +2,11 @@ import { test } from "tap";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Node } from "@infrascan/informational-serializer";
 import { registerSearchInfrastructure } from "./search";
-import { makeNode, makeState, callTool } from "./test-helpers";
+import { makeNode, makeState, resolveTo, callTool } from "./test-helpers";
 
 function makeServer(nodes: Node[]) {
   const server = new McpServer({ name: "test", version: "1.0.0" });
-  registerSearchInfrastructure(server, makeState(nodes));
+  registerSearchInfrastructure(server, resolveTo(makeState(nodes)));
   return server;
 }
 

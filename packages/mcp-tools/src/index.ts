@@ -1,4 +1,15 @@
 export { createInfrascanMcpServer } from "./server";
-export { buildServerInstructions } from "./instructions";
+export { SERVER_INSTRUCTIONS } from "./instructions";
+export {
+  createStateResolver,
+  GraphResolutionError,
+  type GraphRef,
+  type GraphStore,
+} from "./store";
 export { registerTools } from "./tools/index";
-export { buildScanState, type ScanState } from "./tools/state";
+export { registerListGraphs } from "./tools/list-graphs";
+export {
+  buildScanState,
+  type ResolveState,
+  type ScanState,
+} from "./tools/state";

@@ -16,7 +16,8 @@ import type {
   Node,
   InformationalGraph,
 } from "@infrascan/informational-serializer";
-import { buildScanState, type ScanState } from "./state";
+import type { GraphRef, GraphStore } from "../store";
+import { buildScanState, type ResolveState, type ScanState } from "./state";
 
 // ---------------------------------------------------------------------------
 // Minimal node factory
@@ -56,7 +57,7 @@ export function makeNode(
 }
 
 /**
- * makeGraph
+ * makeState
  *
  * Wraps a set of nodes (and optional edges) into an InformationalGraph and
  * builds a ScanState from it.
@@ -66,6 +67,48 @@ export function makeState(
   edges: InformationalGraph["edges"] = [],
 ): ScanState {
   return buildScanState({ nodes, edges });
+}
+
+/**
+ * resolveTo
+ *
+ * A ResolveState which resolves every call to `state`, whatever graph it
+ * names: for testing one tool's behaviour on one graph.
+ */
+export function resolveTo(state: ScanState): ResolveState {
+  return async () => state;
+}
+
+/**
+ * makeStore
+ *
+ * An in-memory GraphStore holding the given snapshots, each a manifest
+ * (defaults filled in from its id) and a graph. `get` counts its calls per
+ * id in `gets`, so tests can check caching.
+ */
+export function makeStore(
+  snapshots: {
+    ref: Partial<GraphRef> & { id: string };
+    graph: InformationalGraph;
+  }[],
+): GraphStore & { gets: Map<string, number> } {
+  const refs = snapshots.map(({ ref }) => ({
+    environment: ref.id.replace(/-\d{14}$/, ""),
+    startedAt: "2026-12-05T14:30:12.000Z",
+    completedAt: "2026-12-05T14:41:57.000Z",
+    scans: [],
+    ...ref,
+  }));
+  const graphs = new Map(snapshots.map(({ ref, graph }) => [ref.id, graph]));
+  const gets = new Map<string, number>();
+  return {
+    gets,
+    list: async () => refs.map((ref) => ({ ...ref })),
+    get: async (id) => {
+      gets.set(id, (gets.get(id) ?? 0) + 1);
+      return graphs.get(id);
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------

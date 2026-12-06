@@ -12,7 +12,8 @@ import type {
   VpcState,
   VpnGatewayState,
 } from "@infrascan/aws-ec2-scanner";
-import type { ScanState } from "./state";
+import type { ResolveState, ScanState } from "./state";
+import { graphInput } from "./graph-input";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import {
   PAGINATION_DESCRIPTION,
@@ -262,7 +263,10 @@ const kindNames = VPC_RESOURCE_KINDS.map((kind) => kind.type) as [
   ...string[],
 ];
 
-function registerListVpcResources(server: McpServer, state: ScanState) {
+function registerListVpcResources(
+  server: McpServer,
+  resolveState: ResolveState,
+) {
   server.registerTool(
     "list_vpc_resources",
     {
@@ -280,10 +284,12 @@ function registerListVpcResources(server: McpServer, state: ScanState) {
           .optional()
           .describe("Only list these resource types. Omit to list every type."),
         ...paginationInput,
+        ...graphInput,
       },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    ({ vpcId, types, limit, cursor }) => {
+    async ({ vpcId, types, limit, cursor, graph }) => {
+      const state = await resolveState(graph);
       const kinds =
         types == null || types.length === 0
           ? VPC_RESOURCE_KINDS
@@ -317,7 +323,7 @@ function registerListVpcResources(server: McpServer, state: ScanState) {
 
 export function registerVpcResourceFilters(
   server: McpServer,
-  state: ScanState,
+  resolveState: ResolveState,
 ) {
-  registerListVpcResources(server, state);
+  registerListVpcResources(server, resolveState);
 }

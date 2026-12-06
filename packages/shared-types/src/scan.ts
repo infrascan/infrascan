@@ -17,6 +17,25 @@ export interface State<O, I = unknown> {
 export type GenericState = State<unknown>;
 
 /**
+ * What one account scan covered: returned by the SDK's performScan, and stored
+ * alongside a graph so readers can tell its scope without loading it.
+ */
+export interface ScanMetadata {
+  /**
+   * The account ID scanned
+   */
+  account: string;
+  /**
+   * The regions scanned
+   */
+  regions: string[];
+  /**
+   * The region considered as default for the scan. Used to scrape state for global services.
+   */
+  defaultRegion: string;
+}
+
+/**
  * Metadata for any piece of state generated — when it was scanned, and what version of the state schema it uses
  */
 export interface StateMetadata {

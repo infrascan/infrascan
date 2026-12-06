@@ -8,8 +8,8 @@ import type {
  * ScanState
  *
  * The parsed, in-memory representation of a scan's InformationalGraph.
- * Built once per server from the graph JSON and passed into every tool
- * registration function. It never changes for the life of the server.
+ * Built once per snapshot and cached by its id: a snapshot never changes, so
+ * neither does its ScanState.
  *
  * Keeping this as a plain data object (no I/O) makes it straightforward to
  * construct hand-crafted instances in unit tests.
@@ -48,3 +48,16 @@ export function buildScanState(graph: InformationalGraph): ScanState {
 
   return { graph, nodeMap, deserializedGraph };
 }
+
+/**
+ * ResolveState
+ *
+ * Resolves the snapshot id a tool call names in its `graph` argument to that
+ * snapshot's ScanState. With no id, it resolves the only snapshot when there
+ * is exactly one. It throws, with a message for the model, when the id
+ * matches no snapshot or none was given and there is a choice.
+ *
+ * The query tools depend only on this function, never on a store, so tests
+ * can resolve to a hand-crafted ScanState.
+ */
+export type ResolveState = (graph?: string) => Promise<ScanState>;

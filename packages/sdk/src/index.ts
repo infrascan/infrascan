@@ -6,6 +6,7 @@ import type {
   GraphPlugin,
   GraphSerializer,
   Logger,
+  ScanMetadata,
   SelectedEdge,
 } from "@infrascan/shared-types";
 import { Graph, generateNodesFromEntity } from "@infrascan/core";
@@ -23,7 +24,6 @@ import {
 import {
   whoami,
   getAllRegions,
-  ScanMetadata,
   scanService,
   CredentialProviderFactory,
   ScanCredentialProvider,

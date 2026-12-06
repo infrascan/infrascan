@@ -1,10 +1,14 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
 import { Node, Readable } from "@infrascan/shared-types";
-import type { ScanState } from "./state";
+import type { ResolveState } from "./state";
+import { graphInput } from "./graph-input";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 
-function registerGetNeighbouringNodes(server: McpServer, fixture: ScanState) {
+function registerGetNeighbouringNodes(
+  server: McpServer,
+  resolveState: ResolveState,
+) {
   server.registerTool(
     "get_neighbouring_node_ids",
     {
@@ -27,11 +31,13 @@ function registerGetNeighbouringNodes(server: McpServer, fixture: ScanState) {
           .describe(
             "The graph depth to traverse. 1 will return the direct neighbours, 2 will return the neighbours of neighbours etc. Max 5",
           ),
+        ...graphInput,
       },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    ({ id, depth }) => {
-      const requestedNode = fixture.deserializedGraph.getNode(id);
+    async ({ id, depth, graph }) => {
+      const state = await resolveState(graph);
+      const requestedNode = state.deserializedGraph.getNode(id);
       if (requestedNode == null) {
         return {
           content: [
@@ -75,19 +81,23 @@ function registerGetNeighbouringNodes(server: McpServer, fixture: ScanState) {
   );
 }
 
-function registerGetAvailableCategories(server: McpServer, fixture: ScanState) {
+function registerGetAvailableCategories(
+  server: McpServer,
+  resolveState: ResolveState,
+) {
   server.registerTool(
     "get_available_categories",
     {
       title: "List infrastructure resource categories",
       description:
         "Returns the categories of the resources in the scanned cloud infrastructure (e.g. compute, storage), for the category filter on search_infrastructure. Responds with { categories }.",
-      inputSchema: {},
+      inputSchema: { ...graphInput },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    () => {
+    async ({ graph }) => {
+      const state = await resolveState(graph);
       const categories = new Set(
-        fixture.graph.nodes.map((node) => node.resource.category),
+        state.graph.nodes.map((node) => node.resource.category),
       );
 
       if (categories.size === 0) {
@@ -108,7 +118,10 @@ function registerGetAvailableCategories(server: McpServer, fixture: ScanState) {
   );
 }
 
-export function registerGraphFilters(server: McpServer, fixture: ScanState) {
-  registerGetNeighbouringNodes(server, fixture);
-  registerGetAvailableCategories(server, fixture);
+export function registerGraphFilters(
+  server: McpServer,
+  resolveState: ResolveState,
+) {
+  registerGetNeighbouringNodes(server, resolveState);
+  registerGetAvailableCategories(server, resolveState);
 }

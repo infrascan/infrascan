@@ -1,37 +1,37 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { buildServerInstructions } from "./instructions";
+import { SERVER_INSTRUCTIONS } from "./instructions";
+import { createStateResolver, type GraphStore } from "./store";
 import { registerTools } from "./tools/index";
-import type { ScanState } from "./tools/state";
+import { registerListGraphs } from "./tools/list-graphs";
 
 /**
  * createInfrascanMcpServer
  *
- * Builds an MCP Server pre-loaded with the infrastructure graph tools over the
- * given scan state. The server is transport-agnostic: callers attach any MCP
- * transport (stdio, in-memory, streamable HTTP) after construction.
+ * Builds an MCP Server which serves the graphs in `store`: list_graphs lists
+ * them, and every query tool reads the one named in its `graph` argument. The
+ * server is transport-agnostic: callers attach any MCP transport (stdio,
+ * in-memory, streamable HTTP) after construction.
  *
- * The caller is responsible for loading the graph and building its ScanState
- * (via buildScanState) before calling this function.  Keeping I/O out of
- * server construction makes the server straightforward to test by injecting a
- * hand-crafted ScanState.
- *
- * The server's instructions, from buildServerInstructions, tell the model
- * what the graph covers and when to use the tools.
+ * The store is asked on every call, so graphs stored after the server started
+ * are served without restarting it. Each graph's ScanState is built once and
+ * cached by its id. The server keeps no session state, so one server can
+ * serve several sessions.
  *
  * To offer the tools on any other MCP server, under its own name and next to
- * its own tools, call registerTools instead.
+ * its own tools, call registerTools and registerListGraphs instead.
  */
-export function createInfrascanMcpServer(state: ScanState): McpServer {
+export function createInfrascanMcpServer(store: GraphStore): McpServer {
   const server = new McpServer(
     {
       name: "infrascan-mcp-server",
       title: "Infrascan",
       version: "1.0.0",
     },
-    { instructions: buildServerInstructions(state) },
+    { instructions: SERVER_INSTRUCTIONS },
   );
 
-  registerTools(server, state);
+  registerListGraphs(server, store);
+  registerTools(server, createStateResolver(store));
 
   return server;
 }

@@ -2,7 +2,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import Matcher from "cidr-matcher";
 import * as z from "zod";
 import type { Node } from "@infrascan/informational-serializer";
-import type { ScanState } from "./state";
+import type { ResolveState } from "./state";
+import { graphInput } from "./graph-input";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import {
   PAGINATION_DESCRIPTION,
@@ -178,7 +179,7 @@ function textResult(message: string) {
 
 export function registerSearchInfrastructure(
   server: McpServer,
-  state: ScanState,
+  resolveState: ResolveState,
 ) {
   server.registerTool(
     "search_infrastructure",
@@ -193,10 +194,12 @@ export function registerSearchInfrastructure(
             "How name, domain and loadBalancer are matched: exact (default), glob (e.g. api-*) or regex.",
           ),
         ...paginationInput,
+        ...graphInput,
       },
       annotations: READ_ONLY_ANNOTATIONS,
     },
-    ({ limit, cursor, match, ...given }) => {
+    async ({ limit, cursor, match, graph, ...given }) => {
+      const state = await resolveState(graph);
       const active = (Object.keys(matchers) as (keyof Filters)[]).flatMap(
         (key) => (given[key] == null ? [] : [{ key, value: given[key] }]),
       );
