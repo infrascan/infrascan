@@ -925,3 +925,149 @@ t.test(
     );
   },
 );
+
+t.test(
+  "Distributions and origin access controls are read across every page",
+  async ({ equal, same }) => {
+    const pagedConnector = buildFsConnector(mkdtempSync(baseDirectory));
+    const pagedContext = { region: "us-east-1", account: "5".repeat(12) };
+    const distributionArn = (id: string) =>
+      `arn:aws:cloudfront::${pagedContext.account}:distribution/${id}`;
+    const buildDistribution = (id: string) => ({
+      Id: id,
+      ARN: distributionArn(id),
+      Status: "Deployed",
+      LastModifiedTime: new Date(),
+      DomainName: `${id.toLowerCase()}.cloudfront.net`,
+      Aliases: { Quantity: 0 },
+      Origins: { Quantity: 0, Items: [] },
+      DefaultCacheBehavior: {
+        TargetOriginId: "",
+        ViewerProtocolPolicy: "https-only" as const,
+      },
+      CacheBehaviors: { Quantity: 0 },
+      CustomErrorResponses: { Quantity: 0 },
+      Comment: "",
+      PriceClass: "PriceClass_All" as const,
+      Enabled: true,
+      ViewerCertificate: {},
+      Staging: false,
+      Restrictions: {
+        GeoRestriction: { RestrictionType: "none" as const, Quantity: 0 },
+      },
+      WebACLId: "",
+      HttpVersion: "http2" as const,
+      IsIPV6Enabled: true,
+    });
+    const buildOac = (id: string) => ({
+      Id: id,
+      Name: id,
+      Description: "",
+      SigningProtocol: "sigv4" as const,
+      SigningBehavior: "always" as const,
+      OriginAccessControlOriginType: "s3" as const,
+    });
+
+    const cloudfrontClient = CloudfrontScanner.getClient(
+      fromProcess(),
+      pagedContext,
+    );
+    const mockedCloudfrontClient = mockClient(cloudfrontClient);
+    mockedCloudfrontClient
+      .on(ListDistributionsCommand, { Marker: undefined })
+      .resolves({
+        DistributionList: {
+          Marker: "",
+          NextMarker: "page-2",
+          MaxItems: 1,
+          Quantity: 1,
+          IsTruncated: true,
+          Items: [buildDistribution("EPAGEONE")],
+        },
+      })
+      .on(ListDistributionsCommand, { Marker: "page-2" })
+      .resolves({
+        DistributionList: {
+          Marker: "page-2",
+          MaxItems: 1,
+          Quantity: 1,
+          IsTruncated: false,
+          Items: [buildDistribution("EPAGETWO")],
+        },
+      });
+    mockedCloudfrontClient
+      .on(ListOriginAccessControlsCommand, { Marker: undefined })
+      .resolves({
+        OriginAccessControlList: {
+          Marker: "",
+          NextMarker: "oac-page-2",
+          MaxItems: 1,
+          Quantity: 1,
+          IsTruncated: true,
+          Items: [buildOac("EOACONE")],
+        },
+      })
+      .on(ListOriginAccessControlsCommand, { Marker: "oac-page-2" })
+      .resolves({
+        OriginAccessControlList: {
+          Marker: "oac-page-2",
+          MaxItems: 1,
+          Quantity: 1,
+          IsTruncated: false,
+          Items: [buildOac("EOACTWO")],
+        },
+      });
+    mockedCloudfrontClient.on(GetDistributionConfigCommand).resolves({});
+    mockedCloudfrontClient
+      .on(ListTagsForResourceCommand)
+      .resolves({ Tags: { Items: [] } });
+
+    for (const getter of CloudfrontScanner.getters) {
+      await getter(cloudfrontClient, pagedConnector, pagedContext);
+    }
+
+    same(
+      mockedCloudfrontClient
+        .commandCalls(ListDistributionsCommand)
+        .map((call) => call.args[0].input.Marker),
+      [undefined, "page-2"],
+    );
+    same(
+      mockedCloudfrontClient
+        .commandCalls(ListOriginAccessControlsCommand)
+        .map((call) => call.args[0].input.Marker),
+      [undefined, "oac-page-2"],
+    );
+    // Calls that depend on ListDistributions cover the distributions from both pages
+    same(
+      mockedCloudfrontClient
+        .commandCalls(GetDistributionConfigCommand)
+        .map((call) => call.args[0].input.Id),
+      ["EPAGEONE", "EPAGETWO"],
+    );
+    equal(
+      mockedCloudfrontClient.commandCalls(ListTagsForResourceCommand).length,
+      2,
+    );
+
+    const nodeIds: string[] = [];
+    for (const entity of CloudfrontScanner.entities ?? []) {
+      for await (const node of generateNodesFromEntity(
+        pagedConnector,
+        pagedContext,
+        entity,
+      )) {
+        nodeIds.push(node.$graph.id);
+      }
+    }
+    same(
+      nodeIds.sort(),
+      [
+        distributionArn("EPAGEONE"),
+        distributionArn("EPAGETWO"),
+        formatOriginAccessControlNodeId(pagedContext.account, "EOACONE"),
+        formatOriginAccessControlNodeId(pagedContext.account, "EOACTWO"),
+      ].sort(),
+    );
+  },
+);

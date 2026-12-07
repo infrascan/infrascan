@@ -20,6 +20,10 @@ const CloudfrontScanner: ScannerDefinition<
   getters: [
     {
       fn: "ListDistributions",
+      paginationToken: {
+        request: "Marker",
+        response: "DistributionList.NextMarker",
+      },
     },
     {
       fn: "GetDistributionConfig",
@@ -43,6 +47,10 @@ const CloudfrontScanner: ScannerDefinition<
     },
     {
       fn: "ListOriginAccessControls",
+      paginationToken: {
+        request: "Marker",
+        response: "OriginAccessControlList.NextMarker",
+      },
     },
   ],
 };

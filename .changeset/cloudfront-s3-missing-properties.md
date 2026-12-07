@@ -10,3 +10,5 @@ CloudFront distributions now report their ID, enabled state, status, last modifi
 Origin access controls are scanned with `ListOriginAccessControls` and added as `cloudfront-origin-access-control` nodes. S3 origins behind a scanned OAC are drawn as distribution → OAC → bucket. CloudFront → S3 edges are now only drawn to buckets that were scanned.
 
 S3 buckets now report their bucket policy on `resource.policy`, from `GetBucketPolicy`. Buckets without a policy are left without one instead of logging an error.
+
+`ListDistributions` and `ListOriginAccessControls` now page through every result, rather than stopping at the first page.

@@ -7,7 +7,13 @@ export type BaseEdgeResolver = {
 };
 
 export type PaginationToken = {
+  /**
+   * The request parameter the token is sent in
+   */
   request?: string;
+  /**
+   * Where the token is found in the response. Use a dotted path when it is nested e.g. `DistributionList.NextMarker`
+   */
   response?: string;
 };
 
