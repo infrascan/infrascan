@@ -1,5 +1,11 @@
 # @infrascan/cli
 
+## 0.17.0
+
+### Minor Changes
+
+- [#216](https://github.com/infrascan/infrascan/pull/216) [`7358e9469604442edbf22b2a854cba448f256621`](https://github.com/infrascan/infrascan/commit/7358e9469604442edbf22b2a854cba448f256621) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Add a `version` command that prints the installed CLI version.
+
 ## 0.16.0
 
 ### Minor Changes
