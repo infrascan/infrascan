@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "fs";
+import { readFileSync } from "fs";
 import { resolve } from "path";
 import { env } from "process";
 import { DEFAULT_PROFILE } from "@smithy/shared-ini-file-loader";
@@ -40,22 +40,56 @@ export const AccountConfigSchema = z.strictObject(
 );
 
 /**
- * A group of accounts, each with the regions to scan. This is the format of the scan config file.
+ * A group of accounts, each with the regions to scan.
  */
 export const ScanConfigSchema = z.array(AccountConfigSchema, {
-  error: "Expected the config to be a list of accounts",
+  error: "Expected a list of accounts",
 });
 
 export type AccountConfig = z.infer<typeof AccountConfigSchema>;
 
 export type ScanConfig = z.infer<typeof ScanConfigSchema>;
 
+/**
+ * An environment.json in a store: the environment's name, which must equal its folder name, and its accounts.
+ */
+export const EnvironmentFileSchema = z.strictObject(
+  {
+    name: z.string({ error: "Expected the environment name" }),
+    accounts: ScanConfigSchema,
+  },
+  {
+    error: (issue) => {
+      if (issue.code === "unrecognized_keys") {
+        const keys = issue.keys.map((key) => `"${key}"`).join(", ");
+        return `Unknown key${issue.keys.length > 1 ? "s" : ""}: ${keys}`;
+      }
+      if (issue.code === "invalid_type") {
+        return 'Expected an object with "name" and "accounts"';
+      }
+      return undefined;
+    },
+  },
+);
+
+export type EnvironmentFile = z.infer<typeof EnvironmentFileSchema>;
+
+/**
+ * A config file given with --config: a bare list of accounts, or an object holding them in "accounts" (an
+ * environment.json, whose name is ignored).
+ */
+const ConfigObjectSchema = EnvironmentFileSchema.partial({ name: true });
+
 function describeIssue(issue: z.core.$ZodIssue): string {
-  const [index, field, ...rest] = issue.path;
+  const path = issue.path[0] === "accounts" ? issue.path.slice(1) : issue.path;
+  const [index, field, ...rest] = path;
   if (index === undefined) {
     return issue.message;
   }
-  const account = `Account ${Number(index) + 1}`;
+  if (typeof index !== "number") {
+    return `"${String(index)}": ${issue.message}`;
+  }
+  const account = `Account ${index + 1}`;
   if (field === undefined) {
     return `${account}: ${issue.message}`;
   }
@@ -70,11 +104,8 @@ function describeIssue(issue: z.core.$ZodIssue): string {
   return `${account}, "${fieldPath}": ${issue.message}`;
 }
 
-/**
- * Checks a parsed config file against {@link ScanConfigSchema}, throwing an error which lists every problem found.
- */
-export function validateConfig(config: unknown): ScanConfig {
-  const result = ScanConfigSchema.safeParse(config);
+function parseOrThrow<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
   if (!result.success) {
     const problems = result.error.issues.map(describeIssue);
     throw new Error(
@@ -88,13 +119,32 @@ export function validateConfig(config: unknown): ScanConfig {
   return result.data;
 }
 
+/**
+ * Checks a parsed config file, a list of accounts or an object holding them in "accounts", throwing an error which
+ * lists every problem found.
+ */
+export function validateConfig(config: unknown): ScanConfig {
+  if (config == null || typeof config !== "object") {
+    throw new Error(
+      'Expected the config to be a list of accounts, or an object with "accounts"',
+    );
+  }
+  return Array.isArray(config)
+    ? parseOrThrow(ScanConfigSchema, config)
+    : parseOrThrow(ConfigObjectSchema, config).accounts;
+}
+
+/**
+ * Checks a parsed environment.json against {@link EnvironmentFileSchema}, throwing an error which lists every problem
+ * found.
+ */
+export function validateEnvironmentFile(file: unknown): EnvironmentFile {
+  return parseOrThrow(EnvironmentFileSchema, file);
+}
+
 export function getConfig(path: string): ScanConfig {
   const resolvedConfigPath = resolve(path);
   return validateConfig(JSON.parse(readFileSync(resolvedConfigPath, "utf8")));
-}
-
-export function writeConfig(path: string, config: ScanConfig) {
-  writeFileSync(resolve(path), `${JSON.stringify(config, null, 2)}\n`, "utf8");
 }
 
 export function getDefaultRegion(

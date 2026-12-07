@@ -9,9 +9,13 @@ export interface NextStepsOptions {
    */
   visualPath: string;
   /**
-   * Absolute path to the informational graph.
+   * The environment the snapshot was saved into.
    */
-  informationalPath: string;
+  environment: string;
+  /**
+   * Absolute path to the store, when it isn't the default one.
+   */
+  store?: string;
   /**
    * Directory relative paths are shown from. Defaults to the working directory.
    */
@@ -47,20 +51,22 @@ export function shellQuote(
 }
 
 /**
- * The lines printed at the end of a successful quickstart: how to view the graph, how to serve it over MCP, and how
- * to add that server to Claude.
+ * The lines printed at the end of a successful quickstart: how to view the graph, how to serve the store over MCP, how
+ * to add that server to Claude, and how to scan the environment again.
  *
- * MCP clients start the server from their own working directory, so the MCP commands always use the absolute path to
- * the informational graph.
+ * MCP clients start the server from their own working directory, so a store given with --store is passed as an
+ * absolute path.
  */
 export function formatNextSteps({
   visualPath,
-  informationalPath,
+  environment,
+  store,
   cwd = process.cwd(),
   platform = process.platform,
 }: NextStepsOptions): string[] {
   const quote = (arg: string) => shellQuote(arg, platform);
-  const mcpArgs = ["mcp", "--input", informationalPath];
+  const storeArgs = store != null ? ["--store", store] : [];
+  const mcpArgs = ["mcp", ...storeArgs];
   const claudeDesktopConfig = JSON.stringify(
     {
       mcpServers: {
@@ -82,10 +88,10 @@ export function formatNextSteps({
       displayPath(visualPath, cwd),
     )} --browser`,
     "",
-    "  Let an AI assistant query the graph over MCP:",
+    "  Let an AI assistant query your graphs over MCP:",
     `    infrascan ${mcpArgs.map(quote).join(" ")}`,
     "",
-    "  The mcp command serves the graph over stdio, so your MCP client starts it for you.",
+    "  The mcp command serves the store over stdio, so your MCP client starts it for you.",
     "  To add it to Claude Code, run:",
     `    claude mcp add ${MCP_SERVER_NAME} -- npx ${[
       ...MCP_PACKAGE_ARGS,
@@ -95,6 +101,11 @@ export function formatNextSteps({
       .join(" ")}`,
     "  To add it to Claude Desktop, merge this into claude_desktop_config.json and restart the app:",
     ...claudeDesktopConfig.split("\n").map((line) => `    ${line}`),
-    "  The server reads the graph again when the file changes: a new quickstart to the same directory needs no restart.",
+    "  The server reads the store on every call, so new scans are served without restarting it.",
+    "",
+    "  Scan this environment again:",
+    `    infrascan ${["scan", "--env", environment, ...storeArgs]
+      .map(quote)
+      .join(" ")}`,
   ];
 }
