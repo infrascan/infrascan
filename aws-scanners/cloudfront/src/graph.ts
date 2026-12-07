@@ -1,15 +1,22 @@
 import type {
   CacheBehavior,
   DefaultCacheBehavior,
+  DistributionConfig,
   DistributionSummary,
+  GetDistributionConfigCommandInput,
+  GetDistributionConfigCommandOutput,
   ListDistributionsCommandInput,
   ListDistributionsCommandOutput,
+  ListTagsForResourceCommandInput,
+  ListTagsForResourceCommandOutput,
   OriginGroup,
+  Tag,
 } from "@aws-sdk/client-cloudfront";
-import { evaluateSelector } from "@infrascan/core";
+import { evaluateSelector, tryNormalizeDateEpoch } from "@infrascan/core";
 import type {
   TranslatedEntity,
   BaseState,
+  Serialized,
   State,
   TlsConfig,
   TlsEndpoint,
@@ -41,9 +48,124 @@ export interface DistributionOrigin {
    */
   originSslProtocols?: string[];
   httpsPort?: number;
+  httpPort?: number;
+  /**
+   * How long CloudFront waits for a response from a custom origin, in seconds
+   */
+  originReadTimeout?: number;
+  /**
+   * How long CloudFront keeps an idle connection to a custom origin open, in seconds
+   */
+  originKeepaliveTimeout?: number;
+  /**
+   * The legacy origin access identity used to reach a private S3 origin, as `origin-access-identity/cloudfront/<id>`.
+   * Unset when the S3 origin is public or uses an origin access control instead.
+   */
+  originAccessIdentity?: string;
+  /**
+   * The origin access control used to reach a private origin
+   */
+  originAccessControlId?: string;
+  /**
+   * The path prefix CloudFront adds to requests sent to the origin
+   */
+  originPath?: string;
+  /**
+   * Headers CloudFront adds to requests sent to the origin; often used as a shared secret to authenticate CloudFront
+   */
+  customHeaders?: { name?: string; value?: string }[];
+  /**
+   * How many times CloudFront tries to connect to the origin before failing over or erroring
+   */
+  connectionAttempts?: number;
+  /**
+   * How long CloudFront waits when connecting to the origin, in seconds
+   */
+  connectionTimeout?: number;
+  originShield?: {
+    enabled?: boolean;
+    region?: string;
+  };
+  /**
+   * Set when the origin is reached privately inside a VPC
+   */
+  vpcOrigin?: {
+    vpcOriginId?: string;
+    ownerAccountId?: string;
+    originReadTimeout?: number;
+    originKeepaliveTimeout?: number;
+  };
+}
+
+export interface DistributionGeoRestriction {
+  /**
+   * none, allowlist or blocklist
+   */
+  restrictionType?: string;
+  /**
+   * ISO 3166-1 alpha-2 country codes the restriction type applies to
+   */
+  locations?: string[];
+}
+
+export interface DistributionCustomErrorResponse {
+  errorCode?: number;
+  responsePagePath?: string;
+  responseCode?: string;
+  errorCachingMinTtl?: number;
+}
+
+export interface DistributionLogging {
+  enabled?: boolean;
+  includeCookies?: boolean;
+  bucket?: string;
+  prefix?: string;
 }
 
 export interface DistributionState {
+  /**
+   * The distribution ID, as used by the CloudFront API and Terraform import
+   */
+  id?: string;
+  /**
+   * Whether the distribution is serving traffic
+   */
+  enabled?: boolean;
+  /**
+   * Deployed, or InProgress while a change is propagating to edge locations
+   */
+  status?: string;
+  /**
+   * When the distribution was last modified, as epoch milliseconds
+   */
+  lastModifiedTime?: number | null;
+  /**
+   * Whether this is a staging distribution used for continuous deployment
+   */
+  staging?: boolean;
+  /**
+   * The continuous deployment policy linking a production distribution to its staging distribution
+   */
+  continuousDeploymentPolicyId?: string;
+  /**
+   * Which edge locations serve traffic e.g. PriceClass_All, PriceClass_100
+   */
+  priceClass?: string;
+  ipv6Enabled?: boolean;
+  /**
+   * Alternate domain names (CNAMEs), without the *.cloudfront.net domain
+   */
+  aliases?: string[];
+  geoRestriction?: DistributionGeoRestriction;
+  customErrorResponses?: DistributionCustomErrorResponse[];
+  /**
+   * The object returned for requests to the root URL
+   */
+  defaultRootObject?: string;
+  /**
+   * Where standard access logs are written. Only reported when GetDistributionConfig succeeds.
+   */
+  logging?: DistributionLogging;
   originGroups?: OriginGroup[];
   cacheBehaviours?: CacheBehavior[];
   defaultCacheBehaviour?: DefaultCacheBehavior;
@@ -99,12 +221,39 @@ export type CloudfrontDistribution =
 
 export type GraphState = CloudfrontDistribution;
 
+/**
+ * The fields of a distribution's config that ListDistributions doesn't return
+ */
+type DistributionConfigExtras = Pick<
+  DistributionConfig,
+  "DefaultRootObject" | "Logging" | "ContinuousDeploymentPolicyId"
+>;
+
+type DistributionsWithRelations = State<
+  ListDistributionsCommandOutput,
+  ListDistributionsCommandInput
+> & {
+  /**
+   * Config from GetDistributionConfig, keyed by distribution ID
+   */
+  $configs?: Record<string, DistributionConfigExtras>;
+  /**
+   * Tags from ListTagsForResource, keyed by distribution ARN
+   */
+  $tags?: Record<string, Tag[]>;
+};
+
+type DistributionWithRelations = DistributionSummary & {
+  $config?: DistributionConfigExtras;
+  $tags?: Tag[];
+};
+
 export const CloudfrontDistributionEntity: TranslatedEntity<
   CloudfrontDistribution,
-  State<ListDistributionsCommandOutput, ListDistributionsCommandInput>,
-  WithCallContext<DistributionSummary, ListDistributionsCommandInput>
+  DistributionsWithRelations,
+  WithCallContext<DistributionWithRelations, ListDistributionsCommandInput>
 > = {
-  version: "0.2.0",
+  version: "0.3.0",
   debugLabel: "cloudfront",
   provider: "aws",
   command: "ListDistributions",
@@ -113,22 +262,80 @@ export const CloudfrontDistributionEntity: TranslatedEntity<
   nodeType: "cloudfront-distribution",
   selector: "CloudFront|ListDistributions|[]",
 
-  getState(state, context) {
-    return evaluateSelector(
-      context.account,
-      context.region,
-      CloudfrontDistributionEntity.selector,
-      state,
-    );
+  async getState(state, context) {
+    const [distributionsState, configsState, tagsState] = await Promise.all([
+      evaluateSelector<Serialized<DistributionsWithRelations>>(
+        context.account,
+        context.region,
+        CloudfrontDistributionEntity.selector,
+        state,
+      ),
+      evaluateSelector<
+        Serialized<
+          State<
+            GetDistributionConfigCommandOutput,
+            GetDistributionConfigCommandInput
+          >
+        >
+      >(
+        context.account,
+        context.region,
+        "CloudFront|GetDistributionConfig|[]",
+        state,
+      ),
+      evaluateSelector<
+        Serialized<
+          State<
+            ListTagsForResourceCommandOutput,
+            ListTagsForResourceCommandInput
+          >
+        >
+      >(
+        context.account,
+        context.region,
+        "CloudFront|ListTagsForResource|[]",
+        state,
+      ),
+    ]);
+
+    const configs: Record<string, DistributionConfigExtras> = {};
+    for (const configState of configsState ?? []) {
+      const distributionId = configState._parameters?.Id;
+      const config = configState._result?.DistributionConfig;
+      if (distributionId != null && config != null) {
+        configs[distributionId] = {
+          DefaultRootObject: config.DefaultRootObject,
+          Logging: config.Logging,
+          ContinuousDeploymentPolicyId: config.ContinuousDeploymentPolicyId,
+        };
+      }
+    }
+
+    const tags: Record<string, Tag[]> = {};
+    for (const tagState of tagsState ?? []) {
+      const resourceArn = tagState._parameters?.Resource;
+      if (resourceArn != null) {
+        tags[resourceArn] = tagState._result?.Tags?.Items ?? [];
+      }
+    }
+
+    return (distributionsState ?? []).map((distributionState) => ({
+      ...distributionState,
+      $configs: configs,
+      $tags: tags,
+    }));
   },
 
   translate(val) {
-    return (val._result.DistributionList?.Items ?? []).map((distribution) =>
-      Object.assign(distribution, {
-        $metadata: val._metadata,
-        $parameters: val._parameters,
-      }),
-    );
+    return (val._result.DistributionList?.Items ?? []).map((distribution) => ({
+      ...distribution,
+      $metadata: val._metadata,
+      $parameters: val._parameters,
+      $config:
+        distribution.Id != null ? val.$configs?.[distribution.Id] : undefined,
+      $tags:
+        distribution.ARN != null ? val.$tags?.[distribution.ARN] : undefined,
+    }));
   },
 
   components: {
@@ -184,8 +391,51 @@ export const CloudfrontDistributionEntity: TranslatedEntity<
       };
     },
 
+    tags(val) {
+      return (val.$tags ?? []).map((tag) => ({
+        key: tag.Key,
+        value: tag.Value,
+      }));
+    },
+
     distribution(val) {
+      const geoRestriction = val.Restrictions?.GeoRestriction;
       return {
+        id: val.Id || undefined,
+        enabled: val.Enabled,
+        status: val.Status || undefined,
+        lastModifiedTime: tryNormalizeDateEpoch(val.LastModifiedTime),
+        staging: val.Staging,
+        continuousDeploymentPolicyId:
+          val.$config?.ContinuousDeploymentPolicyId || undefined,
+        priceClass: val.PriceClass || undefined,
+        ipv6Enabled: val.IsIPV6Enabled,
+        aliases: val.Aliases?.Items ?? [],
+        geoRestriction:
+          geoRestriction != null
+            ? {
+                restrictionType: geoRestriction.RestrictionType || undefined,
+                locations: geoRestriction.Items ?? [],
+              }
+            : undefined,
+        customErrorResponses: val.CustomErrorResponses?.Items?.map(
+          (response) => ({
+            errorCode: response.ErrorCode,
+            responsePagePath: response.ResponsePagePath || undefined,
+            responseCode: response.ResponseCode || undefined,
+            errorCachingMinTtl: response.ErrorCachingMinTTL,
+          }),
+        ),
+        defaultRootObject: val.$config?.DefaultRootObject || undefined,
+        logging:
+          val.$config?.Logging != null
+            ? {
+                enabled: val.$config.Logging.Enabled,
+                includeCookies: val.$config.Logging.IncludeCookies,
+                bucket: val.$config.Logging.Bucket || undefined,
+                prefix: val.$config.Logging.Prefix || undefined,
+              }
+            : undefined,
         originGroups: val.OriginGroups?.Items,
         cacheBehaviours: val.CacheBehaviors?.Items,
         defaultCacheBehaviour: val.DefaultCacheBehavior,
@@ -212,6 +462,38 @@ export const CloudfrontDistributionEntity: TranslatedEntity<
           originSslProtocols:
             origin.CustomOriginConfig?.OriginSslProtocols?.Items,
           httpsPort: origin.CustomOriginConfig?.HTTPSPort,
+          httpPort: origin.CustomOriginConfig?.HTTPPort,
+          originReadTimeout: origin.CustomOriginConfig?.OriginReadTimeout,
+          originKeepaliveTimeout:
+            origin.CustomOriginConfig?.OriginKeepaliveTimeout,
+          originAccessIdentity:
+            origin.S3OriginConfig?.OriginAccessIdentity || undefined,
+          originAccessControlId: origin.OriginAccessControlId || undefined,
+          originPath: origin.OriginPath || undefined,
+          customHeaders: origin.CustomHeaders?.Items?.map((header) => ({
+            name: header.HeaderName,
+            value: header.HeaderValue,
+          })),
+          connectionAttempts: origin.ConnectionAttempts,
+          connectionTimeout: origin.ConnectionTimeout,
+          originShield:
+            origin.OriginShield != null
+              ? {
+                  enabled: origin.OriginShield.Enabled,
+                  region: origin.OriginShield.OriginShieldRegion || undefined,
+                }
+              : undefined,
+          vpcOrigin:
+            origin.VpcOriginConfig != null
+              ? {
+                  vpcOriginId: origin.VpcOriginConfig.VpcOriginId,
+                  ownerAccountId:
+                    origin.VpcOriginConfig.OwnerAccountId || undefined,
+                  originReadTimeout: origin.VpcOriginConfig.OriginReadTimeout,
+                  originKeepaliveTimeout:
+                    origin.VpcOriginConfig.OriginKeepaliveTimeout,
+                }
+              : undefined,
         })),
         webAclId: val.WebACLId || undefined,
       };

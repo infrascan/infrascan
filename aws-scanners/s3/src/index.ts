@@ -14,6 +14,7 @@ import {
   GetBucketNotificationConfiguration,
   GetBucketWebsite,
   GetBucketAcl,
+  GetBucketPolicy,
 } from "./generated/getters";
 import { getEdges } from "./generated/graph";
 import { registerMiddleware } from "./middleware";
@@ -46,6 +47,7 @@ const S3Scanner: ServiceModule<S3Client, "aws"> = {
     GetBucketNotificationConfiguration,
     GetBucketWebsite,
     GetBucketAcl,
+    GetBucketPolicy,
   ],
   getEdges,
   entities: [S3Entity],

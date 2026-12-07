@@ -17,6 +17,9 @@ import {
   GetBucketAclCommand,
   GetBucketAclCommandInput,
   GetBucketAclCommandOutput,
+  GetBucketPolicyCommand,
+  GetBucketPolicyCommandInput,
+  GetBucketPolicyCommandOutput,
 } from "@aws-sdk/client-s3";
 import type {
   Connector,
@@ -279,6 +282,59 @@ export async function GetBucketAcl(
     context.region,
     "S3",
     "GetBucketAcl",
+    state,
+  );
+}
+export async function GetBucketPolicy(
+  client: S3Client,
+  stateConnector: Connector,
+  context: AwsContext,
+  logger: Logger = console,
+): Promise<void> {
+  const getterDebug = debug("s3:GetBucketPolicy");
+  const state: GenericState[] = [];
+  getterDebug("Fetching state");
+  const resolvers = [
+    { Key: "Bucket", Selector: "S3|ListBuckets|[]._result.Buckets[].Name" },
+  ];
+  const parameterQueue = (await resolveFunctionCallParameters(
+    context.account,
+    context.region,
+    resolvers,
+    stateConnector,
+  )) as GetBucketPolicyCommandInput[];
+  for (const parameters of parameterQueue) {
+    const preparedParams: GetBucketPolicyCommandInput = parameters;
+    try {
+      const cmd = new GetBucketPolicyCommand(preparedParams);
+      const result: GetBucketPolicyCommandOutput = await client.send(cmd);
+      state.push({
+        _metadata: {
+          account: context.account,
+          region: context.region,
+          timestamp: Date.now(),
+        },
+        _parameters: preparedParams,
+        _result: result,
+      });
+    } catch (err: unknown) {
+      if (err instanceof S3ServiceException) {
+        if (err?.$retryable) {
+          logger.warn("Encountered retryable error", err);
+        } else {
+          logger.warn("Encountered unretryable error", err);
+        }
+      } else {
+        logger.error("Encountered unexpected error", err);
+      }
+    }
+  }
+  getterDebug("Recording state");
+  await stateConnector.onServiceScanCompleteCallback(
+    context.account,
+    context.region,
+    "S3",
+    "GetBucketPolicy",
     state,
   );
 }

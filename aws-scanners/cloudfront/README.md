@@ -2,7 +2,7 @@
 
 A scanner module for AWS Cloudfront, designed to be used with the [@infrascan/sdk](../../packages/sdk).
 
-This module pulls information about the Cloudfront resources in an AWS account by calling: `ListDistributions`.
+This module pulls information about the Cloudfront resources in an AWS account by calling: `ListDistributions`, `GetDistributionConfig`, `ListTagsForResource`, and `ListOriginAccessControls`.
 
 ## Quickstart
 
