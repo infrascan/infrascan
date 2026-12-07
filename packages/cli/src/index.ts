@@ -8,6 +8,7 @@ import McpCmd from "./commands/mcp";
 import QuickstartCmd from "./commands/quickstart";
 import RenderCmd from "./commands/render";
 import ScanCmd from "./commands/scan";
+import VersionCmd from "./commands/version";
 
 class InfrascanCLI extends CommandLineParser {
   public constructor() {
@@ -23,6 +24,7 @@ class InfrascanCLI extends CommandLineParser {
     this.addAction(new QuickstartCmd(infrascanClient));
     this.addAction(new RenderCmd());
     this.addAction(new ScanCmd(infrascanClient));
+    this.addAction(new VersionCmd());
   }
 
   protected onExecute(): Promise<void> {
