@@ -23,20 +23,26 @@ This repo contains the Infrascan SDK, Config, and CLI, as well as private packag
 npm i -g @infrascan/cli
 ```
 
-To get started, scan an account into an environment in your local store (`~/.infrascan/store`):
+To get started perform a scan:
 
 ```sh
-# quickstart prompts for where to load AWS credentials from, unless they're given as flags.
-infrascan quickstart --region us-east-1 --region eu-west-1 --env dev
+# The CLI will use the default AWS credential providers chain, and will respect any standard AWS environment variables used to configure it.
+AWS_PROFILE=readonly infrascan scan --region us-east-1 --region eu-west-1 -o scan-output
 ```
 
-Then view the environment's graph locally:
+Then generate a graph:
 
 ```sh
-infrascan render --env dev --browser
+infrascan graph -i scan-output
 ```
 
-To scan the environment again later, run `infrascan scan --env dev`.
+This will output a JSON file containing the graph details. To view the graph locally, run:
+
+```sh
+infrascan render --browser -i scan-output/graph.json
+```
+
+Or you can copy your graph and paste it into [render.infrascan.io](https://render.infrascan.io)
 
 ## SDK Quickstart
 
