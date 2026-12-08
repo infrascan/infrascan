@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { GraphRef, GraphStore } from "@infrascan/mcp-tools";
 import type { InformationalGraph } from "@infrascan/informational-serializer";
+import type { CytoscapeGraph } from "@infrascan/cytoscape-serializer";
 import { type EnvironmentFile, validateEnvironmentFile } from "../config";
 import { GRAPH_FILE, INFORMATIONAL_GRAPH_FILE } from "../state";
 import { EnvironmentExistsError } from "./errors";
@@ -262,6 +263,22 @@ export class LocalStore implements GraphStore {
     return refs.flat();
   }
 
+  /**
+   * The committed snapshots of one environment, oldest first. Ids end in their
+   * fixed-width start time, so they sort by it.
+   */
+  async listSnapshots(environment: string): Promise<GraphRef[]> {
+    assertEnvironmentName(environment);
+    if ((await this.check()) !== "store") return [];
+    const refs = await this.#listEnvironment(environment);
+    return refs.sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  /** The environment's newest committed snapshot, or undefined when it has none. */
+  async latestSnapshot(environment: string): Promise<GraphRef | undefined> {
+    return (await this.listSnapshots(environment)).at(-1);
+  }
+
   /** The committed snapshots of one environment. */
   async #listEnvironment(environment: string): Promise<GraphRef[]> {
     let ids: string[];
@@ -305,7 +322,11 @@ export class LocalStore implements GraphStore {
     return manifest as GraphRef;
   }
 
-  async get(id: string): Promise<InformationalGraph | undefined> {
+  /**
+   * The directory of a committed snapshot, or undefined when there is none
+   * with that id. Throws when its manifest is unreadable or does not match.
+   */
+  async #committedSnapshotDirectory(id: string): Promise<string | undefined> {
     const environment = environmentOfSnapshot(id);
     if (environment == null || (await this.check()) !== "store") {
       return undefined;
@@ -322,6 +343,12 @@ export class LocalStore implements GraphStore {
     if (problem != null) {
       throw new Error(`Snapshot ${id} is corrupt: ${problem}.`);
     }
+    return directory;
+  }
+
+  async get(id: string): Promise<InformationalGraph | undefined> {
+    const directory = await this.#committedSnapshotDirectory(id);
+    if (directory == null) return undefined;
 
     const path = join(directory, INFORMATIONAL_GRAPH_FILE);
     let graph: Partial<InformationalGraph> | null;
@@ -336,5 +363,28 @@ export class LocalStore implements GraphStore {
       );
     }
     return graph as InformationalGraph;
+  }
+
+  /**
+   * A snapshot's visual (cytoscape) graph, its graph.json, for render; or
+   * undefined when there is no committed snapshot with that id.
+   */
+  async getVisualGraph(id: string): Promise<CytoscapeGraph[] | undefined> {
+    const directory = await this.#committedSnapshotDirectory(id);
+    if (directory == null) return undefined;
+
+    const path = join(directory, GRAPH_FILE);
+    let graph: unknown;
+    try {
+      graph = await readJson(path);
+    } catch (err) {
+      throw new Error(`Could not read ${path}: ${errorMessage(err)}`);
+    }
+    if (!Array.isArray(graph)) {
+      throw new Error(
+        `${path} is not a visual graph: expected a list of nodes and edges.`,
+      );
+    }
+    return graph as CytoscapeGraph[];
   }
 }

@@ -162,7 +162,6 @@ export default async function scanAndGraph(
     progress.log(`  Scan log:            ${displayPath(logPath)}`);
     progress.log("");
     for (const line of formatNextSteps({
-      visualPath,
       environment,
       store: storeOption,
     })) {
