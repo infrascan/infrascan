@@ -10,6 +10,8 @@ import {
 import { renderFile } from "ejs";
 import open from "open";
 
+import type { CytoscapeGraph } from "@infrascan/cytoscape-serializer";
+import { filterDanglingEdges } from "../render-graph";
 import {
   DEFAULT_STORE,
   DEFAULT_STORE_LABEL,
@@ -75,9 +77,9 @@ export default class RenderCmd extends CommandLineAction {
   }
 
   protected async onExecute(): Promise<void> {
-    let graph: unknown;
+    let elements: CytoscapeGraph[];
     if (this.#environment.value != null) {
-      graph = await this.readEnvironmentGraph(this.#environment.value);
+      elements = await this.readEnvironmentGraph(this.#environment.value);
     } else {
       if (this.#store.value != null) {
         throw new Error(
@@ -88,7 +90,14 @@ export default class RenderCmd extends CommandLineAction {
       if (graphText == null) {
         process.exit(1);
       }
-      graph = JSON.parse(graphText);
+      elements = JSON.parse(graphText) as CytoscapeGraph[];
+    }
+
+    const { elements: graph, removed } = filterDanglingEdges(elements);
+    if (removed > 0) {
+      console.warn(
+        `Skipped ${removed} edge${removed === 1 ? "" : "s"} with an unknown source or target.`,
+      );
     }
 
     // prepare page
@@ -124,7 +133,9 @@ export default class RenderCmd extends CommandLineAction {
    * The visual graph of the environment's newest snapshot. Errors are thrown,
    * and the command line parser prints them and exits with status 1.
    */
-  private async readEnvironmentGraph(environment: string): Promise<unknown> {
+  private async readEnvironmentGraph(
+    environment: string,
+  ): Promise<CytoscapeGraph[]> {
     if (this.#graphPath.value != null) {
       throw new Error(
         "--env can't be combined with --input: the graph is read from the store.",
