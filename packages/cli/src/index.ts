@@ -3,6 +3,7 @@
 import Infrascan from "@infrascan/sdk";
 import { registerAwsScanners } from "@infrascan/aws";
 import { CommandLineParser } from "@rushstack/ts-command-line";
+import EnvCmd from "./commands/env";
 import GraphCmd from "./commands/graph";
 import McpCmd from "./commands/mcp";
 import QuickstartCmd from "./commands/quickstart";
@@ -19,6 +20,7 @@ class InfrascanCLI extends CommandLineParser {
     });
 
     const infrascanClient = registerAwsScanners(new Infrascan());
+    this.addAction(new EnvCmd());
     this.addAction(new GraphCmd(infrascanClient));
     this.addAction(new McpCmd());
     this.addAction(new QuickstartCmd(infrascanClient));
