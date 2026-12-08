@@ -1,4 +1,5 @@
 import {
+  GetBucketPolicyCommandOutput,
   GetBucketTaggingCommandOutput,
   GetBucketWebsiteCommandOutput,
   S3ServiceException,
@@ -16,7 +17,7 @@ function buildRichS3Error(err: { Code: string }): RichError {
 }
 
 t.test("MapNotFoundErrorToEmptyResponse", (tap) => {
-  tap.plan(6);
+  tap.plan(7);
   tap.test("NoSuchTagSet returns empty response", ({ ok, equal, end }) => {
     const response = mapNotFoundErrorToEmptyResponse(
       { commandName: "GetBucketTaggingCommand" },
@@ -64,6 +65,22 @@ t.test("MapNotFoundErrorToEmptyResponse", (tap) => {
     equal(response, undefined);
     end();
   });
+
+  tap.test(
+    "NoSuchBucketPolicy returns an empty response",
+    ({ ok, notOk, end }) => {
+      const response = mapNotFoundErrorToEmptyResponse(
+        { commandName: "GetBucketPolicyCommand" },
+        buildRichS3Error({ Code: "NoSuchBucketPolicy" }),
+      );
+
+      ok(response);
+      const emptyResponse = response?.output as GetBucketPolicyCommandOutput;
+      ok(emptyResponse.$metadata);
+      notOk(emptyResponse.Policy);
+      end();
+    },
+  );
 
   tap.test(
     "Unmapped command's error code returns undefined",

@@ -2,7 +2,7 @@
 
 A scanner module for AWS S3, designed to be used with the [@infrascan/sdk](../../packages/sdk).
 
-This module pulls information about the S3 resources in an AWS account by calling: `ListBuckets`, `GetBucketTagging`, `GetBucketNotificationConfiguration`, `GetBucketWebsite`, and `GetBucketAcl`.
+This module pulls information about the S3 resources in an AWS account by calling: `ListBuckets`, `GetBucketTagging`, `GetBucketNotificationConfiguration`, `GetBucketWebsite`, `GetBucketAcl`, and `GetBucketPolicy`.
 
 ## Quickstart
 

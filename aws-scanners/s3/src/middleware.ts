@@ -59,12 +59,25 @@ export function mapNotFoundErrorToEmptyResponse(
     };
   }
 
+  // Map NoSuchBucketPolicy to empty response
+  if (
+    context.commandName === "GetBucketPolicyCommand" &&
+    err.Code === "NoSuchBucketPolicy"
+  ) {
+    return {
+      output: {
+        $metadata: {},
+      },
+      response: err,
+    };
+  }
+
   return undefined;
 }
 
 /**
  * The S3 Client throws a resource not found in some cases when fetching optional config relating to a bucket
- * (e.g. GetBucketTaggingCommand, and GetBucketWebsiteCommand). In the case of a scanner, it's more useful to
+ * (e.g. GetBucketTaggingCommand, GetBucketWebsiteCommand and GetBucketPolicyCommand). In the case of a scanner, it's more useful to
  * receive an empty object response than it is to error. This middleware will catch errors and, where appropriate,
  * return an empty object instead.
  */

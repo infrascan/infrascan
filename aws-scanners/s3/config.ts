@@ -6,7 +6,8 @@ export type S3Functions =
   | "GetBucketTagging"
   | "GetBucketNotificationConfiguration"
   | "GetBucketWebsite"
-  | "GetBucketAcl";
+  | "GetBucketAcl"
+  | "GetBucketPolicy";
 
 const S3Scanner: ScannerDefinition<"S3", typeof S3, S3Functions> = {
   provider: "aws",
@@ -48,6 +49,15 @@ const S3Scanner: ScannerDefinition<"S3", typeof S3, S3Functions> = {
     },
     {
       fn: "GetBucketAcl",
+      parameters: [
+        {
+          Key: "Bucket",
+          Selector: "S3|ListBuckets|[]._result.Buckets[].Name",
+        },
+      ],
+    },
+    {
+      fn: "GetBucketPolicy",
       parameters: [
         {
           Key: "Bucket",
