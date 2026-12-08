@@ -1,5 +1,11 @@
 # @infrascan/cli
 
+## 0.17.1
+
+### Patch Changes
+
+- [#220](https://github.com/infrascan/infrascan/pull/220) [`a609261bf3f1466794c7d2fbc6dfeee252ab5b1a`](https://github.com/infrascan/infrascan/commit/a609261bf3f1466794c7d2fbc6dfeee252ab5b1a) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `render` now drops edges whose source or target is not a node in the graph, so one dangling edge no longer stops the page from rendering.
+
 ## 0.17.0
 
 ### Minor Changes
