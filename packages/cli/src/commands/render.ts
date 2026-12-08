@@ -11,7 +11,6 @@ import { renderFile } from "ejs";
 import open from "open";
 
 import type { CytoscapeGraph } from "@infrascan/cytoscape-serializer";
-import { filterDanglingEdges } from "../render-graph";
 
 export default class RenderCmd extends CommandLineAction {
   #graphPath: CommandLineStringParameter;
@@ -58,14 +57,7 @@ export default class RenderCmd extends CommandLineAction {
       process.exit(1);
     }
 
-    const { elements: graph, removed } = filterDanglingEdges(
-      JSON.parse(graphText) as CytoscapeGraph[],
-    );
-    if (removed > 0) {
-      console.warn(
-        `Skipped ${removed} edge${removed === 1 ? "" : "s"} with an unknown source or target.`,
-      );
-    }
+    const graph = JSON.parse(graphText) as CytoscapeGraph[];
 
     // prepare page
     const populatedGraphView = await renderFile(
