@@ -83,16 +83,25 @@ export function serializeGraph(graph: Graph): CytoscapeGraph[] {
       };
     });
 
-  const edges: CytoscapeEdge[] = graph.edges.map((edge) => ({
-    group: "edges",
-    data: {
-      id: edge.id,
-      name: edge.name as string,
-      source: edge.source.resource.id,
-      target: edge.target.resource.id,
-      metadata: edge.metadata,
-    },
-  }));
+  // Cytoscape refuses to build a graph holding an edge whose source or target is not one of its nodes, so edges that
+  // touch a node dropped above (e.g. an informational node) are dropped too.
+  const nodeIds = new Set(nodes.map((node) => node.data.id));
+  const edges: CytoscapeEdge[] = graph.edges
+    .filter(
+      (edge) =>
+        nodeIds.has(edge.source.resource.id) &&
+        nodeIds.has(edge.target.resource.id),
+    )
+    .map((edge) => ({
+      group: "edges",
+      data: {
+        id: edge.id,
+        name: edge.name as string,
+        source: edge.source.resource.id,
+        target: edge.target.resource.id,
+        metadata: edge.metadata,
+      },
+    }));
 
   return [...nodes, ...edges];
 }
