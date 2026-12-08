@@ -49,6 +49,16 @@ function checkName(name: string): string | true {
   return isEnvironmentName(name) || `Use ${ENVIRONMENT_RULE}.`;
 }
 
+/** Throws a usage error when the name given with --env isn't a valid environment name. */
+export function assertEnvironmentFlag(name: string): void {
+  const problem = checkName(name);
+  if (problem !== true) {
+    throw usageError(
+      `--env ${name} is not a valid environment name. ${problem}`,
+    );
+  }
+}
+
 /**
  * Saves the accounts as the environment `name`: "created" for a new environment, "reused" for one which already lists
  * these accounts, and "taken" for one with other accounts.
@@ -87,10 +97,8 @@ export async function saveEnvironment(
 ): Promise<SavedEnvironment> {
   const accountConfigs = toAccountConfigs(accounts);
   let { name } = opts;
-  if (name != null && checkName(name) !== true) {
-    throw usageError(
-      `--env ${name} is not a valid environment name. ${checkName(name)}`,
-    );
+  if (name != null) {
+    assertEnvironmentFlag(name);
   }
   if (name == null) {
     name = opts.interactive
