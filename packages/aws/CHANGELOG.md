@@ -1,5 +1,13 @@
 # @infrascan/aws
 
+## 0.9.1
+
+### Patch Changes
+
+- Updated dependencies [[`3d5f6cd3285f0ed576937413adae98522f83831e`](https://github.com/infrascan/infrascan/commit/3d5f6cd3285f0ed576937413adae98522f83831e)]:
+  - @infrascan/aws-cloudfront-scanner@0.9.0
+  - @infrascan/aws-s3-scanner@0.8.0
+
 ## 0.9.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @infrascan/shared-types
 
+## 0.12.1
+
+### Patch Changes
+
+- [#218](https://github.com/infrascan/infrascan/pull/218) [`3d5f6cd3285f0ed576937413adae98522f83831e`](https://github.com/infrascan/infrascan/commit/3d5f6cd3285f0ed576937413adae98522f83831e) Thanks [@lfarrel6](https://github.com/lfarrel6)! - A getter's `paginationToken.response` can now be a dotted path, for services that nest the next-page token in the response (e.g. CloudFront's `DistributionList.NextMarker`).
+
 ## 0.12.0
 
 ### Minor Changes
