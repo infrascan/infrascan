@@ -1,5 +1,18 @@
 # @infrascan/cli
 
+## 0.18.0
+
+### Minor Changes
+
+- [#222](https://github.com/infrascan/infrascan/pull/222) [`47e76937bbc33980569b29a81175d3d21ba9a2de`](https://github.com/infrascan/infrascan/commit/47e76937bbc33980569b29a81175d3d21ba9a2de) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `render --env <environment>` renders the newest snapshot of an environment in the store, so viewing a scan no longer needs the path to its `graph.json`. Like the other store commands it takes `--store` to read a store somewhere else. quickstart's next steps now suggest `render --env`.
+
+### Patch Changes
+
+- [#223](https://github.com/infrascan/infrascan/pull/223) [`02ec3e4de99e21a517abf910aef25db28d0355ba`](https://github.com/infrascan/infrascan/commit/02ec3e4de99e21a517abf910aef25db28d0355ba) Thanks [@lfarrel6](https://github.com/lfarrel6)! - The cytoscape serializer now drops edges whose source or target is not a node in its output (such as edges to informational nodes), so the graph it produces always loads in Cytoscape. `render` no longer filters edges itself.
+
+- Updated dependencies [[`02ec3e4de99e21a517abf910aef25db28d0355ba`](https://github.com/infrascan/infrascan/commit/02ec3e4de99e21a517abf910aef25db28d0355ba)]:
+  - @infrascan/cytoscape-serializer@0.3.5
+
 ## 0.17.1
 
 ### Patch Changes
