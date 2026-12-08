@@ -98,23 +98,13 @@ test("--env errors name what is missing", async (t) => {
   t.match(defaultStore.stderr, /There is no environment prod in/);
 });
 
-test("--env and --store refuse the file flags", async (t) => {
+test("--env is required, and --input is gone", async (t) => {
   const home = t.testdir({});
+  const noEnv = render([], home);
+  t.equal(noEnv.status, 2);
+  t.match(noEnv.stderr, /"--env" is required/);
+
   const withInput = render(["--env", "prod", "-i", "graph.json"], home);
-  t.equal(withInput.status, 1);
-  t.match(withInput.stderr, /--env can't be combined with --input/);
-
-  const storeOnly = render(["--store", home], home);
-  t.equal(storeOnly.status, 1);
-  t.match(storeOnly.stderr, /--store needs --env/);
-});
-
-test("without --env, renders the --input file", async (t) => {
-  const dir = t.testdir({
-    "graph.json": JSON.stringify([{ data: { id: "file-graph" } }]),
-  });
-  const output = join(dir, "page.html");
-  const { status } = render(["-i", join(dir, "graph.json"), "-o", output], dir);
-  t.equal(status, 0);
-  t.match(readFileSync(output, "utf8"), /file-graph/);
+  t.equal(withInput.status, 2);
+  t.match(withInput.stderr, /Unrecognized arguments: -i/);
 });

@@ -1,4 +1,4 @@
-import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,11 +17,7 @@ import {
 } from "../store/local-store";
 import { shellQuote } from "./quickstart/next-steps";
 
-const DEFAULT_GRAPH_PATH = "./state/graph.json";
-
 export default class RenderCmd extends CommandLineAction {
-  #graphPath: CommandLineStringParameter;
-
   #environment: CommandLineStringParameter;
 
   #store: CommandLineStringParameter;
@@ -34,31 +30,22 @@ export default class RenderCmd extends CommandLineAction {
     super({
       actionName: "render",
       summary: "Renders your Infrascan graph in your browser",
-      documentation:
-        "Renders a visual graph in a static webpage.\n\n" +
-        `With --env, renders the newest snapshot of an environment in your store (${DEFAULT_STORE_LABEL} unless --store names another). ` +
-        `Without --env, renders the graph file given with --input, the output of the graph command, which defaults to ${DEFAULT_GRAPH_PATH}.\n\n` +
-        "Note: this will only work with Cytoscape compatible graphs.",
+      documentation: `Renders the visual graph of an environment's newest snapshot in a static webpage. It reads the store at ${DEFAULT_STORE_LABEL} unless --store names another.`,
     });
   }
 
   protected onDefineParameters(): void {
-    this.#graphPath = this.defineStringParameter({
-      parameterLongName: "--input",
-      parameterShortName: "-i",
-      argumentName: "PATH_TO_GRAPH",
-      description: `Location to read graph data from. This should be the path to the file output by the graph command. Defaults to ${DEFAULT_GRAPH_PATH}. Can't be combined with --env, which reads the graph from the store.`,
-    });
     this.#environment = this.defineStringParameter({
       parameterLongName: "--env",
       argumentName: "ENVIRONMENT",
+      required: true,
       description:
         "An environment in the store, e.g. prod. Renders the graph of its newest snapshot.",
     });
     this.#store = this.defineStringParameter({
       parameterLongName: "--store",
       argumentName: "PATH_TO_STORE",
-      description: `The store to read the environment from, with --env. Defaults to ${DEFAULT_STORE_LABEL}.`,
+      description: `The store to read the environment from. Defaults to ${DEFAULT_STORE_LABEL}.`,
     });
     this.#outputPath = this.defineStringParameter({
       parameterLongName: "--output",
@@ -75,21 +62,10 @@ export default class RenderCmd extends CommandLineAction {
   }
 
   protected async onExecute(): Promise<void> {
-    let graph: unknown;
-    if (this.#environment.value != null) {
-      graph = await this.readEnvironmentGraph(this.#environment.value);
-    } else {
-      if (this.#store.value != null) {
-        throw new Error(
-          "--store needs --env: without it, the graph is read from --input.",
-        );
-      }
-      const graphText = this.readGraphData();
-      if (graphText == null) {
-        process.exit(1);
-      }
-      graph = JSON.parse(graphText);
-    }
+    // --env is required, so the parser has already refused a run without it.
+    const graph = await this.readEnvironmentGraph(
+      this.#environment.value as string,
+    );
 
     // prepare page
     const populatedGraphView = await renderFile(
@@ -125,11 +101,6 @@ export default class RenderCmd extends CommandLineAction {
    * and the command line parser prints them and exits with status 1.
    */
   private async readEnvironmentGraph(environment: string): Promise<unknown> {
-    if (this.#graphPath.value != null) {
-      throw new Error(
-        "--env can't be combined with --input: the graph is read from the store.",
-      );
-    }
     const explicitStore = this.#store.value;
     const store = new LocalStore(explicitStore ?? DEFAULT_STORE);
     // A missing --store path is a typo, so name it rather than report that
@@ -167,21 +138,5 @@ export default class RenderCmd extends CommandLineAction {
       `Rendering snapshot ${ref.id} of ${environment}, scanned at ${ref.completedAt}.`,
     );
     return graph;
-  }
-
-  private readGraphData(): string | null {
-    const graphPath = this.#graphPath.value ?? DEFAULT_GRAPH_PATH;
-    try {
-      return readFileSync(graphPath, "utf8");
-    } catch (err: unknown) {
-      const errMessage =
-        err instanceof Error && "message" in err
-          ? err.message
-          : "unknown error occurred";
-      console.error(
-        `Failed to read graph data from: ${graphPath}. ${errMessage}`,
-      );
-      return null;
-    }
   }
 }

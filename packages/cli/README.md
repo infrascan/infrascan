@@ -4,7 +4,7 @@ The Infrascan CLI is a thin wrapper around the Infrascan SDK which outputs its s
 
 Scans are kept in your Infrascan store, `~/.infrascan/store`: a directory of environments (such as `prod` or `staging-eu`), each holding immutable snapshots of its scans. `quickstart` and `scan --env` write snapshots into it, `render --env` renders an environment's newest snapshot, and `mcp` serves them to AI assistants. Every command that uses the store takes `--store <path>` to use one somewhere else.
 
-The Infrascan CLI exposes five commands: quickstart, scan, graph, render and mcp. A scan will read in all of the information that it can from your AWS account, and write it to your local file system. You can then run the graph command to take that scan output and convert it into an infrastructure diagram.
+The Infrascan CLI exposes five commands: quickstart, scan, graph, render and mcp. A scan will read in all of the information that it can from your AWS account, and write it to your local file system. With `--env`, the scan is saved as a snapshot in your store, which `render` and `mcp` read; without it, you can run the graph command to take the scan output and convert it into an infrastructure diagram.
 
 ## Prerequisite
 
@@ -65,25 +65,17 @@ The raw scan state (`metadata.json` and a JSON file per service call) goes to a 
 
 ### Fastest Possible
 
-Run a scan:
+Scan an account into an environment in your store:
 
 ```sh
-infrascan scan --region us-east-1
+infrascan quickstart --region us-east-1 --env dev
 ```
 
-Generate a graph
+View it in your browser:
 
 ```sh
-infrascan graph
+infrascan render --env dev --browser
 ```
-
-View it in browser:
-
-```sh
-infrascan render --browser
-```
-
-Or paste it into [render.infrascan.io](https://render.infrascan.io)
 
 ### Scan
 
@@ -149,22 +141,16 @@ It is saved to `graph.informational.json` in the state directory, so it doesn't 
 
 ### Render
 
-The `render` command writes a visual graph into a static webpage, and opens it in your default browser with `--browser`. The page is written to a new temporary directory, or to the path given with `--output`.
-
-To view an environment from your store, pass `--env`. It renders the environment's newest snapshot, and prints the snapshot's id and when it was scanned:
+The `render` command writes the visual graph of an environment in your store into a static webpage, and opens it in your default browser with `--browser`. `--env` is required: it renders that environment's newest snapshot, and prints the snapshot's id and when it was scanned. The page is written to a new temporary directory, or to the path given with `--output`.
 
 ```sh
 infrascan render --env prod --browser
 infrascan render --env prod --store /srv/infrascan --browser
 ```
 
-An environment with no snapshots yet is an error, which gives the `scan --env` command to take one. `--env` can't be combined with `--input`.
+An environment with no snapshots yet is an error, which gives the `scan --env` command to take one.
 
-Without `--env`, `render` reads the graph file given with `--input`: the `graph.json` written by the [graph](#graph) command, or one in a snapshot's folder. It defaults to `./state/graph.json`.
-
-```sh
-infrascan render --input ./state/graph.json --browser
-```
+`render` only reads the store. To view a `graph.json` written by the [graph](#graph) command, paste it into [render.infrascan.io](https://render.infrascan.io).
 
 ### MCP
 
