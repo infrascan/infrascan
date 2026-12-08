@@ -2,7 +2,7 @@
 
 The Infrascan CLI is a thin wrapper around the Infrascan SDK which outputs its state to the local file system.
 
-Scans are kept in your Infrascan store, `~/.infrascan/store`: a directory of environments (such as `prod` or `staging-eu`), each holding immutable snapshots of its scans. `quickstart` and `scan --env` write snapshots into it, and `mcp` serves them to AI assistants. Every command that uses the store takes `--store <path>` to use one somewhere else.
+Scans are kept in your Infrascan store, `~/.infrascan/store`: a directory of environments (such as `prod` or `staging-eu`), each holding immutable snapshots of its scans. `quickstart` and `scan --env` write snapshots into it, `render --env` renders an environment's newest snapshot, and `mcp` serves them to AI assistants. Every command that uses the store takes `--store <path>` to use one somewhere else.
 
 The Infrascan CLI exposes five commands: quickstart, scan, graph, render and mcp. A scan will read in all of the information that it can from your AWS account, and write it to your local file system. You can then run the graph command to take that scan output and convert it into an infrastructure diagram.
 
@@ -55,7 +55,7 @@ infrascan quickstart -c environment.json --env prod --store /srv/infrascan
 
 While scanning, a single status line shows which service is being scanned in which region. Once complete, the snapshot holds:
 
-- `graph.json`: the visual graph, which can be viewed with `infrascan render --input <path>/graph.json --browser`
+- `graph.json`: the visual graph, which can be viewed with `infrascan render --env <environment> --browser` (see [Render](#render))
 - `graph.informational.json`: the informational graph (see [Graph](#graph)), which an AI assistant can query with [`infrascan mcp`](#mcp)
 - `snapshot.json`: the snapshot's id, environment, scan start and completion times, and the accounts and regions scanned
 
@@ -146,6 +146,25 @@ infrascan graph --input ./state --serializer informational
 ```
 
 It is saved to `graph.informational.json` in the state directory, so it doesn't replace the visual `graph.json`. The output keeps every scanned attribute of each node as plain JSON, including its parent id in `$graph.parent`. Edges reference their source and target nodes by id.
+
+### Render
+
+The `render` command writes a visual graph into a static webpage, and opens it in your default browser with `--browser`. The page is written to a new temporary directory, or to the path given with `--output`.
+
+To view an environment from your store, pass `--env`. It renders the environment's newest snapshot, and prints the snapshot's id and when it was scanned:
+
+```sh
+infrascan render --env prod --browser
+infrascan render --env prod --store /srv/infrascan --browser
+```
+
+An environment with no snapshots yet is an error, which gives the `scan --env` command to take one. `--env` can't be combined with `--input`.
+
+Without `--env`, `render` reads the graph file given with `--input`: the `graph.json` written by the [graph](#graph) command, or one in a snapshot's folder. It defaults to `./state/graph.json`.
+
+```sh
+infrascan render --input ./state/graph.json --browser
+```
 
 ### MCP
 

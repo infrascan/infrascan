@@ -5,10 +5,6 @@ const MCP_PACKAGE_ARGS = ["-y", "@infrascan/cli"];
 
 export interface NextStepsOptions {
   /**
-   * Absolute path to the visual (cytoscape) graph.
-   */
-  visualPath: string;
-  /**
    * The environment the snapshot was saved into.
    */
   environment: string;
@@ -16,10 +12,6 @@ export interface NextStepsOptions {
    * Absolute path to the store, when it isn't the default one.
    */
   store?: string;
-  /**
-   * Directory relative paths are shown from. Defaults to the working directory.
-   */
-  cwd?: string;
   /**
    * Platform whose shell the commands are quoted for. Defaults to the current platform.
    */
@@ -51,17 +43,15 @@ export function shellQuote(
 }
 
 /**
- * The lines printed at the end of a successful quickstart: how to view the graph, how to serve the store over MCP, how
- * to add that server to Claude, and how to scan the environment again.
+ * The lines printed at the end of a successful quickstart: how to view the environment's newest graph, how to serve
+ * the store over MCP, how to add that server to Claude, and how to scan the environment again.
  *
  * MCP clients start the server from their own working directory, so a store given with --store is passed as an
  * absolute path.
  */
 export function formatNextSteps({
-  visualPath,
   environment,
   store,
-  cwd = process.cwd(),
   platform = process.platform,
 }: NextStepsOptions): string[] {
   const quote = (arg: string) => shellQuote(arg, platform);
@@ -84,9 +74,9 @@ export function formatNextSteps({
     "Next steps:",
     "",
     "  View the graph in your browser:",
-    `    infrascan render --input ${quote(
-      displayPath(visualPath, cwd),
-    )} --browser`,
+    `    infrascan ${["render", "--env", environment, ...storeArgs, "--browser"]
+      .map(quote)
+      .join(" ")}`,
     "",
     "  Let an AI assistant query your graphs over MCP:",
     `    infrascan ${mcpArgs.map(quote).join(" ")}`,
