@@ -38,7 +38,7 @@ infrascan quickstart --role-to-assume arn:aws:iam::000000000000:role/InfrascanRe
 infrascan quickstart --credential-source env --region eu-west-1
 ```
 
-quickstart needs a terminal to prompt in, unless it's given an environment file with `--config`, which leaves nothing to prompt for. Without a terminal (e.g. in CI), pass `--config`, or use [`scan`](#scan) and [`graph`](#graph). Anything else exits with an error.
+quickstart needs a terminal to prompt in, unless it's given an environment file with `--config` or names a saved environment with `--env`, which leave nothing to prompt for. Without a terminal (e.g. in CI), pass `--config` or `--env`, or use [`scan`](#scan) and [`graph`](#graph). Anything else exits with an error.
 
 To scan several accounts into one graph, pass an environment file with `--config`. It uses the same format as the [scan config file](#scan), so the same file works with `infrascan scan -c`. As with `scan`, `--region` replaces the regions of every account. Accounts are scanned in turn, and the first failure stops the run.
 
@@ -48,9 +48,12 @@ infrascan quickstart -c environment.json
 
 Every run is saved into your store, without asking, as a new snapshot of the environment: `~/.infrascan/store/<environment>/snapshots/<environment>-YYYYMMDDHHMMSS/`. The environment is the one named with `--env`; otherwise quickstart asks for a name, or uses `default` without a terminal. A new environment's accounts are saved in its `environment.json`, so `infrascan scan --env <name>` can scan it again. An existing environment is reused when it lists the same accounts, and is never overwritten: with different accounts, quickstart asks for another name, or exits with an error without a terminal.
 
+When `--env` names an environment already saved in the store, and neither `--config` nor a credential flag is given, quickstart skips setup and scans the accounts in its `environment.json`, as `infrascan scan --env` does. `--region` replaces their regions for that run only, and the saved environment is left unchanged.
+
 ```sh
-infrascan quickstart --env staging-eu --region eu-west-1
 infrascan quickstart -c environment.json --env prod --store /srv/infrascan
+infrascan quickstart --env prod --store /srv/infrascan
+infrascan quickstart --env staging-eu --region eu-west-1
 ```
 
 While scanning, a single status line shows which service is being scanned in which region. Once complete, the snapshot holds:

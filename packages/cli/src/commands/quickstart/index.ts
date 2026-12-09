@@ -14,10 +14,10 @@ import {
   LocalStore,
 } from "../../store/local-store";
 import { Account, AccountFlags } from "./account";
-import readEnvironment from "./environment";
-import { isUsageError } from "./errors";
+import readEnvironment, { readSavedEnvironment } from "./environment";
+import { isUsageError, usageError } from "./errors";
 import scanAndGraph from "./run";
-import { DEFAULT_ENVIRONMENT, SavedEnvironment, saveEnvironment } from "./save";
+import { DEFAULT_ENVIRONMENT, saveEnvironment } from "./save";
 import resolveAccounts from "./wizard";
 
 export default class QuickstartCmd extends CommandLineAction {
@@ -45,12 +45,13 @@ export default class QuickstartCmd extends CommandLineAction {
         "Scans one or more AWS accounts and generates both a visual (cytoscape) graph and an informational graph covering all of them.\n\n" +
         `Every run is saved as a new snapshot of an environment in your Infrascan store (${DEFAULT_STORE_LABEL}, or the one given with --store), where infrascan mcp serves it and infrascan scan --env scans it again. ` +
         `The environment is the one named with --env; otherwise quickstart asks for a name, or uses "${DEFAULT_ENVIRONMENT}" without a terminal. ` +
+        "When --env names an environment already saved in the store, and neither --config nor credential flags are given, quickstart scans its saved accounts without asking anything (--region replaces their regions for this run). " +
         "An existing environment is reused when it lists the same accounts, and is never overwritten.\n\n" +
         "Pass an environment file with --config (the same format as the scan command) to scan several accounts. " +
         "For a single account, credentials and regions can be given as flags, and anything not given is prompted for. " +
         "Without credential flags, it also offers to add more accounts (each scanned in the --region regions, when given).\n\n" +
-        "quickstart needs a terminal to prompt in, unless it's given an environment file with --config, which leaves nothing to prompt for. " +
-        "Without a terminal (e.g. in CI), pass --config or use the scan and graph commands.",
+        "quickstart needs a terminal to prompt in, unless it's given an environment file with --config or names a saved environment with --env, which leave nothing to prompt for. " +
+        "Without a terminal (e.g. in CI), pass --config or --env, or use the scan and graph commands.",
     });
     this.infrascanClient = infrascanClient;
   }
@@ -90,7 +91,7 @@ export default class QuickstartCmd extends CommandLineAction {
     this.#environment = this.defineStringParameter({
       parameterLongName: "--env",
       argumentName: "ENVIRONMENT",
-      description: `The environment to save the scan into, e.g. prod. Without it, quickstart asks for a name, or uses "${DEFAULT_ENVIRONMENT}" without a terminal.`,
+      description: `The environment to save the scan into, e.g. prod. An environment already saved in the store is scanned with its saved accounts, unless --config or credential flags are given. Without it, quickstart asks for a name, or uses "${DEFAULT_ENVIRONMENT}" without a terminal.`,
     });
     this.#store = this.defineStringParameter({
       parameterLongName: "--store",
@@ -100,15 +101,6 @@ export default class QuickstartCmd extends CommandLineAction {
   }
 
   protected async onExecute(): Promise<void> {
-    // An environment file leaves nothing to prompt for, so only the wizard needs a terminal.
-    if (!this.#config.value && !canPrompt()) {
-      console.error(
-        "✖ quickstart needs a terminal to prompt in. Without one, pass an environment file with --config, or use `infrascan scan` and `infrascan graph`.",
-      );
-      process.exitCode = 1;
-      return;
-    }
-
     const awsConfig = await loadSharedConfigFiles().catch(() => undefined);
 
     const flags: AccountFlags = {
@@ -119,18 +111,47 @@ export default class QuickstartCmd extends CommandLineAction {
         | undefined,
       regions: this.#regions.values,
     };
+    const store = new LocalStore(this.#store.value ?? DEFAULT_STORE);
 
     let accounts: Account[];
-    let saved: SavedEnvironment;
-    const store = new LocalStore(this.#store.value ?? DEFAULT_STORE);
+    let environment: string;
     try {
-      accounts = this.#config.value
-        ? readEnvironment(this.#config.value, flags, awsConfig)
-        : await resolveAccounts(flags, awsConfig);
-      saved = await saveEnvironment(store, accounts, {
-        name: this.#environment.value,
-        interactive: canPrompt(),
-      });
+      const saved = await readSavedEnvironment(
+        store,
+        {
+          environment: this.#environment.value,
+          config: this.#config.value,
+          flags,
+        },
+        awsConfig,
+      );
+      if (saved != null) {
+        accounts = saved;
+        environment = this.#environment.value as string;
+        console.log(
+          `✔ Scanning environment ${environment} with its saved accounts from ${store.root}`,
+        );
+      } else {
+        // An environment file leaves nothing to prompt for, so only the wizard needs a terminal.
+        if (!this.#config.value && !canPrompt()) {
+          throw usageError(
+            "quickstart needs a terminal to prompt in. Without one, pass an environment file with --config, name an environment saved in the store with --env, or use `infrascan scan` and `infrascan graph`.",
+          );
+        }
+        accounts = this.#config.value
+          ? readEnvironment(this.#config.value, flags, awsConfig)
+          : await resolveAccounts(flags, awsConfig);
+        const created = await saveEnvironment(store, accounts, {
+          name: this.#environment.value,
+          interactive: canPrompt(),
+        });
+        environment = created.name;
+        console.log(
+          created.created
+            ? `✔ Saved environment ${environment} in ${store.root}`
+            : `✔ Scanning into environment ${environment}`,
+        );
+      }
     } catch (err) {
       if (isPromptCancelled(err)) {
         process.exitCode = 130;
@@ -143,12 +164,7 @@ export default class QuickstartCmd extends CommandLineAction {
       }
       throw err;
     }
-    console.log(
-      saved.created
-        ? `✔ Saved environment ${saved.name} in ${store.root}`
-        : `✔ Scanning into environment ${saved.name}`,
-    );
 
-    await scanAndGraph(this.infrascanClient, accounts, store, saved.name);
+    await scanAndGraph(this.infrascanClient, accounts, store, environment);
   }
 }

@@ -1,11 +1,48 @@
 import type { SharedConfigFiles } from "@smithy/types";
-import { getConfig } from "../../config";
+import { AccountConfig, getConfig } from "../../config";
 import {
   credentialSourceFromScanConfig,
   hasEnvCredentials,
 } from "../../credentials";
+import type { LocalStore } from "../../store/local-store";
 import { Account, AccountFlags, defaultRegionFor } from "./account";
 import { errorMessage, usageError } from "./errors";
+import { assertEnvironmentFlag } from "./save";
+
+/** True when the flags give credentials for an account. */
+export function hasCredentialFlags(flags: AccountFlags): boolean {
+  return Boolean(flags.profile || flags.roleToAssume || flags.credentialSource);
+}
+
+/**
+ * Resolves accounts in the scan config format, read from `source`.
+ * Regions given with --region replace each account's regions, as in the scan command.
+ */
+function toAccounts(
+  config: AccountConfig[],
+  source: string,
+  flags: AccountFlags,
+  awsConfig?: SharedConfigFiles,
+): Account[] {
+  if (config.length === 0) {
+    throw usageError(`${source} doesn't list any accounts.`);
+  }
+  return config.map((accountConfig) => {
+    const { regions, defaultRegion } = accountConfig;
+    const credentialSource = credentialSourceFromScanConfig(accountConfig);
+    if (credentialSource.kind === "env" && !hasEnvCredentials()) {
+      throw usageError(
+        `${source} uses environment credentials, but AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY aren't set.`,
+      );
+    }
+    return {
+      credentialSource,
+      defaultRegion:
+        defaultRegion ?? defaultRegionFor(credentialSource, awsConfig),
+      regions: flags.regions.length > 0 ? [...flags.regions] : regions,
+    };
+  });
+}
 
 /**
  * Reads an environment (a group of accounts) from a file in the scan config format.
@@ -16,7 +53,7 @@ export default function readEnvironment(
   flags: AccountFlags,
   awsConfig?: SharedConfigFiles,
 ): Account[] {
-  if (flags.profile || flags.roleToAssume || flags.credentialSource) {
+  if (hasCredentialFlags(flags)) {
     throw usageError(
       "--config can't be combined with --profile, --role-to-assume or --credential-source.",
     );
@@ -27,22 +64,37 @@ export default function readEnvironment(
   } catch (err) {
     throw usageError(`Couldn't read ${path}: ${errorMessage(err)}`);
   }
-  if (config.length === 0) {
-    throw usageError(`${path} doesn't list any accounts.`);
+  return toAccounts(config, path, flags, awsConfig);
+}
+
+/**
+ * The accounts of the environment named with --env, when it's already saved in the store and neither --config nor
+ * credential flags give other accounts. Undefined means quickstart sets the accounts up itself: no --env, other
+ * accounts given, or no environment of that name in the store.
+ *
+ * Regions given with --region replace each account's regions for this run, as in `scan --env`, and aren't saved.
+ */
+export async function readSavedEnvironment(
+  store: LocalStore,
+  opts: { environment?: string; config?: string; flags: AccountFlags },
+  awsConfig?: SharedConfigFiles,
+): Promise<Account[] | undefined> {
+  const { environment, config, flags } = opts;
+  if (environment == null || config || hasCredentialFlags(flags)) {
+    return undefined;
   }
-  return config.map((accountConfig) => {
-    const { regions, defaultRegion } = accountConfig;
-    const credentialSource = credentialSourceFromScanConfig(accountConfig);
-    if (credentialSource.kind === "env" && !hasEnvCredentials()) {
-      throw usageError(
-        `${path} uses environment credentials, but AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY aren't set.`,
-      );
-    }
-    return {
-      credentialSource,
-      defaultRegion:
-        defaultRegion ?? defaultRegionFor(credentialSource, awsConfig),
-      regions: flags.regions.length > 0 ? [...flags.regions] : regions,
-    };
-  });
+  assertEnvironmentFlag(environment);
+  let file;
+  try {
+    file = await store.readEnvironment(environment);
+  } catch (err) {
+    throw usageError(errorMessage(err));
+  }
+  if (file == null) return undefined;
+  return toAccounts(
+    file.accounts,
+    `The environment ${environment} in ${store.root}`,
+    flags,
+    awsConfig,
+  );
 }
