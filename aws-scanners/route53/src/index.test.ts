@@ -6,13 +6,15 @@ import t from "tap";
 import { mockClient } from "aws-sdk-client-mock";
 import { fromProcess } from "@aws-sdk/credential-providers";
 import {
+  GetHostedZoneCommand,
   ListHostedZonesByNameCommand,
   ListResourceRecordSetsCommand,
 } from "@aws-sdk/client-route-53";
 import { generateNodesFromEntity } from "@infrascan/core";
 import buildFsConnector from "@infrascan/fs-connector";
 import Route53Scanner from ".";
-import { Route53Record } from "./graph";
+import { Route53Record, Route53RecordEntity } from "./graph";
+import { HostedZoneState, Route53HostedZoneEntity } from "./hosted-zone";
 
 const stateDirectoryPrefix = "infrascan-test-state-";
 const baseDirectory =
@@ -119,6 +121,9 @@ t.test(
       1,
     );
 
+    // Public hosted zones have no VPC associations to look up
+    equal(mockedRoute53Client.commandCalls(GetHostedZoneCommand).length, 0);
+
     equal(
       mockedRoute53Client.commandCalls(ListResourceRecordSetsCommand).length,
       1,
@@ -156,7 +161,7 @@ t.test(
       equal(edges.length, 0);
     }
 
-    const nodes: Route53Record[] = [];
+    equal(Route53Scanner.entities?.length, 2);
     for (const entity of Route53Scanner.entities ?? []) {
       const nodeProducer = generateNodesFromEntity(
         connector,
@@ -164,7 +169,6 @@ t.test(
         entity,
       );
       for await (const node of nodeProducer) {
-        nodes.push(node as unknown as Route53Record);
         ok(node.$graph.id);
         ok(node.$graph.label);
         ok(node.$metadata.version);
@@ -174,8 +178,41 @@ t.test(
         equal(node.resource.category, entity.category);
         equal(node.resource.subcategory, entity.subcategory);
         equal(node.dns?.domains.length, 1);
-        ok((node as unknown as Route53Record).route53);
       }
+    }
+
+    const zones: HostedZoneState[] = [];
+    for await (const node of generateNodesFromEntity(
+      connector,
+      testContext,
+      Route53HostedZoneEntity,
+    )) {
+      zones.push(node as unknown as HostedZoneState);
+    }
+    equal(zones.length, 1);
+    equal(zones[0].$graph.id, `arn:aws:route53:::hostedzone/${hostedZoneId}`);
+    equal(zones[0].$graph.nodeClass, "informational");
+    same(zones[0].hostedZone, {
+      id: hostedZoneId,
+      name: "mydomain.com",
+      privateZone: false,
+      vpcAssociations: [],
+    });
+
+    const nodes: Route53Record[] = [];
+    for await (const node of generateNodesFromEntity(
+      connector,
+      testContext,
+      Route53RecordEntity,
+    )) {
+      nodes.push(node as unknown as Route53Record);
+      ok((node as unknown as Route53Record).route53);
+      // Records in public hosted zones aren't tied to any VPC
+      same((node as unknown as Route53Record).route53.hostedZone, {
+        id: hostedZoneId,
+        name: "mydomain.com",
+        privateZone: false,
+      });
     }
 
     // CAA record sets are folded into the records they govern, rather than emitted as nodes
@@ -233,5 +270,170 @@ t.test(
       const edges = await Route53Scanner.getEdges(connector);
       equal(edges.length, 0);
     }
+  },
+);
+
+t.test(
+  "Private hosted zones record the VPCs they are associated with",
+  async ({ equal, same }) => {
+    const privateConnector = buildFsConnector(mkdtempSync(baseDirectory));
+    const testContext = {
+      region: "us-east-1",
+      account: "1".repeat(12),
+    };
+    const route53Client = Route53Scanner.getClient(fromProcess(), testContext);
+    const mockedRoute53Client = mockClient(route53Client);
+
+    const publicZoneId = "/hostedzone/ZPUBLIC";
+    const privateZoneId = "/hostedzone/ZPRIVATE";
+    const scannedVpcId = "vpc-scanned";
+    const crossAccountVpcId = "vpc-other-account";
+    mockedRoute53Client.on(ListHostedZonesByNameCommand).resolves({
+      HostedZones: [
+        {
+          Id: publicZoneId,
+          Name: "example.com.",
+          CallerReference: "public",
+          Config: { PrivateZone: false },
+          ResourceRecordSetCount: 3,
+        },
+        {
+          Id: privateZoneId,
+          Name: "internal.example.com.",
+          CallerReference: "private",
+          Config: { PrivateZone: true, Comment: "internal services" },
+          ResourceRecordSetCount: 4,
+        },
+      ],
+    });
+    mockedRoute53Client
+      .on(GetHostedZoneCommand, { Id: privateZoneId })
+      .resolves({
+        HostedZone: {
+          Id: privateZoneId,
+          Name: "internal.example.com.",
+          CallerReference: "private",
+          Config: { PrivateZone: true, Comment: "internal services" },
+        },
+        VPCs: [
+          { VPCId: scannedVpcId, VPCRegion: "us-east-1" },
+          { VPCId: crossAccountVpcId, VPCRegion: "eu-west-1" },
+        ],
+      });
+    mockedRoute53Client
+      .on(ListResourceRecordSetsCommand, { HostedZoneId: publicZoneId })
+      .resolves({
+        ResourceRecordSets: [
+          {
+            Name: "www.example.com.",
+            Type: "CNAME",
+            TTL: 300,
+            ResourceRecords: [{ Value: "example.com" }],
+          },
+        ],
+      });
+    mockedRoute53Client
+      .on(ListResourceRecordSetsCommand, { HostedZoneId: privateZoneId })
+      .resolves({
+        ResourceRecordSets: [
+          {
+            Name: "db.internal.example.com.",
+            Type: "A",
+            TTL: 60,
+            ResourceRecords: [{ Value: "10.0.0.10" }],
+          },
+        ],
+      });
+
+    for (const scannerFn of Route53Scanner.getters) {
+      await scannerFn(route53Client, privateConnector, testContext);
+    }
+
+    // Only the private zone is looked up
+    const getHostedZoneCalls =
+      mockedRoute53Client.commandCalls(GetHostedZoneCommand);
+    equal(getHostedZoneCalls.length, 1);
+    equal(getHostedZoneCalls[0].args[0].input.Id, privateZoneId);
+    equal(
+      mockedRoute53Client.commandCalls(ListResourceRecordSetsCommand).length,
+      2,
+    );
+
+    const expectedAssociations = [
+      { vpcId: scannedVpcId, region: "us-east-1" },
+      { vpcId: crossAccountVpcId, region: "eu-west-1" },
+    ];
+
+    const zones: HostedZoneState[] = [];
+    for await (const node of generateNodesFromEntity(
+      privateConnector,
+      testContext,
+      Route53HostedZoneEntity,
+    )) {
+      zones.push(node as unknown as HostedZoneState);
+    }
+    equal(zones.length, 2);
+    const findZone = (id: string) =>
+      zones.find(
+        (zone) => zone.$graph.id === `arn:aws:route53:::hostedzone/${id}`,
+      );
+    same(findZone("ZPUBLIC")?.hostedZone, {
+      id: "ZPUBLIC",
+      name: "example.com.",
+      privateZone: false,
+      recordCount: 3,
+      vpcAssociations: [],
+    });
+    same(findZone("ZPRIVATE")?.hostedZone, {
+      id: "ZPRIVATE",
+      name: "internal.example.com.",
+      privateZone: true,
+      comment: "internal services",
+      recordCount: 4,
+      vpcAssociations: expectedAssociations,
+    });
+
+    const records: Route53Record[] = [];
+    for await (const node of generateNodesFromEntity(
+      privateConnector,
+      testContext,
+      Route53RecordEntity,
+    )) {
+      records.push(node as unknown as Route53Record);
+    }
+    equal(records.length, 2);
+    const findRecord = (name: string) =>
+      records.find((record) => record.$graph.id === name);
+    same(findRecord("www.example.com.")?.route53.hostedZone, {
+      id: "ZPUBLIC",
+      name: "example.com.",
+      privateZone: false,
+    });
+    same(findRecord("db.internal.example.com.")?.route53.hostedZone, {
+      id: "ZPRIVATE",
+      name: "internal.example.com.",
+      privateZone: true,
+      vpcAssociations: expectedAssociations,
+    });
+
+    // Without EC2 state, no VPCs can be linked
+    same(await Route53Scanner.getEdges!(privateConnector), []);
+
+    await privateConnector.onServiceScanCompleteCallback(
+      testContext.account,
+      testContext.region,
+      "EC2",
+      "DescribeVpcs",
+      [{ _result: { Vpcs: [{ VpcId: scannedVpcId }] } }],
+    );
+
+    // VPCs in other accounts or regions that weren't scanned are left off the graph
+    same(await Route53Scanner.getEdges!(privateConnector), [
+      {
+        source: "arn:aws:route53:::hostedzone/ZPRIVATE",
+        target: scannedVpcId,
+        metadata: { label: "internal.example.com." },
+      },
+    ]);
   },
 );

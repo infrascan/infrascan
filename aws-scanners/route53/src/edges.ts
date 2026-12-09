@@ -14,6 +14,8 @@ import type {
 } from "@aws-sdk/client-elastic-load-balancing-v2";
 
 import type {
+  GetHostedZoneCommandInput,
+  GetHostedZoneCommandOutput,
   ResourceRecordSet,
   ListResourceRecordSetsCommandOutput,
 } from "@aws-sdk/client-route-53";
@@ -28,6 +30,7 @@ import type {
   GetBucketWebsiteOutput,
 } from "@aws-sdk/client-s3";
 import type { Connector, State, SelectedEdge } from "@infrascan/shared-types";
+import { buildHostedZoneArn } from "./hosted-zone";
 
 type RecordsByService = {
   cloudfront: ResourceRecordSet[];
@@ -233,6 +236,45 @@ export async function resolveSnsEdges(
     .filter((edge): edge is SelectedEdge => edge != null);
 }
 
+/**
+ * Private hosted zone -> VPC, for each VPC the zone is associated with.
+ * Only VPCs that were scanned are linked, as associated VPCs can belong to other accounts.
+ */
+export async function resolveVpcAssociationEdges(
+  stateConnector: Connector,
+): Promise<SelectedEdge[]> {
+  const hostedZoneState: State<
+    GetHostedZoneCommandOutput,
+    GetHostedZoneCommandInput
+  >[] =
+    (await evaluateSelectorGlobally(
+      "Route53|GetHostedZone|[]",
+      stateConnector,
+    )) ?? [];
+  const scannedVpcIds: (string | undefined)[] =
+    (await evaluateSelectorGlobally(
+      "EC2|DescribeVpcs|[]._result.Vpcs[].VpcId",
+      stateConnector,
+    )) ?? [];
+  const vpcIds = new Set(scannedVpcIds);
+
+  return hostedZoneState.flatMap(({ _result, _parameters, _metadata }) => {
+    const zoneId = _result.HostedZone?.Id ?? _parameters?.Id;
+    if (zoneId == null) {
+      return [];
+    }
+    const zoneArn = buildHostedZoneArn(zoneId, _metadata);
+    return (_result.VPCs ?? [])
+      .filter((vpc) => vpc.VPCId != null && vpcIds.has(vpc.VPCId))
+      .map((vpc) =>
+        formatEdge(zoneArn, {
+          name: _result.HostedZone?.Name ?? zoneId,
+          target: vpc.VPCId!,
+        }),
+      );
+  });
+}
+
 export async function getEdges(
   stateConnector: Connector,
 ): Promise<SelectedEdge[]> {
@@ -255,6 +297,11 @@ export async function getEdges(
   const s3Edges = await resolveS3Edges(s3, stateConnector);
   const elbEdges = await resolveElbEdges(elb, stateConnector);
   const snsEdges = await resolveSnsEdges(route53Records, stateConnector);
+  const vpcAssociationEdges = await resolveVpcAssociationEdges(stateConnector);
 
-  return cloudfrontEdges.concat(s3Edges).concat(elbEdges).concat(snsEdges);
+  return cloudfrontEdges
+    .concat(s3Edges)
+    .concat(elbEdges)
+    .concat(snsEdges)
+    .concat(vpcAssociationEdges);
 }

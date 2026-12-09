@@ -8,6 +8,9 @@ import {
   ListHostedZonesByNameCommand,
   ListHostedZonesByNameCommandInput,
   ListHostedZonesByNameCommandOutput,
+  GetHostedZoneCommand,
+  GetHostedZoneCommandInput,
+  GetHostedZoneCommandOutput,
   ListResourceRecordSetsCommand,
   ListResourceRecordSetsCommandInput,
   ListResourceRecordSetsCommandOutput,
@@ -61,6 +64,67 @@ export async function ListHostedZonesByName(
     context.region,
     "Route53",
     "ListHostedZonesByName",
+    state,
+  );
+}
+export async function GetHostedZone(
+  client: Route53Client,
+  stateConnector: Connector,
+  context: AwsContext,
+  logger: Logger = console,
+): Promise<void> {
+  const getterDebug = debug("route-53:GetHostedZone");
+  const state: GenericState[] = [];
+  const label = `route-53:GetHostedZone in ${context.region}`;
+  getterDebug("Fetching state");
+  const resolvers = [
+    {
+      Key: "Id",
+      Selector:
+        "Route53|ListHostedZonesByName|[]._result.HostedZones[] | [?Config.PrivateZone].Id",
+    },
+  ];
+  const parameterQueue = (await resolveFunctionCallParameters(
+    context.account,
+    context.region,
+    resolvers,
+    stateConnector,
+  )) as GetHostedZoneCommandInput[];
+  for (const parameters of parameterQueue) {
+    const preparedParams: GetHostedZoneCommandInput = parameters;
+    try {
+      const cmd = new GetHostedZoneCommand(preparedParams);
+      const result: GetHostedZoneCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      state.push({
+        _metadata: {
+          account: context.account,
+          region: context.region,
+          timestamp: Date.now(),
+        },
+        _parameters: preparedParams,
+        _result: result,
+      });
+    } catch (err: unknown) {
+      if (err instanceof Route53ServiceException) {
+        if (err?.$retryable) {
+          logger.warn(`${label} failed even after retrying`, err);
+        } else {
+          logger.warn("Encountered unretryable error", err);
+        }
+      } else {
+        logger.error("Encountered unexpected error", err);
+      }
+    }
+  }
+  getterDebug("Recording state");
+  await stateConnector.onServiceScanCompleteCallback(
+    context.account,
+    context.region,
+    "Route53",
+    "GetHostedZone",
     state,
   );
 }

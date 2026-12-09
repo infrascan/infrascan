@@ -3,6 +3,7 @@ import type { ScannerDefinition } from "@infrascan/shared-types";
 
 export type Route53Functions =
   | "ListHostedZonesByName"
+  | "GetHostedZone"
   | "ListResourceRecordSets";
 
 const Route53Scanner: ScannerDefinition<
@@ -18,6 +19,17 @@ const Route53Scanner: ScannerDefinition<
   getters: [
     {
       fn: "ListHostedZonesByName",
+    },
+    {
+      // Only private hosted zones are associated with VPCs, so public zones are skipped
+      fn: "GetHostedZone",
+      parameters: [
+        {
+          Key: "Id",
+          Selector:
+            "Route53|ListHostedZonesByName|[]._result.HostedZones[] | [?Config.PrivateZone].Id",
+        },
+      ],
     },
     {
       fn: "ListResourceRecordSets",

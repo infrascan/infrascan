@@ -11,6 +11,11 @@ import {
   type State,
   type WithCallContext,
 } from "@infrascan/shared-types";
+import {
+  getHostedZones,
+  normalizeHostedZoneId,
+  type VpcAssociation,
+} from "./hosted-zone";
 
 export interface AliasTarget {
   hostedZoneId?: string;
@@ -32,11 +37,28 @@ export interface CaaRecord {
   values: string[];
 }
 
+/**
+ * The hosted zone a record is defined in
+ */
+export interface RecordHostedZone {
+  id: string;
+  name?: string;
+  /**
+   * Private hosted zones are only resolvable from within their associated VPCs
+   */
+  privateZone?: boolean;
+  /**
+   * The VPCs the record can be resolved from, when the record is in a private hosted zone
+   */
+  vpcAssociations?: VpcAssociation[];
+}
+
 export interface Route53State {
   alias?: AliasTarget;
   resourceRecords?: string[];
   ttl?: number;
   caa?: CaaRecord;
+  hostedZone?: RecordHostedZone;
 }
 
 export type Route53Record = BaseState<ListResourceRecordSetsCommandInput> & {
@@ -56,6 +78,10 @@ type RecordSetsPageWithCaa = State<
    * CAA values in the page's hosted zone, keyed by record name
    */
   _caa: Record<string, string[]>;
+  /**
+   * The hosted zone the page's records are defined in
+   */
+  _hostedZone?: RecordHostedZone;
 };
 
 type RecordWithContext = WithCallContext<
@@ -63,6 +89,7 @@ type RecordWithContext = WithCallContext<
   ListResourceRecordSetsCommandInput
 > & {
   Caa?: CaaRecord;
+  $hostedZone?: RecordHostedZone;
 };
 
 /**
@@ -93,7 +120,7 @@ export const Route53RecordEntity: TranslatedEntity<
   RecordSetsPageWithCaa,
   RecordWithContext
 > = {
-  version: "0.2.0",
+  version: "0.3.0",
   debugLabel: "route53-record",
   provider: "aws",
   command: "ListResourceRecordSets",
@@ -103,12 +130,32 @@ export const Route53RecordEntity: TranslatedEntity<
   selector: "Route53|ListResourceRecordSets|[]",
 
   async getState(state, context) {
-    const recordPages = await evaluateSelector<RecordSetsPage>(
-      context.account,
-      context.region,
-      Route53RecordEntity.selector,
-      state,
-    );
+    const [recordPages, { zonePages, vpcAssociations }] = await Promise.all([
+      evaluateSelector<RecordSetsPage>(
+        context.account,
+        context.region,
+        Route53RecordEntity.selector,
+        state,
+      ),
+      getHostedZones(state, context.account, context.region),
+    ]);
+    const zonesById: Record<string, RecordHostedZone> = {};
+    for (const zonePage of zonePages) {
+      for (const zone of zonePage._result.HostedZones ?? []) {
+        if (zone.Id != null) {
+          const zoneId = normalizeHostedZoneId(zone.Id);
+          const privateZone = zone.Config?.PrivateZone ?? false;
+          zonesById[zoneId] = {
+            id: zoneId,
+            name: zone.Name,
+            privateZone,
+            vpcAssociations: privateZone
+              ? vpcAssociations[zoneId] ?? []
+              : undefined,
+          };
+        }
+      }
+    }
     // Record sets are paginated per hosted zone, so a zone's CAA records can span several pages
     const caaByZone: Record<string, Record<string, string[]>> = {};
     const zoneKey = (page: RecordSetsPage) =>
@@ -130,6 +177,7 @@ export const Route53RecordEntity: TranslatedEntity<
     return recordPages.map((page) => ({
       ...page,
       _caa: caaByZone[zoneKey(page)] ?? {},
+      _hostedZone: zonesById[normalizeHostedZoneId(zoneKey(page))],
     }));
   },
 
@@ -147,6 +195,7 @@ export const Route53RecordEntity: TranslatedEntity<
             record.Name != null
               ? findCaaRecord(record.Name, val._caa)
               : undefined,
+          $hostedZone: val._hostedZone,
           $metadata: val._metadata,
           $parameters: val._parameters,
         }),
@@ -230,6 +279,10 @@ export const Route53RecordEntity: TranslatedEntity<
 
       if (val.Caa != null) {
         route53Context.caa = val.Caa;
+      }
+
+      if (val.$hostedZone != null) {
+        route53Context.hostedZone = val.$hostedZone;
       }
 
       return route53Context;
