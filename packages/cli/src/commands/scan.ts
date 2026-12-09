@@ -22,6 +22,7 @@ import {
   LocalStore,
 } from "../store/local-store";
 import { writeSnapshot } from "../store/write-snapshot";
+import { defineStoreParameter } from "./store-option";
 
 const DEFAULT_OUTPUT_DIRECTORY = "./state";
 
@@ -78,11 +79,10 @@ export default class ScanCmd extends CommandLineAction {
       argumentName: "ENVIRONMENT",
       description: "Saved environment to scan, e.g. prod.",
     });
-    this._store = this.defineStringParameter({
-      parameterLongName: "--store",
-      argumentName: "PATH_TO_STORE",
-      description: `Store to use with --env. Default: ${DEFAULT_STORE_LABEL}.`,
-    });
+    this._store = defineStoreParameter(
+      this,
+      `Store to use with --env. Default: ${DEFAULT_STORE_LABEL}.`,
+    );
   }
 
   private async scanAccounts(

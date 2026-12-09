@@ -15,16 +15,15 @@ import {
   createStreamLogger,
   formatDuration,
 } from "../../progress";
-import { writeScanMetadata } from "../../state";
 import {
-  DEFAULT_STORE,
   GRAPH_FILE,
   INFORMATIONAL_GRAPH_FILE,
-  LocalStore,
-} from "../../store/local-store";
-import { SnapshotWriteError, writeSnapshot } from "../../store/write-snapshot";
+  writeScanMetadata,
+} from "../../state";
+import { DEFAULT_STORE, LocalStore } from "../../store/local-store";
+import { writeSnapshot } from "../../store/write-snapshot";
 import { Account, ROLE_SESSION_NAME } from "./account";
-import { errorMessage } from "./errors";
+import { SnapshotWriteError, errorMessage } from "../../errors";
 import { displayPath, formatNextSteps } from "./next-steps";
 import createScanProgressRenderer from "./scan-progress";
 

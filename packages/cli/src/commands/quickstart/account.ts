@@ -19,7 +19,7 @@ import {
   promptRoleArn,
 } from "../../prompts";
 import { ProgressLine } from "../../progress";
-import { errorMessage, usageError } from "./errors";
+import { errorMessage, usageError } from "../../errors";
 
 // Matches the fallback used by @infrascan/sdk when no default region is given.
 const FALLBACK_REGION = "us-east-1";

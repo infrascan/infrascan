@@ -3,7 +3,7 @@ import {
   CommandLineStringParameter,
 } from "@rushstack/ts-command-line";
 import { table } from "./format";
-import { defineStoreParameter, openStore } from "./store";
+import { defineStoreParameter, openStore } from "../store-option";
 
 export default class EnvListCmd extends CommandLineAction {
   readonly #store: CommandLineStringParameter;

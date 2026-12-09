@@ -7,13 +7,13 @@ import {
 } from "@rushstack/ts-command-line";
 import { canPrompt, isPromptCancelled } from "../../prompts";
 import { plural } from "./format";
+import { command } from "../quickstart/next-steps";
 import {
-  command,
   defineStoreParameter,
   environmentArgument,
   openStore,
   storeArgs,
-} from "./store";
+} from "../store-option";
 
 /** Asks before deleting. Cancelling with ctrl+c keeps the environment. */
 async function confirmDelete(message: string): Promise<boolean> {
@@ -82,13 +82,14 @@ export default class EnvRmCmd extends CommandLineAction {
       const interactive = canPrompt();
       if (!interactive) {
         throw new Error(
-          `${holds}. To delete it, run: ${command(
+          `${holds}. To delete it, run: ${command([
+            "infrascan",
             "env",
             "rm",
             environment,
             ...storeArgs(this.#store, store),
             "--yes",
-          )}`,
+          ])}`,
         );
       }
       const confirmed = await confirmDelete(`${holds}. Delete it?`);

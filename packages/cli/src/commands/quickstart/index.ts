@@ -13,9 +13,10 @@ import {
   DEFAULT_STORE_LABEL,
   LocalStore,
 } from "../../store/local-store";
+import { defineStoreParameter } from "../store-option";
 import { Account, AccountFlags } from "./account";
 import readEnvironment, { readSavedEnvironment } from "./environment";
-import { isUsageError, usageError } from "./errors";
+import { isUsageError, usageError } from "../../errors";
 import scanAndGraph from "./run";
 import { DEFAULT_ENVIRONMENT, saveEnvironment } from "./save";
 import resolveAccounts from "./wizard";
@@ -96,11 +97,10 @@ export default class QuickstartCmd extends CommandLineAction {
       description:
         "Environment to save into, or saved environment to scan, e.g. prod.",
     });
-    this.#store = this.defineStringParameter({
-      parameterLongName: "--store",
-      argumentName: "PATH_TO_STORE",
-      description: `Store to save into. Default: ${DEFAULT_STORE_LABEL}.`,
-    });
+    this.#store = defineStoreParameter(
+      this,
+      `Store to save into. Default: ${DEFAULT_STORE_LABEL}.`,
+    );
   }
 
   protected async onExecute(): Promise<void> {
