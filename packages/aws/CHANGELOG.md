@@ -1,5 +1,31 @@
 # @infrascan/aws
 
+## 0.9.2
+
+### Patch Changes
+
+- Updated dependencies [[`4c24deb5222947681838941f5f81a70280f3624e`](https://github.com/infrascan/infrascan/commit/4c24deb5222947681838941f5f81a70280f3624e), [`24c45e31b0bff56ec604ad160d30dad222743b00`](https://github.com/infrascan/infrascan/commit/24c45e31b0bff56ec604ad160d30dad222743b00)]:
+  - @infrascan/aws-acm-scanner@0.2.0
+  - @infrascan/aws-api-gateway-scanner@0.10.0
+  - @infrascan/aws-autoscaling-scanner@0.7.0
+  - @infrascan/aws-cloudfront-scanner@0.10.0
+  - @infrascan/aws-cloudwatch-logs-scanner@0.8.0
+  - @infrascan/aws-dynamodb-scanner@0.8.0
+  - @infrascan/aws-ec2-scanner@0.12.0
+  - @infrascan/aws-ecs-scanner@0.10.0
+  - @infrascan/aws-elastic-load-balancing-scanner@0.9.0
+  - @infrascan/aws-elasticache-scanner@0.2.0
+  - @infrascan/aws-eventbridge-scanner@0.4.0
+  - @infrascan/aws-kinesis-scanner@0.7.0
+  - @infrascan/aws-kms-scanner@0.2.0
+  - @infrascan/aws-lambda-scanner@0.9.0
+  - @infrascan/aws-rds-scanner@0.10.0
+  - @infrascan/aws-route53-scanner@0.10.0
+  - @infrascan/aws-s3-scanner@0.9.0
+  - @infrascan/aws-sns-scanner@0.8.0
+  - @infrascan/aws-sqs-scanner@0.8.0
+  - @infrascan/aws-step-function-scanner@0.8.0
+
 ## 0.9.1
 
 ### Patch Changes
