@@ -17,7 +17,7 @@
   "scripts": {
     "dev": "node ./dist/index.js",
     "build": "tsdown --config ../../internal/tsconfig/tsdown.config.mjs",
-    "test": "echo \"Error: no test specified\"",
+    "test": "tap src/*.test.ts --allow-incomplete-coverage -- --typescript",
     "lint": "tsc --noEmit && prettier \"src/**/*.ts\" -c && eslint .",
     "lint:fix": "prettier src/**/*.ts -w ; eslint . --fix",
     "clean": "rm -rf dist node_modules"
@@ -43,7 +43,6 @@
     "@aws-sdk/client-iam": "catalog:",
     "@aws-sdk/client-sts": "catalog:",
     "@infrascan/core": "workspace:^",
-    "@smithy/util-retry": "^3.0.1",
     "debug": "^4",
     "jmespath": "^0.16.0",
     "minimatch": "^5.1.0"
@@ -58,6 +57,7 @@
     "@typescript-eslint/parser": "^8.35.0",
     "eslint-config-custom": "workspace:*",
     "@infrascan/tsconfig": "workspace:*",
-    "typescript": "5.8.3"
+    "typescript": "5.8.3",
+    "tap": "^21"
   }
 }

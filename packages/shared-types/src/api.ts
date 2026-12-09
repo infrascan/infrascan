@@ -75,10 +75,28 @@ export interface Connector {
   getGlobalStateForServiceFunction: GetGlobalStateForServiceFunction;
 }
 
+/**
+ * Retry settings for the AWS SDK clients a scanner builds. Each client builds its own retry strategy from these,
+ * using the retry code bundled with that client. Unset fields fall back to the client's own resolution:
+ * `AWS_RETRY_MODE` / `AWS_MAX_ATTEMPTS`, then the shared config file, then the SDK defaults.
+ */
+export interface AwsRetryConfig {
+  retryMode?: "standard" | "adaptive";
+  maxAttempts?: number;
+}
+
+/**
+ * Builds the client a scanner's getters call.
+ *
+ * `retryStrategy` is an explicit strategy object, which the client uses in place of `retryConfig` when given.
+ * `retryConfig` comes last so scanners built before it existed keep working: they ignore it, and the client falls
+ * back to its defaults.
+ */
 type ClientBuilder<T, P extends Provider> = (
   credentials: AwsCredentialIdentityProvider,
   context: ProviderContextMap[P],
   retryStrategy?: RetryStrategy | RetryStrategyV2,
+  retryConfig?: AwsRetryConfig,
 ) => T;
 
 /**

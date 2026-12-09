@@ -1,6 +1,10 @@
 import { S3Client } from "@aws-sdk/client-s3";
 
-import type { AwsContext, ServiceModule } from "@infrascan/shared-types";
+import type {
+  AwsContext,
+  AwsRetryConfig,
+  ServiceModule,
+} from "@infrascan/shared-types";
 
 import type {
   AwsCredentialIdentityProvider,
@@ -24,11 +28,14 @@ export function getClient(
   credentials: AwsCredentialIdentityProvider,
   context: AwsContext,
   retryStrategy?: RetryStrategy | RetryStrategyV2,
+  retryConfig?: AwsRetryConfig,
 ): S3Client {
   const s3Client = new S3Client({
     credentials,
     region: context.region,
     followRegionRedirects: true,
+    retryMode: retryConfig?.retryMode,
+    maxAttempts: retryConfig?.maxAttempts,
     retryStrategy,
   });
   registerMiddleware(s3Client);
