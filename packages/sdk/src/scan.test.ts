@@ -1,8 +1,11 @@
 import t from "tap";
 import { IAM } from "@aws-sdk/client-iam";
+import { resolveClientRetryOptions } from "@infrascan/core";
 import type {
   AwsContext,
   AwsRetryConfig,
+  AwsRetryStrategy,
+  ClientRetryConfig,
   Connector,
   ServiceModule,
 } from "@infrascan/shared-types";
@@ -38,7 +41,7 @@ t.test(
     const client = new IAM({
       credentials,
       region: "us-east-1",
-      ...DEFAULT_RETRY_CONFIG,
+      ...resolveClientRetryOptions(DEFAULT_RETRY_CONFIG),
     });
     const strategy = (await client.config.retryStrategy()) as any;
     t.equal(strategy.mode, "adaptive");
@@ -61,44 +64,53 @@ t.test(
 );
 
 t.test(
-  "scanService hands the retry settings to the scanner's client builder",
+  "scanService hands its retry config to the scanner's client builder",
   async (t) => {
-    const calls: unknown[][] = [];
-    const scanner = {
-      provider: "aws",
-      service: "test",
-      key: "Test",
-      callPerRegion: true,
-      getters: [],
-      getClient: (...args: unknown[]) => {
-        calls.push(args);
-        return {};
-      },
-    } as unknown as ServiceModule<unknown, "aws">;
     const context: AwsContext = {
       account: "0".repeat(12),
       region: "us-east-1",
     };
-    const retryConfig: AwsRetryConfig = {
-      retryMode: "standard",
-      maxAttempts: 2,
+    const runScan = async (retryConfig?: ClientRetryConfig) => {
+      const calls: unknown[][] = [];
+      const scanner = {
+        provider: "aws",
+        service: "test",
+        key: "Test",
+        callPerRegion: true,
+        getters: [],
+        getClient: (...args: unknown[]) => {
+          calls.push(args);
+          return {};
+        },
+      } as unknown as ServiceModule<unknown, "aws">;
+      await scanService(
+        scanner,
+        credentials,
+        {} as Connector,
+        new IAMStorage(),
+        new IAM({ credentials, region: "us-east-1" }),
+        context,
+        retryConfig,
+        console,
+      );
+      t.equal(calls.length, 1);
+      t.equal(calls[0][1], context);
+      return calls[0][2];
     };
 
-    await scanService(
-      scanner,
-      credentials,
-      {} as Connector,
-      new IAMStorage(),
-      new IAM({ credentials, region: "us-east-1" }),
-      context,
-      undefined,
-      console,
-      retryConfig,
-    );
+    const settings: AwsRetryConfig = { retryMode: "standard", maxAttempts: 2 };
+    t.equal(await runScan(settings), settings, "passes settings through");
 
-    t.equal(calls.length, 1);
-    t.equal(calls[0][1], context);
-    t.equal(calls[0][2], undefined, "builds no strategy object of its own");
-    t.equal(calls[0][3], retryConfig);
+    const strategy = (await new IAM({
+      credentials,
+      region: "us-east-1",
+    }).config.retryStrategy()) as AwsRetryStrategy;
+    t.equal(await runScan(strategy), strategy, "passes a strategy through");
+
+    t.same(
+      await runScan(undefined),
+      resolveRetryConfig(),
+      "defaults to the resolved retry config",
+    );
   },
 );

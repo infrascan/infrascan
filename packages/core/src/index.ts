@@ -16,6 +16,7 @@ import type {
 export * from "./graph";
 export * from "./errors";
 export * from "./date";
+export * from "./retry";
 
 export const Size = {
   Bytes: "B" as SizeUnit,

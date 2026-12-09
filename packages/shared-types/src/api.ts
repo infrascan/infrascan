@@ -86,17 +86,23 @@ export interface AwsRetryConfig {
 }
 
 /**
- * Builds the client a scanner's getters call.
- *
- * `retryStrategy` is an explicit strategy object, which the client uses in place of `retryConfig` when given.
- * `retryConfig` comes last so scanners built before it existed keep working: they ignore it, and the client falls
- * back to its defaults.
+ * How a scanner's client retries: either settings the client builds its own strategy from ({@link AwsRetryConfig}),
+ * or a ready-made strategy object, which the client uses as is. A strategy object must come from the same
+ * `@smithy/core` version as the clients, or it may misread their errors.
+ */
+export type ClientRetryConfig = AwsRetryConfig | AwsRetryStrategy;
+
+/** A ready-made AWS SDK retry strategy object. */
+export type AwsRetryStrategy = RetryStrategy | RetryStrategyV2;
+
+/**
+ * Builds the client a scanner's getters call. Pass `retryConfig` to the client through `resolveClientRetryOptions`
+ * from `@infrascan/core`, which tells the two forms apart.
  */
 type ClientBuilder<T, P extends Provider> = (
   credentials: AwsCredentialIdentityProvider,
   context: ProviderContextMap[P],
-  retryStrategy?: RetryStrategy | RetryStrategyV2,
-  retryConfig?: AwsRetryConfig,
+  retryConfig?: ClientRetryConfig,
 ) => T;
 
 /**

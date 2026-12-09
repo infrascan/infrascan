@@ -2,17 +2,16 @@ import { EC2 } from "@aws-sdk/client-ec2";
 import { GetCallerIdentityCommandOutput, STS } from "@aws-sdk/client-sts";
 import { IAM } from "@aws-sdk/client-iam";
 
-import type {
-  AwsCredentialIdentityProvider,
-  RetryStrategy,
-} from "@aws-sdk/types";
+import type { AwsCredentialIdentityProvider } from "@aws-sdk/types";
 import type {
   AwsContext,
   AwsRetryConfig,
+  ClientRetryConfig,
   Connector,
   ServiceModule,
   Logger,
 } from "@infrascan/shared-types";
+import { resolveClientRetryOptions } from "@infrascan/core";
 import { IAMStorage, scanIamRole } from "./aws/helpers/iam";
 
 export type CredentialProviderFactory = (
@@ -74,12 +73,12 @@ export function resolveRetryConfig(
 export async function whoami(
   credentials: AwsCredentialIdentityProvider,
   region: string,
-  retryConfig: AwsRetryConfig = resolveRetryConfig(),
+  retryConfig: ClientRetryConfig = resolveRetryConfig(),
 ): Promise<GetCallerIdentityCommandOutput> {
   const stsClient = new STS({
     credentials,
     region,
-    ...retryConfig,
+    ...resolveClientRetryOptions(retryConfig),
   });
   return stsClient.getCallerIdentity({});
 }
@@ -91,9 +90,13 @@ export async function getAllRegions(
   credentials: AwsCredentialIdentityProvider,
   region: string,
   regionFilter?: string[],
-  retryConfig: AwsRetryConfig = resolveRetryConfig(),
+  retryConfig: ClientRetryConfig = resolveRetryConfig(),
 ): Promise<string[]> {
-  const ec2Client = new EC2({ region, credentials, ...retryConfig });
+  const ec2Client = new EC2({
+    region,
+    credentials,
+    ...resolveClientRetryOptions(retryConfig),
+  });
   const { Regions } = await ec2Client.describeRegions({});
   const awsRegions =
     Regions?.map(({ RegionName }) => RegionName as string) ?? [];
@@ -154,15 +157,12 @@ export async function scanService(
   iamStorage: IAMStorage,
   iamClient: IAM,
   context: AwsContext,
-  retryStrategy?: RetryStrategy,
+  retryConfig: ClientRetryConfig = resolveRetryConfig(),
   logger: Logger = console,
-  retryConfig: AwsRetryConfig = resolveRetryConfig(),
 ): Promise<void> {
-  // The client builds its own retry strategy from retryConfig, unless an explicit strategy is given.
   const serviceClient = serviceScanner.getClient(
     credentials,
     context,
-    retryStrategy,
     retryConfig,
   );
   for (const scannerFn of serviceScanner.getters) {
