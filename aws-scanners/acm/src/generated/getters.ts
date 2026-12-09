@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   ACMClient,
   ACMServiceException,
@@ -25,6 +28,7 @@ export async function ListCertificates(
 ): Promise<void> {
   const getterDebug = debug("acm:ListCertificates");
   const state: GenericState[] = [];
+  const label = `acm:ListCertificates in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -50,6 +54,7 @@ export async function ListCertificates(
   )) as ListCertificatesCommandInput[];
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
       // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: ListCertificatesCommandInput =
@@ -57,7 +62,9 @@ export async function ListCertificates(
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new ListCertificatesCommand(preparedParams);
-        const result: ListCertificatesCommandOutput = await client.send(cmd);
+        const result: ListCertificatesCommandOutput =
+          await withThrottleRecovery(() => client.send(cmd), { label, logger });
+        pageCount += 1;
         state.push({
           _metadata: {
             account: context.account,
@@ -76,12 +83,19 @@ export async function ListCertificates(
       } catch (err: unknown) {
         if (err instanceof ACMServiceException) {
           if (err?.$retryable) {
-            logger.warn("Encountered retryable error", err);
+            logger.warn(`${label} failed even after retrying`, err);
           } else {
             logger.warn("Encountered unretryable error", err);
           }
         } else {
           logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
         }
         pagingToken = undefined;
       }
@@ -104,6 +118,7 @@ export async function DescribeCertificate(
 ): Promise<void> {
   const getterDebug = debug("acm:DescribeCertificate");
   const state: GenericState[] = [];
+  const label = `acm:DescribeCertificate in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -122,7 +137,8 @@ export async function DescribeCertificate(
     const preparedParams: DescribeCertificateCommandInput = parameters;
     try {
       const cmd = new DescribeCertificateCommand(preparedParams);
-      const result: DescribeCertificateCommandOutput = await client.send(cmd);
+      const result: DescribeCertificateCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -135,7 +151,7 @@ export async function DescribeCertificate(
     } catch (err: unknown) {
       if (err instanceof ACMServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }

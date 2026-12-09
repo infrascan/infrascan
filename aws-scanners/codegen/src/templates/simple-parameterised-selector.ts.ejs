@@ -6,6 +6,7 @@ export async function <%= getter.id ?? getter.fn %>(
 ): Promise<void> {
     const getterDebug = debug("<%= service %>:<%= getter.id ?? getter.fn %>");
     const state: GenericState[] = [];
+    const label = `<%= service %>:<%= getter.id ?? getter.fn %> in ${context.region}`;
     getterDebug("Fetching state");
     const resolvers = <%- JSON.stringify(getter.parameters) %>;
     const parameterQueue = await resolveFunctionCallParameters(context.account, context.region, resolvers, stateConnector) as <%= getter.fn %>CommandInput[];
@@ -13,7 +14,7 @@ export async function <%= getter.id ?? getter.fn %>(
         const preparedParams: <%= getter.fn %>CommandInput = parameters;
         try {
             const cmd = new <%= getter.fn %>Command(preparedParams);
-            const result: <%= getter.fn %>CommandOutput = await client.send(cmd);
+            const result: <%= getter.fn %>CommandOutput = await withThrottleRecovery(() => client.send(cmd), { label, logger });
             state.push({ _metadata: 
                 { account: context.account, region: context.region, timestamp: Date.now() }, 
                 _parameters: preparedParams, 
@@ -22,7 +23,7 @@ export async function <%= getter.id ?? getter.fn %>(
         } catch(err: unknown) {
             if(err instanceof <%= serviceErrorType %>) {
                 if(err?.$retryable) {
-                    logger.warn("Encountered retryable error", err);
+                    logger.warn(`${label} failed even after retrying`, err);
                 } else {
                     logger.warn("Encountered unretryable error", err);
                 }

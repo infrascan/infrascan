@@ -11,7 +11,10 @@ import type {
   ServiceModule,
   Logger,
 } from "@infrascan/shared-types";
-import { resolveClientRetryOptions } from "@infrascan/core";
+import {
+  resolveClientRetryOptions,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import { IAMStorage, scanIamRole } from "./aws/helpers/iam";
 
 export type CredentialProviderFactory = (
@@ -171,7 +174,11 @@ export async function scanService(
   if (serviceScanner.getIamRoles != null) {
     const iamRoles = await serviceScanner.getIamRoles(connector);
     for (const { roleArn } of iamRoles) {
-      await scanIamRole(iamStorage, iamClient, roleArn).catch((err) => {
+      // A role is only stored once all its calls succeed, so a throttled role is scanned again from the start.
+      await withThrottleRecovery(
+        () => scanIamRole(iamStorage, iamClient, roleArn),
+        { label: `iam role ${roleArn}`, logger },
+      ).catch((err) => {
         logger.error(
           "An error occurred while scanning role:",
           roleArn,

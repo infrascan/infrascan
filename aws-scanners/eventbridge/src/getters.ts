@@ -1,4 +1,4 @@
-import { evaluateSelector } from "@infrascan/core";
+import { evaluateSelector, withThrottleRecovery } from "@infrascan/core";
 import {
   EventBridgeClient,
   EventBridgeServiceException,
@@ -31,6 +31,7 @@ export async function ListTargetsByRule(
 ): Promise<void> {
   const getterDebug = debug("eventbridge:ListTargetsByRule");
   const state: GenericState[] = [];
+  const label = `eventbridge:ListTargetsByRule in ${context.region}`;
   getterDebug("Fetching state");
   const listRulesState = await evaluateSelector<
     State<ListRulesCommandOutput, ListRulesCommandInput>
@@ -55,6 +56,7 @@ export async function ListTargetsByRule(
 
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
       const preparedParams: ListTargetsByRuleCommandInput = {
         ...parameters,
@@ -62,7 +64,12 @@ export async function ListTargetsByRule(
       };
       try {
         const cmd = new ListTargetsByRuleCommand(preparedParams);
-        const result: ListTargetsByRuleCommandOutput = await client.send(cmd);
+        const result: ListTargetsByRuleCommandOutput =
+          await withThrottleRecovery(() => client.send(cmd), {
+            label,
+            logger,
+          });
+        pageCount += 1;
         state.push({
           _metadata: {
             account: context.account,
@@ -76,12 +83,19 @@ export async function ListTargetsByRule(
       } catch (err: unknown) {
         if (err instanceof EventBridgeServiceException) {
           if (err?.$retryable) {
-            logger.warn("Encountered retryable error", err);
+            logger.warn(`${label} failed even after retrying`, err);
           } else {
             logger.warn("Encountered unretryable error", err);
           }
         } else {
           logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
         }
         pagingToken = undefined;
       }

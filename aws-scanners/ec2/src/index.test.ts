@@ -3,6 +3,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { env } from "process";
 import t from "tap";
+import { THROTTLE_RECOVERY_DELAYS_MS } from "@infrascan/core";
 import { mockClient } from "aws-sdk-client-mock";
 import { fromProcess } from "@aws-sdk/credential-providers";
 import {
@@ -284,7 +285,11 @@ t.test("Handles retryable EC2 errors correctly", async ({ equal, pass }) => {
     throw new Error("Function should not throw on retryable errors");
   }
 
-  equal(mockedEc2Client.commandCalls(DescribeSecurityGroupsCommand).length, 1);
+  // Throttling errors get an extra attempt after each recovery pause before the getter gives up
+  equal(
+    mockedEc2Client.commandCalls(DescribeSecurityGroupsCommand).length,
+    1 + THROTTLE_RECOVERY_DELAYS_MS.length,
+  );
 });
 
 // Test: Non-retryable error handling

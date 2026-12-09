@@ -7,14 +7,17 @@ export async function <%= getter.id ?? getter.fn %>(
 ): Promise<void> {
     const getterDebug = debug("<%= service %>:<%= getter.id ?? getter.fn %>");
     const state: GenericState[] = [];
+    const label = `<%= service %>:<%= getter.id ?? getter.fn %> in ${context.region}`;
     getterDebug("Fetching state");
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
         const preparedParams: <%= getter.fn %>CommandInput = {};
         preparedParams["<%= getter.paginationToken.request %>"] = pagingToken;
         try {
             const cmd = new <%= getter.fn %>Command(preparedParams);
-            const result: <%= getter.fn %>CommandOutput = await client.send(cmd);
+            const result: <%= getter.fn %>CommandOutput = await withThrottleRecovery(() => client.send(cmd), { label, logger });
+            pageCount += 1;
             state.push({ _metadata: 
                 { account: context.account, region: context.region, timestamp: Date.now() }, 
                 _parameters: preparedParams, 
@@ -29,12 +32,15 @@ export async function <%= getter.id ?? getter.fn %>(
         } catch(err: unknown) {
             if(err instanceof <%= serviceErrorType %>) {
                 if(err?.$retryable) {
-                    logger.warn("Encountered retryable error", err);
+                    logger.warn(`${label} failed even after retrying`, err);
                 } else {
                     logger.warn("Encountered unretryable error", err);
                 }
             } else {
                 logger.error("Encountered unexpected error", err);
+            }
+            if(pageCount > 0) {
+                logger.warn(`Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`);
             }
             pagingToken = undefined;
         }

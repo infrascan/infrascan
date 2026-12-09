@@ -1,6 +1,7 @@
 import {
   evaluateSelectorGlobally,
   resolveFunctionCallParameters,
+  withThrottleRecovery,
 } from "@infrascan/core";
 import {
   SFNClient,
@@ -29,14 +30,20 @@ export async function ListStateMachines(
 ): Promise<void> {
   const getterDebug = debug("sfn:ListStateMachines");
   const state: GenericState[] = [];
+  const label = `sfn:ListStateMachines in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: ListStateMachinesCommandInput = {};
     preparedParams["nextToken"] = pagingToken;
     try {
       const cmd = new ListStateMachinesCommand(preparedParams);
-      const result: ListStateMachinesCommandOutput = await client.send(cmd);
+      const result: ListStateMachinesCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -55,12 +62,17 @@ export async function ListStateMachines(
     } catch (err: unknown) {
       if (err instanceof SFNServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -82,6 +94,7 @@ export async function DescribeStateMachine(
 ): Promise<void> {
   const getterDebug = debug("sfn:DescribeStateMachine");
   const state: GenericState[] = [];
+  const label = `sfn:DescribeStateMachine in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -100,7 +113,8 @@ export async function DescribeStateMachine(
     const preparedParams: DescribeStateMachineCommandInput = parameters;
     try {
       const cmd = new DescribeStateMachineCommand(preparedParams);
-      const result: DescribeStateMachineCommandOutput = await client.send(cmd);
+      const result: DescribeStateMachineCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -113,7 +127,7 @@ export async function DescribeStateMachine(
     } catch (err: unknown) {
       if (err instanceof SFNServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }

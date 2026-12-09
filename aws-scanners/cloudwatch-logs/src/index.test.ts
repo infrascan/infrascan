@@ -162,3 +162,60 @@ t.test(
     }
   },
 );
+
+t.test(
+  "A page that's still throttled after the SDK's retries is fetched again rather than ending pagination",
+  async ({ equal, same }) => {
+    const testContext = {
+      region: "eu-west-1",
+      account: "1".repeat(8),
+    };
+    const pagedConnector = buildFsConnector(mkdtempSync(baseDirectory));
+    const client = CloudwatchLogsScanner.getClient(fromProcess(), testContext);
+    const mocked = mockClient(client);
+
+    const throttle = Object.assign(new Error("Rate exceeded"), {
+      name: "ThrottlingException",
+      $metadata: { httpStatusCode: 400 },
+    });
+    mocked
+      .on(DescribeLogGroupsCommand)
+      .resolvesOnce({
+        logGroups: [{ logGroupName: "first", arn: "arn:first" }],
+        nextToken: "page-2",
+      })
+      .rejectsOnce(throttle)
+      .resolvesOnce({
+        logGroups: [{ logGroupName: "second", arn: "arn:second" }],
+      });
+    mocked.on(DescribeSubscriptionFiltersCommand).resolves({});
+
+    const warnings: unknown[] = [];
+    const logger = {
+      debug() {},
+      info() {},
+      warn: (message: unknown) => warnings.push(message),
+      error() {},
+    };
+    const [describeLogGroups] = CloudwatchLogsScanner.getters;
+    await describeLogGroups(client, pagedConnector, testContext, logger);
+
+    const calls = mocked.commandCalls(DescribeLogGroupsCommand);
+    equal(calls.length, 3, "first page, throttled second page, second page");
+    equal(calls[2].args[0].input.nextToken, "page-2");
+
+    const state = await pagedConnector.resolveStateForServiceFunction(
+      testContext.account,
+      testContext.region,
+      "CloudWatchLogs",
+      "DescribeLogGroups",
+    );
+    same(
+      state.flatMap((page: any) =>
+        page._result.logGroups.map((group: any) => group.logGroupName),
+      ),
+      ["first", "second"],
+    );
+    equal(warnings.length, 1, "one warning, for the pause");
+  },
+);

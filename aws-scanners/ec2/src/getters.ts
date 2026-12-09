@@ -1,4 +1,4 @@
-import { evaluateSelector } from "@infrascan/core";
+import { evaluateSelector, withThrottleRecovery } from "@infrascan/core";
 import {
   DescribeManagedPrefixListsCommandInput,
   DescribeManagedPrefixListsCommandOutput,
@@ -136,6 +136,7 @@ export async function GetManagedPrefixListEntries(
 ): Promise<void> {
   const getterDebug = debug("ec2:GetManagedPrefixListEntries");
   const state: GenericState[] = [];
+  const label = `ec2:GetManagedPrefixListEntries in ${context.region}`;
   getterDebug("Fetching state");
   const prefixListIds = await resolvePrefixListIdsToFetch(
     stateConnector,
@@ -144,6 +145,7 @@ export async function GetManagedPrefixListEntries(
 
   for (const prefixListId of prefixListIds) {
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
       const preparedParams: GetManagedPrefixListEntriesCommandInput = {
         PrefixListId: prefixListId,
@@ -152,7 +154,11 @@ export async function GetManagedPrefixListEntries(
       try {
         const cmd = new GetManagedPrefixListEntriesCommand(preparedParams);
         const result: GetManagedPrefixListEntriesCommandOutput =
-          await client.send(cmd);
+          await withThrottleRecovery(() => client.send(cmd), {
+            label,
+            logger,
+          });
+        pageCount += 1;
         state.push({
           _metadata: {
             account: context.account,
@@ -169,12 +175,17 @@ export async function GetManagedPrefixListEntries(
       } catch (err: unknown) {
         if (err instanceof EC2ServiceException) {
           if (err?.$retryable) {
-            logger.warn("Encountered retryable error", err);
+            logger.warn(`${label} failed even after retrying`, err);
           } else {
             logger.warn("Encountered unretryable error", err);
           }
         } else {
           logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${prefixListId} after ${pageCount} page(s), so its results are incomplete.`,
+          );
         }
         pagingToken = undefined;
       }

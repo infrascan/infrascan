@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   DynamoDBClient,
   DynamoDBServiceException,
@@ -25,11 +28,15 @@ export async function ListTables(
 ): Promise<void> {
   const getterDebug = debug("dynamodb:ListTables");
   const state: GenericState[] = [];
+  const label = `dynamodb:ListTables in ${context.region}`;
   getterDebug("ListTables");
   const preparedParams: ListTablesCommandInput = {};
   try {
     const cmd = new ListTablesCommand(preparedParams);
-    const result: ListTablesCommandOutput = await client.send(cmd);
+    const result: ListTablesCommandOutput = await withThrottleRecovery(
+      () => client.send(cmd),
+      { label, logger },
+    );
     state.push({
       _metadata: {
         account: context.account,
@@ -42,7 +49,7 @@ export async function ListTables(
   } catch (err: unknown) {
     if (err instanceof DynamoDBServiceException) {
       if (err?.$retryable) {
-        logger.warn("Encountered retryable error", err);
+        logger.warn(`${label} failed even after retrying`, err);
       } else {
         logger.warn("Encountered unretryable error", err);
       }
@@ -67,6 +74,7 @@ export async function DescribeTable(
 ): Promise<void> {
   const getterDebug = debug("dynamodb:DescribeTable");
   const state: GenericState[] = [];
+  const label = `dynamodb:DescribeTable in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -84,7 +92,10 @@ export async function DescribeTable(
     const preparedParams: DescribeTableCommandInput = parameters;
     try {
       const cmd = new DescribeTableCommand(preparedParams);
-      const result: DescribeTableCommandOutput = await client.send(cmd);
+      const result: DescribeTableCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -97,7 +108,7 @@ export async function DescribeTable(
     } catch (err: unknown) {
       if (err instanceof DynamoDBServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }

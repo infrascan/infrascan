@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   CloudFrontClient,
   CloudFrontServiceException,
@@ -31,14 +34,20 @@ export async function ListDistributions(
 ): Promise<void> {
   const getterDebug = debug("cloudfront:ListDistributions");
   const state: GenericState[] = [];
+  const label = `cloudfront:ListDistributions in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: ListDistributionsCommandInput = {};
     preparedParams["Marker"] = pagingToken;
     try {
       const cmd = new ListDistributionsCommand(preparedParams);
-      const result: ListDistributionsCommandOutput = await client.send(cmd);
+      const result: ListDistributionsCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -57,12 +66,17 @@ export async function ListDistributions(
     } catch (err: unknown) {
       if (err instanceof CloudFrontServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -84,6 +98,7 @@ export async function GetDistributionConfig(
 ): Promise<void> {
   const getterDebug = debug("cloudfront:GetDistributionConfig");
   const state: GenericState[] = [];
+  const label = `cloudfront:GetDistributionConfig in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -102,7 +117,8 @@ export async function GetDistributionConfig(
     const preparedParams: GetDistributionConfigCommandInput = parameters;
     try {
       const cmd = new GetDistributionConfigCommand(preparedParams);
-      const result: GetDistributionConfigCommandOutput = await client.send(cmd);
+      const result: GetDistributionConfigCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -115,7 +131,7 @@ export async function GetDistributionConfig(
     } catch (err: unknown) {
       if (err instanceof CloudFrontServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -141,6 +157,7 @@ export async function ListTagsForResource(
 ): Promise<void> {
   const getterDebug = debug("cloudfront:ListTagsForResource");
   const state: GenericState[] = [];
+  const label = `cloudfront:ListTagsForResource in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -159,7 +176,8 @@ export async function ListTagsForResource(
     const preparedParams: ListTagsForResourceCommandInput = parameters;
     try {
       const cmd = new ListTagsForResourceCommand(preparedParams);
-      const result: ListTagsForResourceCommandOutput = await client.send(cmd);
+      const result: ListTagsForResourceCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -172,7 +190,7 @@ export async function ListTagsForResource(
     } catch (err: unknown) {
       if (err instanceof CloudFrontServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -199,16 +217,18 @@ export async function ListOriginAccessControls(
 ): Promise<void> {
   const getterDebug = debug("cloudfront:ListOriginAccessControls");
   const state: GenericState[] = [];
+  const label = `cloudfront:ListOriginAccessControls in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: ListOriginAccessControlsCommandInput = {};
     preparedParams["Marker"] = pagingToken;
     try {
       const cmd = new ListOriginAccessControlsCommand(preparedParams);
-      const result: ListOriginAccessControlsCommandOutput = await client.send(
-        cmd,
-      );
+      const result: ListOriginAccessControlsCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -227,12 +247,17 @@ export async function ListOriginAccessControls(
     } catch (err: unknown) {
       if (err instanceof CloudFrontServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }

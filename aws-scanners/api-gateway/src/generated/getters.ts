@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   ApiGatewayV2Client,
   ApiGatewayV2ServiceException,
@@ -34,14 +37,20 @@ export async function GetApis(
 ): Promise<void> {
   const getterDebug = debug("apigatewayv2:GetApis");
   const state: GenericState[] = [];
+  const label = `apigatewayv2:GetApis in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: GetApisCommandInput = {};
     preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new GetApisCommand(preparedParams);
-      const result: GetApisCommandOutput = await client.send(cmd);
+      const result: GetApisCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -60,12 +69,17 @@ export async function GetApis(
     } catch (err: unknown) {
       if (err instanceof ApiGatewayV2ServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -88,14 +102,20 @@ export async function GetDomainNames(
 ): Promise<void> {
   const getterDebug = debug("apigatewayv2:GetDomainNames");
   const state: GenericState[] = [];
+  const label = `apigatewayv2:GetDomainNames in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: GetDomainNamesCommandInput = {};
     preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new GetDomainNamesCommand(preparedParams);
-      const result: GetDomainNamesCommandOutput = await client.send(cmd);
+      const result: GetDomainNamesCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -114,12 +134,17 @@ export async function GetDomainNames(
     } catch (err: unknown) {
       if (err instanceof ApiGatewayV2ServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -142,6 +167,7 @@ export async function GetRoutes(
 ): Promise<void> {
   const getterDebug = debug("apigatewayv2:GetRoutes");
   const state: GenericState[] = [];
+  const label = `apigatewayv2:GetRoutes in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "ApiId", Selector: "ApiGatewayV2|GetApis|[]._result.Items[].ApiId" },
@@ -154,13 +180,18 @@ export async function GetRoutes(
   )) as GetRoutesCommandInput[];
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
       // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: GetRoutesCommandInput = structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new GetRoutesCommand(preparedParams);
-        const result: GetRoutesCommandOutput = await client.send(cmd);
+        const result: GetRoutesCommandOutput = await withThrottleRecovery(
+          () => client.send(cmd),
+          { label, logger },
+        );
+        pageCount += 1;
         state.push({
           _metadata: {
             account: context.account,
@@ -179,12 +210,19 @@ export async function GetRoutes(
       } catch (err: unknown) {
         if (err instanceof ApiGatewayV2ServiceException) {
           if (err?.$retryable) {
-            logger.warn("Encountered retryable error", err);
+            logger.warn(`${label} failed even after retrying`, err);
           } else {
             logger.warn("Encountered unretryable error", err);
           }
         } else {
           logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
         }
         pagingToken = undefined;
       }
@@ -208,6 +246,7 @@ export async function GetIntegrations(
 ): Promise<void> {
   const getterDebug = debug("apigatewayv2:GetIntegrations");
   const state: GenericState[] = [];
+  const label = `apigatewayv2:GetIntegrations in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "ApiId", Selector: "ApiGatewayV2|GetApis|[]._result.Items[].ApiId" },
@@ -220,6 +259,7 @@ export async function GetIntegrations(
   )) as GetIntegrationsCommandInput[];
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
       // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: GetIntegrationsCommandInput =
@@ -227,7 +267,11 @@ export async function GetIntegrations(
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new GetIntegrationsCommand(preparedParams);
-        const result: GetIntegrationsCommandOutput = await client.send(cmd);
+        const result: GetIntegrationsCommandOutput = await withThrottleRecovery(
+          () => client.send(cmd),
+          { label, logger },
+        );
+        pageCount += 1;
         state.push({
           _metadata: {
             account: context.account,
@@ -246,12 +290,19 @@ export async function GetIntegrations(
       } catch (err: unknown) {
         if (err instanceof ApiGatewayV2ServiceException) {
           if (err?.$retryable) {
-            logger.warn("Encountered retryable error", err);
+            logger.warn(`${label} failed even after retrying`, err);
           } else {
             logger.warn("Encountered unretryable error", err);
           }
         } else {
           logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
         }
         pagingToken = undefined;
       }
@@ -275,6 +326,7 @@ export async function GetAuthorizers(
 ): Promise<void> {
   const getterDebug = debug("apigatewayv2:GetAuthorizers");
   const state: GenericState[] = [];
+  const label = `apigatewayv2:GetAuthorizers in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "ApiId", Selector: "ApiGatewayV2|GetApis|[]._result.Items[].ApiId" },
@@ -287,6 +339,7 @@ export async function GetAuthorizers(
   )) as GetAuthorizersCommandInput[];
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
       // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: GetAuthorizersCommandInput =
@@ -294,7 +347,11 @@ export async function GetAuthorizers(
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new GetAuthorizersCommand(preparedParams);
-        const result: GetAuthorizersCommandOutput = await client.send(cmd);
+        const result: GetAuthorizersCommandOutput = await withThrottleRecovery(
+          () => client.send(cmd),
+          { label, logger },
+        );
+        pageCount += 1;
         state.push({
           _metadata: {
             account: context.account,
@@ -313,12 +370,19 @@ export async function GetAuthorizers(
       } catch (err: unknown) {
         if (err instanceof ApiGatewayV2ServiceException) {
           if (err?.$retryable) {
-            logger.warn("Encountered retryable error", err);
+            logger.warn(`${label} failed even after retrying`, err);
           } else {
             logger.warn("Encountered unretryable error", err);
           }
         } else {
           logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
         }
         pagingToken = undefined;
       }
