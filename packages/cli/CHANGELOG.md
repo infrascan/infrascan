@@ -1,5 +1,17 @@
 # @infrascan/cli
 
+## 0.19.0
+
+### Minor Changes
+
+- [#225](https://github.com/infrascan/infrascan/pull/225) [`5a09de9735ae154520fbf6ac4945fe5323d34110`](https://github.com/infrascan/infrascan/commit/5a09de9735ae154520fbf6ac4945fe5323d34110) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Add an `env` command to manage the environments in the store: `env list` lists them, `env get <environment>` shows an environment's accounts and snapshots, and `env rm <environment>` deletes one, asking first when it holds snapshots unless `--yes` is passed. Each takes `--store`.
+
+- [#226](https://github.com/infrascan/infrascan/pull/226) [`7ed08efc0ca56c12523b55e0cf79e8dd7f312efb`](https://github.com/infrascan/infrascan/commit/7ed08efc0ca56c12523b55e0cf79e8dd7f312efb) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `quickstart --env <name>` now scans an environment already saved in the store with its saved accounts, instead of running through setup again. This works without a terminal, and `--region` replaces the saved regions for that run. Passing `--config` or a credential flag keeps the previous behaviour.
+
+### Patch Changes
+
+- [#229](https://github.com/infrascan/infrascan/pull/229) [`a8a92d4bf13a1abd4953a98b626f423b7edc6e25`](https://github.com/infrascan/infrascan/commit/a8a92d4bf13a1abd4953a98b626f423b7edc6e25) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Shorter, clearer help text for every command. Long help is split into paragraphs with examples, and lines no longer break inside paths like `~/.infrascan/store`.
+
 ## 0.18.0
 
 ### Minor Changes
