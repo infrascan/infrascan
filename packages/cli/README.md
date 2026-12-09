@@ -166,6 +166,18 @@ Without `--env`, `render` reads the graph file given with `--input`: the `graph.
 infrascan render --input ./state/graph.json --browser
 ```
 
+### Env
+
+The `env` command manages the environments in your store, `~/.infrascan/store` unless `--store` names another:
+
+```sh
+infrascan env list        # each environment, its accounts, snapshot count and when it was last scanned
+infrascan env get prod    # an environment's accounts and regions, and its snapshots
+infrascan env rm prod     # deletes an environment and every snapshot in it
+```
+
+`env rm` asks before deleting an environment that holds snapshots, including incomplete ones from a scan that failed or is still running. Pass `--yes` (`-y`) to delete it without asking; without a terminal to ask in, it refuses unless `--yes` is given. An environment with no snapshots is deleted straight away.
+
 ### MCP
 
 The `mcp` command lets an AI assistant query the graphs in your store through the [Model Context Protocol](https://modelcontextprotocol.io): list the snapshots of each environment, find resources by name, DNS name or IP address, walk their relationships and inspect VPC networking. It serves the tools from [`@infrascan/mcp-tools`](https://www.npmjs.com/package/@infrascan/mcp-tools) over stdio, so it's run by an MCP client rather than by hand. It reads the store and makes no AWS calls.

@@ -1,4 +1,11 @@
-import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { GraphRef, GraphStore } from "@infrascan/mcp-tools";
@@ -250,6 +257,50 @@ export class LocalStore implements GraphStore {
       }
       throw err;
     }
+  }
+
+  /** The names of the store's environments, sorted. */
+  async listEnvironments(): Promise<string[]> {
+    if ((await this.check()) !== "store") return [];
+    return (await subdirectories(this.root))
+      .filter(isEnvironmentName)
+      .sort((a, b) => a.localeCompare(b));
+  }
+
+  /** Whether the store has a folder for the environment. */
+  async hasEnvironment(environment: string): Promise<boolean> {
+    const directory = this.environmentDirectory(environment);
+    if ((await this.check()) !== "store") return false;
+    try {
+      return (await stat(directory)).isDirectory();
+    } catch (err) {
+      if (isMissing(err)) return false;
+      throw err;
+    }
+  }
+
+  /**
+   * How many snapshot folders the environment holds, committed or not: an
+   * uncommitted one may belong to a scan which is still running.
+   */
+  async countSnapshotFolders(environment: string): Promise<number> {
+    const directory = this.snapshotsDirectory(environment);
+    if ((await this.check()) !== "store") return 0;
+    try {
+      return (await subdirectories(directory)).filter(
+        (id) => environmentOfSnapshot(id) === environment,
+      ).length;
+    } catch (err) {
+      if (isMissing(err)) return 0;
+      throw err;
+    }
+  }
+
+  /** Deletes the environment's folder: its environment.json and every snapshot. */
+  async removeEnvironment(environment: string): Promise<void> {
+    const directory = this.environmentDirectory(environment);
+    if ((await this.check()) !== "store") return;
+    await rm(directory, { recursive: true, force: true });
   }
 
   async list(): Promise<GraphRef[]> {
