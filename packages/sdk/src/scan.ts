@@ -37,7 +37,8 @@ export async function resolveCredentialsFromProvider(
   provider: ScanCredentialProvider,
   region: string,
 ): Promise<AwsCredentialIdentityProvider> {
-  if (isCredentialProviderFactory(provider)) {
+  const isProviderFactory = isCredentialProviderFactory(provider);
+  if (isProviderFactory) {
     return provider(region);
   }
   return provider;

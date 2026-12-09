@@ -33,7 +33,8 @@ function dedupeEdges(edges: SelectedEdge[]): SelectedEdge[] {
   const uniqueEdges = new Map<string, SelectedEdge>();
   edges.forEach((edge) => {
     const key = `${edge.source}-${edge.target}`;
-    if (!uniqueEdges.has(key)) {
+    const alreadyAdded = uniqueEdges.has(key);
+    if (!alreadyAdded) {
       uniqueEdges.set(key, edge);
     }
   });

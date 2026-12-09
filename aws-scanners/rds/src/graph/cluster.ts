@@ -119,7 +119,8 @@ type ClusterWithContext = WithCallContext<
 export function getClusterType(
   cluster: Pick<DBCluster, "Engine" | "DBClusterInstanceClass">,
 ): ClusterType {
-  if (cluster.Engine?.startsWith("aurora")) {
+  const isAuroraEngine = cluster.Engine?.startsWith("aurora");
+  if (isAuroraEngine) {
     return "aurora";
   }
   if (cluster.DBClusterInstanceClass != null) {

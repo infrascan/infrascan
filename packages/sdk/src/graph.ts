@@ -230,7 +230,8 @@ export async function resolveResourceGlob(
     return [];
   }
 
-  if (resourceArnFromPolicy.includes("*")) {
+  const isWildcardArn = resourceArnFromPolicy.includes("*");
+  if (isWildcardArn) {
     return nodesMap[resourceService]
       .filter(minimatch.filter(resourceArnFromPolicy, { partial: true }))
       .filter((nodeId) => nodeId != null) as string[];
@@ -265,7 +266,8 @@ export async function generateEdgesForPolicyStatements(
       : [statements];
     for (const statement of mappedStatements) {
       const { Resource } = statement;
-      if (Array.isArray(Resource)) {
+      const hasManyResources = Array.isArray(Resource);
+      if (hasManyResources) {
         for (const resourceGlobs of Resource) {
           const resolvedResources = await resolveResourceGlob(
             resourceGlobs,

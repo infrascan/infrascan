@@ -39,7 +39,8 @@ export async function getEdges(
         return [];
       }
       // Handle case of one to many edges
-      if (Array.isArray(target)) {
+      const hasManyTargets = Array.isArray(target);
+      if (hasManyTargets) {
         return target.map((edgeTarget) => formatEdge(source, edgeTarget));
       }
       return formatEdge(source, target);

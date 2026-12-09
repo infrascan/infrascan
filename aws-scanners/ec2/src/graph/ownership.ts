@@ -82,7 +82,8 @@ export async function resolvePlacements<T>(
         placements[id] = "owner";
       } else {
         const reportedByOwner = await idsReportedBy(owner.account, ownerRegion);
-        if (!reportedByOwner.has(id)) {
+        const isReportedByOwner = reportedByOwner.has(id);
+        if (!isReportedByOwner) {
           placements[id] = "observer";
         }
       }

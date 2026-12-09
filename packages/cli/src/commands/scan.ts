@@ -42,11 +42,13 @@ export default class ScanCmd extends CommandLineAction {
   public constructor(infrascanClient: Infrascan) {
     super({
       actionName: "scan",
-      summary: "Scans a set of AWS accounts",
-      documentation:
-        "Reads in config of accounts, regions and services to scans, and executes a scan against each in turn.\n\n" +
-        "With --env, scans an environment saved in the store (by quickstart) and writes a new snapshot of it, with both graphs, into the store, where infrascan mcp serves it. " +
-        "Without --env, the raw scan output is saved to the directory given with --output, for the graph command.",
+      summary: "Scan AWS accounts",
+      documentation: [
+        "Scan AWS accounts.",
+        "With --env, scan a saved environment and add a snapshot of it, with both graphs, to the store.",
+        `Without --env, scan the accounts in --config (default: your default credentials) and write the raw output to --output, for "infrascan graph".`,
+        "Examples:\n  infrascan scan --env prod\n  infrascan scan -c accounts.json -o ./state",
+      ].join("\n\n"),
     });
     this.infrascanClient = infrascanClient;
   }
@@ -57,30 +59,29 @@ export default class ScanCmd extends CommandLineAction {
       parameterShortName: "-c",
       argumentName: "PATH_TO_CONFIG",
       description:
-        "Config to use for the scan. Can't be combined with --env, which reads the environment's config from the store.",
+        "Scan config file listing accounts and regions. Not with --env.",
     });
 
     this._outputDirectory = this.defineStringParameter({
       parameterLongName: "--output",
       parameterShortName: "-o",
       argumentName: "PATH_TO_STATE_OUTPUT",
-      description: `Location to save scan output to. Defaults to ${DEFAULT_OUTPUT_DIRECTORY}. Can't be combined with --env, which writes into the store.`,
+      description: `Directory to write scan output to. Default: ${DEFAULT_OUTPUT_DIRECTORY}. Not with --env.`,
     });
     this._regions = this.defineStringListParameter({
       parameterLongName: "--region",
       argumentName: "REGION_TO_SCAN",
       description:
-        "The region to scan. This flag can be provided many times e.g. --region us-east-1 --region eu-west-1",
+        "Region to scan, replacing each account's regions. Repeatable.",
     });
     this._environment = this.defineStringParameter({
       parameterLongName: "--env",
       argumentName: "ENVIRONMENT",
-      description:
-        "An environment saved in the store, e.g. prod. Scans its accounts and writes a new snapshot of it into the store.",
+      description: "Saved environment to scan, e.g. prod.",
     });
     this._store = defineStoreParameter(
       this,
-      `The store to read the environment from and write the snapshot to, with --env. Defaults to ${DEFAULT_STORE_LABEL}.`,
+      `Store to use with --env. Default: ${DEFAULT_STORE_LABEL}.`,
     );
   }
 

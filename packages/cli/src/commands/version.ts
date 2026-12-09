@@ -14,8 +14,8 @@ export default class VersionCmd extends CommandLineAction {
   public constructor() {
     super({
       actionName: "version",
-      summary: "Prints the Infrascan CLI version",
-      documentation: "Prints the installed version of the Infrascan CLI.",
+      summary: "Print the CLI version",
+      documentation: "Print the installed Infrascan CLI version.",
     });
   }
 

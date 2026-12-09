@@ -33,7 +33,8 @@ export function shellQuote(
   arg: string,
   platform: NodeJS.Platform = process.platform,
 ): string {
-  if (/^[\w@%+=:,./\\-]+$/.test(arg)) {
+  const isPlain = /^[\w@%+=:,./\\-]+$/.test(arg);
+  if (isPlain) {
     return arg;
   }
   if (platform === "win32") {

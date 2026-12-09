@@ -8,17 +8,20 @@ import {
 import EnvGetCmd from "./get";
 import EnvListCmd from "./list";
 import EnvRmCmd from "./rm";
+import { formatHelp } from "../../help";
 
 /** Parses the arguments after `infrascan env`: the subcommand and its own parameters. */
 class EnvParser extends CommandLineParser {
   public constructor() {
     super({
       toolFilename: "infrascan env",
-      toolDescription: "Manages the environments in your Infrascan store.",
+      toolDescription: "Manage the environments in your store.",
+      toolEpilog: 'Run "infrascan env <subcommand> -h" for its options.',
     });
     this.addAction(new EnvListCmd());
     this.addAction(new EnvGetCmd());
     this.addAction(new EnvRmCmd());
+    formatHelp(this);
   }
 }
 
@@ -50,11 +53,13 @@ export function hoistOptions(
       positionals.push(...rest.slice(i + 1));
       break;
     }
-    if (!arg.startsWith("-")) {
+    const isOption = arg.startsWith("-");
+    if (!isOption) {
       positionals.push(arg);
     } else {
       options.push(arg);
-      if (takesValue.has(arg) && i + 1 < rest.length) {
+      const optionTakesValue = takesValue.has(arg);
+      if (optionTakesValue && i + 1 < rest.length) {
         i += 1;
         options.push(rest[i]);
       }
@@ -69,14 +74,20 @@ export default class EnvCmd extends CommandLineAction {
   public constructor() {
     super({
       actionName: "env",
-      summary: "Lists, shows and deletes the environments in your store",
-      documentation:
-        "Manages the environments in your Infrascan store with three subcommands: " +
-        '"env list" lists the environments, "env get <environment>" shows an environment\'s accounts and snapshots, and "env rm <environment>" deletes an environment and its snapshots. ' +
-        'Each takes --store to use a store somewhere else. Run "infrascan env <subcommand> --help" for its options.',
+      summary: "List, show and delete saved environments",
+      documentation: [
+        "Manage the environments in your store.",
+        [
+          "Subcommands:",
+          "  list        list environments",
+          "  get NAME    show an environment's accounts and snapshots",
+          "  rm NAME     delete an environment and its snapshots",
+        ].join("\n"),
+        'Run "infrascan env <subcommand> -h" for its options.',
+      ].join("\n\n"),
     });
     this.#args = this.defineCommandLineRemainder({
-      description: "The subcommand, list, get or rm, and its arguments.",
+      description: "Subcommand and its arguments.",
     });
   }
 

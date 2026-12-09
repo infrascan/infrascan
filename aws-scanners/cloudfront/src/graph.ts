@@ -206,7 +206,8 @@ function isViewerTlsRequired(
   if (policies.length === 0) {
     return undefined;
   }
-  if (policies.includes("allow-all")) {
+  const allowsAllViewers = policies.includes("allow-all");
+  if (allowsAllViewers) {
     return false;
   }
   return policies.every((policy) => SECURE_VIEWER_PROTOCOL_POLICIES.has(policy))

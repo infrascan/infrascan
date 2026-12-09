@@ -126,7 +126,8 @@ export async function saveEnvironment(
       name = await promptEnvironmentName({ validate: checkName });
     }
   } catch (err) {
-    if (isUsageError(err) || isPromptCancelled(err)) {
+    const rethrowAsIs = isUsageError(err) || isPromptCancelled(err);
+    if (rethrowAsIs) {
       throw err;
     }
     throw usageError(errorMessage(err));

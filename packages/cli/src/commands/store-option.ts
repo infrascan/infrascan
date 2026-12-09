@@ -11,7 +11,7 @@ import {
 /** Defines a command's --store parameter. */
 export function defineStoreParameter(
   provider: CommandLineParameterProvider,
-  description = `The store holding the environments. Defaults to ${DEFAULT_STORE_LABEL}.`,
+  description = `Store to use. Default: ${DEFAULT_STORE_LABEL}.`,
 ): CommandLineStringParameter {
   return provider.defineStringParameter({
     parameterLongName: "--store",

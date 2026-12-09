@@ -10,13 +10,14 @@ import QuickstartCmd from "./commands/quickstart";
 import RenderCmd from "./commands/render";
 import ScanCmd from "./commands/scan";
 import VersionCmd from "./commands/version";
+import { formatHelp } from "./help";
 
 class InfrascanCLI extends CommandLineParser {
   public constructor() {
     super({
       toolFilename: "infrascan",
-      toolDescription:
-        'The "infrascan" tool helps you stay on top of your cloud infrastructure.',
+      toolDescription: "Scan AWS accounts and graph their infrastructure.",
+      toolEpilog: 'Run "infrascan <command> -h" for a command\'s options.',
     });
 
     const infrascanClient = registerAwsScanners(new Infrascan());
@@ -27,6 +28,7 @@ class InfrascanCLI extends CommandLineParser {
     this.addAction(new RenderCmd());
     this.addAction(new ScanCmd(infrascanClient));
     this.addAction(new VersionCmd());
+    formatHelp(this);
   }
 
   protected onExecute(): Promise<void> {

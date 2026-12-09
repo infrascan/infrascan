@@ -20,7 +20,8 @@ async function generateEdgesForS3BackedDistributions(
   const cloudfrontS3Edges = new Map<string, SelectedEdge>();
   const addEdge = (edge: SelectedEdge) => {
     const edgeId = `${edge.source}-${edge.target}`;
-    if (!cloudfrontS3Edges.has(edgeId)) {
+    const alreadyAdded = cloudfrontS3Edges.has(edgeId);
+    if (!alreadyAdded) {
       cloudfrontS3Edges.set(edgeId, edge);
     }
   };
@@ -84,16 +85,19 @@ async function generateEdgesForS3BackedDistributions(
         ).shift() as string;
 
         // Only draw edges to buckets that were scanned, so the target node exists
-        if (!scannedBuckets.has(bucketName)) {
+        const isBucketScanned = scannedBuckets.has(bucketName);
+        if (!isBucketScanned) {
           return;
         }
         const bucketNodeId = formatS3NodeId(bucketName);
 
         const originAccessControlId = distributionOrigin.OriginAccessControlId;
-        if (
-          originAccessControlId &&
-          scannedOriginAccessControls.has(`${account}/${originAccessControlId}`)
-        ) {
+        const isOriginAccessControlScanned =
+          !!originAccessControlId &&
+          scannedOriginAccessControls.has(
+            `${account}/${originAccessControlId}`,
+          );
+        if (isOriginAccessControlScanned) {
           // Route the edge through the OAC: distribution → OAC → bucket
           const oacNodeId = formatOriginAccessControlNodeId(
             account,

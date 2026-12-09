@@ -209,7 +209,8 @@ function getEventPatternSources(eventPattern?: string): string[] | undefined {
     if (typeof source === "string") {
       return [source];
     }
-    if (Array.isArray(source)) {
+    const hasManySources = Array.isArray(source);
+    if (hasManySources) {
       return source.filter(
         (matcher): matcher is string => typeof matcher === "string",
       );

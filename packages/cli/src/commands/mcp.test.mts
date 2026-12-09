@@ -91,7 +91,8 @@ test("mcp serves the store given with --store", async (t) => {
   const store = t.testdir(storeFixture);
   const client = await serve(t, ["--store", store]);
 
-  const { graphs } = JSON.parse((await callText(client, "list_graphs")).text);
+  const listed = await callText(client, "list_graphs");
+  const { graphs } = JSON.parse(listed.text);
   t.same(
     graphs.map((ref: { id: string }) => ref.id),
     ["prod-20261205143012", "staging-eu-20261204110000"],
@@ -112,8 +113,9 @@ test("mcp serves the default store, and scans written after startup", async (t) 
   const home = t.testdir({});
   const client = await serve(t, [], { HOME: home, USERPROFILE: home });
 
+  const empty = await callText(client, "list_graphs");
   t.match(
-    (await callText(client, "list_graphs")).text,
+    empty.text,
     /no graphs yet/,
     "a missing default store is an empty store",
   );
@@ -130,9 +132,11 @@ test("mcp serves the default store, and scans written after startup", async (t) 
     writeFileSync(join(root, "prod", "snapshots", id, file), content);
   }
 
-  t.match((await callText(client, "list_graphs")).text, /prod-20261205143012/);
+  const written = await callText(client, "list_graphs");
+  t.match(written.text, /prod-20261205143012/);
+  const searched = await callText(client, "search_infrastructure");
   t.match(
-    (await callText(client, "search_infrastructure")).text,
+    searched.text,
     /arn:queue/,
     "the only graph is used when none is named",
   );

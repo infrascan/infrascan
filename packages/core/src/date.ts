@@ -15,7 +15,8 @@ const SECONDS_EPOCH_UPPER_BOUND = 1e11;
  * be expressed in seconds. Returns `null` for non-finite input.
  */
 function epochToMillis(value: number): number | null {
-  if (!Number.isFinite(value)) {
+  const isFiniteEpoch = Number.isFinite(value);
+  if (!isFiniteEpoch) {
     return null;
   }
   return Math.abs(value) < SECONDS_EPOCH_UPPER_BOUND ? value * 1000 : value;
@@ -61,14 +62,16 @@ function tryParseDate(input: unknown): Date | null {
 
   if (typeof input === "string") {
     const asFormattedDate = new Date(input);
-    if (!Number.isNaN(asFormattedDate.getTime())) {
+    const isValidFormattedDate = !Number.isNaN(asFormattedDate.getTime());
+    if (isValidFormattedDate) {
       return asFormattedDate;
     }
 
     // `new Date` cannot parse a bare numeric string (e.g. "1700000000"), so
     // fall back to treating it as a Unix epoch.
     const trimmed = input.trim();
-    if (/^[+-]?\d+(\.\d+)?$/.test(trimmed)) {
+    const isNumericString = /^[+-]?\d+(\.\d+)?$/.test(trimmed);
+    if (isNumericString) {
       const millis = epochToMillis(Number(trimmed));
       return millis != null ? dateFromMillis(millis) : null;
     }

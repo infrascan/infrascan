@@ -14,6 +14,8 @@ import {
   writeGraphOutput,
 } from "../state";
 
+const DEFAULT_STATE_DIRECTORY = "./state";
+
 export default class GraphCmd extends CommandLineAction {
   private _outputDirectory: CommandLineStringParameter;
 
@@ -24,9 +26,9 @@ export default class GraphCmd extends CommandLineAction {
   public constructor(infrascanClient: Infrascan) {
     super({
       actionName: "graph",
-      summary: "Graphs a set of AWS accounts which have been scanned",
+      summary: "Graph the output of a scan",
       documentation:
-        "Reads in the output of an account scan, and generates an infrastructure diagram from the output. The graph is saved to the local filesystem.",
+        'Build an infrastructure graph from the output of "infrascan scan" and write it to the same directory.',
     });
     this.infrascanClient = infrascanClient;
   }
@@ -36,24 +38,22 @@ export default class GraphCmd extends CommandLineAction {
       parameterLongName: "--input",
       parameterShortName: "-i",
       argumentName: "PATH_TO_STATE",
-      description:
-        "Location to read scan state from. This should be the same as the directory given to the scan command.",
-      defaultValue: "./state",
+      description: `Scan output directory, as given to scan --output. Default: ${DEFAULT_STATE_DIRECTORY}.`,
     });
     this._serializer = this.defineChoiceParameter({
       required: false,
       parameterLongName: "--serializer",
       description:
-        "Choice of graph serializer. Visual will output a cytoscape compatible graph intended for visual consumption. Informational will preserve the maximum amount of structured data to explore in other formats.",
+        'Graph format. "visual" (default): a Cytoscape graph for render. "informational": keeps all resource data, for other tools.',
       alternatives: ["visual", "informational"],
     });
   }
 
   protected async onExecute(): Promise<void> {
-    const scanMetadata = readScanMetadata(
-      this._outputDirectory.value as string,
-    );
-    const connector = buildFsConnector(this._outputDirectory.value as string);
+    const stateDirectory =
+      this._outputDirectory.value ?? DEFAULT_STATE_DIRECTORY;
+    const scanMetadata = readScanMetadata(stateDirectory);
+    const connector = buildFsConnector(stateDirectory);
 
     let nServicesScanned = 0;
     this.infrascanClient.registerPlugin({
@@ -76,7 +76,7 @@ export default class GraphCmd extends CommandLineAction {
       `Graph Complete. Found resources in ${nServicesScanned} services.`,
     );
     const outputPath = writeGraphOutput(
-      this._outputDirectory.value as string,
+      stateDirectory,
       graphData,
       informational ? INFORMATIONAL_GRAPH_FILE : GRAPH_FILE,
     );

@@ -30,7 +30,9 @@ function toAccounts(
   return config.map((accountConfig) => {
     const { regions, defaultRegion } = accountConfig;
     const credentialSource = credentialSourceFromScanConfig(accountConfig);
-    if (credentialSource.kind === "env" && !hasEnvCredentials()) {
+    const missingEnvCredentials =
+      credentialSource.kind === "env" && !hasEnvCredentials();
+    if (missingEnvCredentials) {
       throw usageError(
         `${source} uses environment credentials, but AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY aren't set.`,
       );
@@ -53,7 +55,8 @@ export default function readEnvironment(
   flags: AccountFlags,
   awsConfig?: SharedConfigFiles,
 ): Account[] {
-  if (hasCredentialFlags(flags)) {
+  const credentialsGiven = hasCredentialFlags(flags);
+  if (credentialsGiven) {
     throw usageError(
       "--config can't be combined with --profile, --role-to-assume or --credential-source.",
     );
@@ -80,7 +83,8 @@ export async function readSavedEnvironment(
   awsConfig?: SharedConfigFiles,
 ): Promise<Account[] | undefined> {
   const { environment, config, flags } = opts;
-  if (environment == null || config || hasCredentialFlags(flags)) {
+  const credentialsGiven = hasCredentialFlags(flags);
+  if (environment == null || config || credentialsGiven) {
     return undefined;
   }
   assertEnvironmentFlag(environment);

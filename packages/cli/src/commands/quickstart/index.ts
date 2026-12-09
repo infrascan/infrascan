@@ -41,18 +41,21 @@ export default class QuickstartCmd extends CommandLineAction {
   public constructor(infrascanClient: Infrascan) {
     super({
       actionName: "quickstart",
-      summary: "Scans AWS accounts and graphs them in one step",
-      documentation:
-        "Scans one or more AWS accounts and generates both a visual (cytoscape) graph and an informational graph covering all of them.\n\n" +
-        `Every run is saved as a new snapshot of an environment in your Infrascan store (${DEFAULT_STORE_LABEL}, or the one given with --store), where infrascan mcp serves it and infrascan scan --env scans it again. ` +
-        `The environment is the one named with --env; otherwise quickstart asks for a name, or uses "${DEFAULT_ENVIRONMENT}" without a terminal. ` +
-        "When --env names an environment already saved in the store, and neither --config nor credential flags are given, quickstart scans its saved accounts without asking anything (--region replaces their regions for this run). " +
-        "An existing environment is reused when it lists the same accounts, and is never overwritten.\n\n" +
-        "Pass an environment file with --config (the same format as the scan command) to scan several accounts. " +
-        "For a single account, credentials and regions can be given as flags, and anything not given is prompted for. " +
-        "Without credential flags, it also offers to add more accounts (each scanned in the --region regions, when given).\n\n" +
-        "quickstart needs a terminal to prompt in, unless it's given an environment file with --config or names a saved environment with --env, which leave nothing to prompt for. " +
-        "Without a terminal (e.g. in CI), pass --config or --env, or use the scan and graph commands.",
+      summary: "Scan AWS accounts and graph them in one step",
+      documentation: [
+        "Scan AWS accounts, graph them, and save the result as a new snapshot of an environment in your store.",
+        [
+          "Accounts come from the first of these that applies:",
+          "  --config FILE      an environment file, in the scan config format",
+          "  credential flags   one account; you're prompted for anything missing",
+          "  --env NAME         the accounts saved for that environment",
+          "  prompts            one or more accounts, set up interactively",
+        ].join("\n"),
+        "--region replaces each account's regions. For a saved environment, only for this run.",
+        `The snapshot is saved to the --env environment, or one you name when asked ("${DEFAULT_ENVIRONMENT}" without a terminal). An existing environment is reused only if it lists the same accounts. It's never overwritten.`,
+        'Without a terminal (e.g. CI), pass --config or a saved --env, or use "infrascan scan".',
+        "Examples:\n  infrascan quickstart\n  infrascan quickstart --profile prod-admin --region eu-west-1 --env prod\n  infrascan quickstart --env prod",
+      ].join("\n\n"),
     });
     this.infrascanClient = infrascanClient;
   }
@@ -63,40 +66,40 @@ export default class QuickstartCmd extends CommandLineAction {
       parameterShortName: "-c",
       argumentName: "PATH_TO_CONFIG",
       description:
-        "Environment file listing the accounts and regions to scan, in the same format as the scan command's config. Can't be combined with --profile, --role-to-assume or --credential-source.",
+        "Environment file listing accounts and regions, in the scan config format. Not with credential flags.",
     });
     this.#profile = this.defineStringParameter({
       parameterLongName: "--profile",
       argumentName: "PROFILE",
       description:
-        'AWS profile to scan with, from your shared config or credentials file. Equivalent to "profile" in the scan config file.',
+        'AWS profile to scan with. Same as "profile" in a scan config.',
     });
     this.#roleToAssume = this.defineStringParameter({
       parameterLongName: "--role-to-assume",
       argumentName: "ROLE_ARN",
       description:
-        'ARN of an IAM role to assume for the scan, using the default credential provider chain. Equivalent to "roleToAssume" in the scan config file.',
+        'IAM role to assume, using the default credential chain. Same as "roleToAssume" in a scan config.',
     });
     this.#credentialSource = this.defineChoiceParameter({
       parameterLongName: "--credential-source",
       alternatives: [...CREDENTIAL_SOURCES],
       description:
-        'Where to load credentials from. "profile" and "role" are implied by --profile and --role-to-assume. Use "env" for environment variables, or "default" for the default credential provider chain.',
+        'Where credentials come from. "env": environment variables. "default": the default credential chain. --profile and --role-to-assume imply "profile" and "role".',
     });
     this.#regions = this.defineStringListParameter({
       parameterLongName: "--region",
       argumentName: "REGION_TO_SCAN",
-      description:
-        "The region to scan, applied to every account. This flag can be provided many times e.g. --region us-east-1 --region eu-west-1",
+      description: "Region to scan in every account. Repeatable.",
     });
     this.#environment = this.defineStringParameter({
       parameterLongName: "--env",
       argumentName: "ENVIRONMENT",
-      description: `The environment to save the scan into, e.g. prod. An environment already saved in the store is scanned with its saved accounts, unless --config or credential flags are given. Without it, quickstart asks for a name, or uses "${DEFAULT_ENVIRONMENT}" without a terminal.`,
+      description:
+        "Environment to save into, or saved environment to scan, e.g. prod.",
     });
     this.#store = defineStoreParameter(
       this,
-      `The store to save the scan into. Defaults to ${DEFAULT_STORE_LABEL}.`,
+      `Store to save into. Default: ${DEFAULT_STORE_LABEL}.`,
     );
   }
 
@@ -133,7 +136,8 @@ export default class QuickstartCmd extends CommandLineAction {
         );
       } else {
         // An environment file leaves nothing to prompt for, so only the wizard needs a terminal.
-        if (!this.#config.value && !canPrompt()) {
+        const interactive = canPrompt();
+        if (!this.#config.value && !interactive) {
           throw usageError(
             "quickstart needs a terminal to prompt in. Without one, pass an environment file with --config, name an environment saved in the store with --env, or use `infrascan scan` and `infrascan graph`.",
           );
@@ -143,7 +147,7 @@ export default class QuickstartCmd extends CommandLineAction {
           : await resolveAccounts(flags, awsConfig);
         const created = await saveEnvironment(store, accounts, {
           name: this.#environment.value,
-          interactive: canPrompt(),
+          interactive,
         });
         environment = created.name;
         console.log(
@@ -153,11 +157,13 @@ export default class QuickstartCmd extends CommandLineAction {
         );
       }
     } catch (err) {
-      if (isPromptCancelled(err)) {
+      const cancelled = isPromptCancelled(err);
+      if (cancelled) {
         process.exitCode = 130;
         return;
       }
-      if (isUsageError(err)) {
+      const usageProblem = isUsageError(err);
+      if (usageProblem) {
         console.error(`✖ ${err.message}`);
         process.exitCode = 1;
         return;

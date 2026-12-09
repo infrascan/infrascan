@@ -12,7 +12,8 @@ export default async function resolveAccounts(
   awsConfig?: SharedConfigFiles,
 ): Promise<Account[]> {
   const first = await resolveAccount(flags, awsConfig);
-  if (hasCredentialFlags(flags)) {
+  const credentialsGiven = hasCredentialFlags(flags);
+  if (credentialsGiven) {
     return [first];
   }
 

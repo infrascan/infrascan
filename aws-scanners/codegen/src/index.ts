@@ -14,12 +14,14 @@ export default async function generateScanner(
   config: CodegenConfig,
 ) {
   const generatedFilesBasePath = join(config.basePath, "generated");
-  if (!existsSync(generatedFilesBasePath)) {
+  const generatedDirExists = existsSync(generatedFilesBasePath);
+  if (!generatedDirExists) {
     await mkdir(generatedFilesBasePath);
   }
 
   const targetPath = join(config.basePath, "generated/getters.ts");
-  if (existsSync(targetPath) && !config.overwrite) {
+  const targetExists = existsSync(targetPath);
+  if (targetExists && !config.overwrite) {
     console.warn(
       targetPath,
       " already exists. Pass overwrite: true in the codegen config to update it in place.",
@@ -34,7 +36,8 @@ export default async function generateScanner(
 
   if (!scannerDefinition.skipClientBuilder) {
     const clientTargetPath = join(config.basePath, "generated/client.ts");
-    if (existsSync(clientTargetPath) && !config.overwrite) {
+    const clientTargetExists = existsSync(clientTargetPath);
+    if (clientTargetExists && !config.overwrite) {
       console.warn(
         clientTargetPath,
         " already exists. Pass overwrite: true in the codegen config to update it in place.",
@@ -50,7 +53,8 @@ export default async function generateScanner(
 
   if (scannerDefinition.edges != null) {
     const graphTargetPath = join(config.basePath, "generated/graph.ts");
-    if (existsSync(graphTargetPath) && !config.overwrite) {
+    const graphTargetExists = existsSync(graphTargetPath);
+    if (graphTargetExists && !config.overwrite) {
       console.warn(
         graphTargetPath,
         " already exists. Pass overwrite: true in the codegen config to update it in place.",

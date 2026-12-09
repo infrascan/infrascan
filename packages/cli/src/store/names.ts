@@ -19,7 +19,8 @@ export const ENVIRONMENT_RULE =
 
 /** Throws a message naming the rule when `name` is not a valid environment name. */
 export function assertEnvironmentName(name: string): void {
-  if (!isEnvironmentName(name)) {
+  const valid = isEnvironmentName(name);
+  if (!valid) {
     throw new Error(
       `${JSON.stringify(
         name,
@@ -34,7 +35,8 @@ export function assertEnvironmentName(name: string): void {
  * environment, so hyphens in environment names are safe.
  */
 export function environmentOfSnapshot(id: string): string | undefined {
-  if (!SNAPSHOT_SUFFIX.test(id)) return undefined;
+  const hasSuffix = SNAPSHOT_SUFFIX.test(id);
+  if (!hasSuffix) return undefined;
   const environment = id.slice(0, -15);
   return isEnvironmentName(environment) ? environment : undefined;
 }

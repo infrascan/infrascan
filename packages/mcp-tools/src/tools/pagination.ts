@@ -70,12 +70,11 @@ function decodeCursor(cursor: string, total: number): number {
   } catch {
     throw new InvalidCursorError();
   }
-  if (
-    typeof offset !== "number" ||
-    !Number.isInteger(offset) ||
-    offset < 1 ||
-    offset >= total
-  ) {
+  if (typeof offset !== "number") {
+    throw new InvalidCursorError();
+  }
+  const isWholeNumber = Number.isInteger(offset);
+  if (!isWholeNumber || offset < 1 || offset >= total) {
     throw new InvalidCursorError();
   }
   return offset;
