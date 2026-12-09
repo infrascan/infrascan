@@ -15,6 +15,12 @@ export type PaginationToken = {
    * Where the token is found in the response. Use a dotted path when it is nested e.g. `DistributionList.NextMarker`
    */
   response?: string;
+  /**
+   * Further request parameters that say, with the token, where the next page starts, each copied from the response
+   * like the token is. Only the token decides whether there's another page. E.g. Route 53's ListResourceRecordSets
+   * pages on `StartRecordName` (the token), `StartRecordType` and `StartRecordIdentifier`.
+   */
+  extra?: { request: string; response: string }[];
 };
 
 export type BaseGetter = {

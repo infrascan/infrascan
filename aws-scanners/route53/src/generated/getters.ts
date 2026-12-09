@@ -32,32 +32,55 @@ export async function ListHostedZonesByName(
   const getterDebug = debug("route-53:ListHostedZonesByName");
   const state: GenericState[] = [];
   const label = `route-53:ListHostedZonesByName in ${context.region}`;
-  getterDebug("ListHostedZonesByName");
-  const preparedParams: ListHostedZonesByNameCommandInput = {};
-  try {
-    const cmd = new ListHostedZonesByNameCommand(preparedParams);
-    const result: ListHostedZonesByNameCommandOutput =
-      await withThrottleRecovery(() => client.send(cmd), { label, logger });
-    state.push({
-      _metadata: {
-        account: context.account,
-        region: context.region,
-        timestamp: Date.now(),
-      },
-      _parameters: preparedParams,
-      _result: result,
-    });
-  } catch (err: unknown) {
-    if (err instanceof Route53ServiceException) {
-      if (err?.$retryable) {
-        logger.warn(`${label} failed even after retrying`, err);
+  getterDebug("Fetching state");
+  let pagingToken: string | undefined;
+  let extraTokens: Record<string, unknown> = {};
+  let pageCount = 0;
+  do {
+    const preparedParams: ListHostedZonesByNameCommandInput = {};
+    preparedParams["DNSName"] = pagingToken;
+    Object.assign(preparedParams, extraTokens);
+    try {
+      const cmd = new ListHostedZonesByNameCommand(preparedParams);
+      const result: ListHostedZonesByNameCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
+      pageCount += 1;
+      state.push({
+        _metadata: {
+          account: context.account,
+          region: context.region,
+          timestamp: Date.now(),
+        },
+        _parameters: preparedParams,
+        _result: result,
+      });
+      pagingToken = result["NextDNSName"];
+      extraTokens = {
+        HostedZoneId: result["NextHostedZoneId"],
+      };
+      if (pagingToken != null) {
+        getterDebug("Found pagination token in response");
       } else {
-        logger.warn("Encountered unretryable error", err);
+        getterDebug("No pagination token found in response");
       }
-    } else {
-      logger.error("Encountered unexpected error", err);
+    } catch (err: unknown) {
+      if (err instanceof Route53ServiceException) {
+        if (err?.$retryable) {
+          logger.warn(`${label} failed even after retrying`, err);
+        } else {
+          logger.warn("Encountered unretryable error", err);
+        }
+      } else {
+        logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
+      }
+      pagingToken = undefined;
     }
-  }
+  } while (pagingToken != null);
   getterDebug("Recording state");
   await stateConnector.onServiceScanCompleteCallback(
     context.account,
@@ -128,6 +151,7 @@ export async function GetHostedZone(
     state,
   );
 }
+
 export async function ListResourceRecordSets(
   client: Route53Client,
   stateConnector: Connector,
@@ -151,31 +175,59 @@ export async function ListResourceRecordSets(
     stateConnector,
   )) as ListResourceRecordSetsCommandInput[];
   for (const parameters of parameterQueue) {
-    const preparedParams: ListResourceRecordSetsCommandInput = parameters;
-    try {
-      const cmd = new ListResourceRecordSetsCommand(preparedParams);
-      const result: ListResourceRecordSetsCommandOutput =
-        await withThrottleRecovery(() => client.send(cmd), { label, logger });
-      state.push({
-        _metadata: {
-          account: context.account,
-          region: context.region,
-          timestamp: Date.now(),
-        },
-        _parameters: preparedParams,
-        _result: result,
-      });
-    } catch (err: unknown) {
-      if (err instanceof Route53ServiceException) {
-        if (err?.$retryable) {
-          logger.warn(`${label} failed even after retrying`, err);
+    let pagingToken: string | undefined;
+    let extraTokens: Record<string, unknown> = {};
+    let pageCount = 0;
+    do {
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: ListResourceRecordSetsCommandInput =
+        structuredClone(parameters);
+      preparedParams["StartRecordName"] = pagingToken;
+      Object.assign(preparedParams, extraTokens);
+      try {
+        const cmd = new ListResourceRecordSetsCommand(preparedParams);
+        const result: ListResourceRecordSetsCommandOutput =
+          await withThrottleRecovery(() => client.send(cmd), { label, logger });
+        pageCount += 1;
+        state.push({
+          _metadata: {
+            account: context.account,
+            region: context.region,
+            timestamp: Date.now(),
+          },
+          _parameters: preparedParams,
+          _result: result,
+        });
+        pagingToken = result["NextRecordName"];
+        extraTokens = {
+          StartRecordType: result["NextRecordType"],
+          StartRecordIdentifier: result["NextRecordIdentifier"],
+        };
+        if (pagingToken != null) {
+          getterDebug("Found pagination token in response");
         } else {
-          logger.warn("Encountered unretryable error", err);
+          getterDebug("No pagination token found in response");
         }
-      } else {
-        logger.error("Encountered unexpected error", err);
+      } catch (err: unknown) {
+        if (err instanceof Route53ServiceException) {
+          if (err?.$retryable) {
+            logger.warn(`${label} failed even after retrying`, err);
+          } else {
+            logger.warn("Encountered unretryable error", err);
+          }
+        } else {
+          logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
+        }
+        pagingToken = undefined;
       }
-    }
+    } while (pagingToken != null);
   }
   getterDebug("Recording state");
   await stateConnector.onServiceScanCompleteCallback(

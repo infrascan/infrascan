@@ -15,6 +15,10 @@ const DynamoDBScanner: ScannerDefinition<
   getters: [
     {
       fn: "ListTables",
+      paginationToken: {
+        request: "ExclusiveStartTableName",
+        response: "LastEvaluatedTableName",
+      },
     },
     {
       fn: "DescribeTable",

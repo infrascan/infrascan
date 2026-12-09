@@ -123,3 +123,38 @@ t.test(
     equal(mockedSQSClient.commandCalls(GetQueueAttributesCommand).length, 0);
   },
 );
+
+t.test(
+  "ListQueues asks for 1,000 queues a page and follows NextToken",
+  async ({ equal }) => {
+    const testContext = {
+      region: "us-east-1",
+      account: "4".repeat(8),
+    };
+    const pagedConnector = buildFsConnector(mkdtempSync(baseDirectory));
+    const sqsClient = SQSScanner.getClient(fromProcess(), testContext);
+    const mockedClient = mockClient(sqsClient);
+    mockedClient
+      .on(ListQueuesCommand)
+      .resolvesOnce({ QueueUrls: ["https://sqs/q1"], NextToken: "page-2" })
+      .resolvesOnce({ QueueUrls: ["https://sqs/q2"] });
+    mockedClient.on(ListQueueTagsCommand).resolves({});
+    mockedClient.on(GetQueueAttributesCommand).resolves({});
+
+    for (const scannerFn of SQSScanner.getters) {
+      await scannerFn(sqsClient, pagedConnector, testContext);
+    }
+
+    const listCalls = mockedClient
+      .commandCalls(ListQueuesCommand)
+      .map((call) => call.args[0].input);
+    equal(listCalls.length, 2);
+    equal(listCalls[0].MaxResults, 1000);
+    equal(listCalls[1].NextToken, "page-2");
+    equal(
+      mockedClient.commandCalls(GetQueueAttributesCommand).length,
+      2,
+      "queues from both pages are described",
+    );
+  },
+);

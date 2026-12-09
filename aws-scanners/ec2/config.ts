@@ -95,7 +95,7 @@ const CloudWatchLogsScanner: ScannerDefinition<
       parameters: [
         {
           Key: "MaxResults",
-          Value: 10,
+          Value: 1000,
         },
       ],
       paginationToken: {
@@ -108,7 +108,7 @@ const CloudWatchLogsScanner: ScannerDefinition<
       parameters: [
         {
           Key: "MaxResults",
-          Value: 10,
+          Value: 1000,
         },
       ],
       paginationToken: {

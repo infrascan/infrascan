@@ -35,34 +35,52 @@ export async function ListTopics(
   const getterDebug = debug("sns:ListTopics");
   const state: GenericState[] = [];
   const label = `sns:ListTopics in ${context.region}`;
-  getterDebug("ListTopics");
-  const preparedParams: ListTopicsCommandInput = {};
-  try {
-    const cmd = new ListTopicsCommand(preparedParams);
-    const result: ListTopicsCommandOutput = await withThrottleRecovery(
-      () => client.send(cmd),
-      { label, logger },
-    );
-    state.push({
-      _metadata: {
-        account: context.account,
-        region: context.region,
-        timestamp: Date.now(),
-      },
-      _parameters: preparedParams,
-      _result: result,
-    });
-  } catch (err: unknown) {
-    if (err instanceof SNSServiceException) {
-      if (err?.$retryable) {
-        logger.warn(`${label} failed even after retrying`, err);
+  getterDebug("Fetching state");
+  let pagingToken: string | undefined;
+  let pageCount = 0;
+  do {
+    const preparedParams: ListTopicsCommandInput = {};
+    preparedParams["NextToken"] = pagingToken;
+    try {
+      const cmd = new ListTopicsCommand(preparedParams);
+      const result: ListTopicsCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
+      state.push({
+        _metadata: {
+          account: context.account,
+          region: context.region,
+          timestamp: Date.now(),
+        },
+        _parameters: preparedParams,
+        _result: result,
+      });
+      pagingToken = result["NextToken"];
+      if (pagingToken != null) {
+        getterDebug("Found pagination token in response");
       } else {
-        logger.warn("Encountered unretryable error", err);
+        getterDebug("No pagination token found in response");
       }
-    } else {
-      logger.error("Encountered unexpected error", err);
+    } catch (err: unknown) {
+      if (err instanceof SNSServiceException) {
+        if (err?.$retryable) {
+          logger.warn(`${label} failed even after retrying`, err);
+        } else {
+          logger.warn("Encountered unretryable error", err);
+        }
+      } else {
+        logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
+      }
+      pagingToken = undefined;
     }
-  }
+  } while (pagingToken != null);
   getterDebug("Recording state");
   await stateConnector.onServiceScanCompleteCallback(
     context.account,
@@ -130,6 +148,7 @@ export async function GetTopicAttributes(
     state,
   );
 }
+
 export async function ListSubscriptionsByTopic(
   client: SNSClient,
   stateConnector: Connector,
@@ -153,31 +172,53 @@ export async function ListSubscriptionsByTopic(
     stateConnector,
   )) as ListSubscriptionsByTopicCommandInput[];
   for (const parameters of parameterQueue) {
-    const preparedParams: ListSubscriptionsByTopicCommandInput = parameters;
-    try {
-      const cmd = new ListSubscriptionsByTopicCommand(preparedParams);
-      const result: ListSubscriptionsByTopicCommandOutput =
-        await withThrottleRecovery(() => client.send(cmd), { label, logger });
-      state.push({
-        _metadata: {
-          account: context.account,
-          region: context.region,
-          timestamp: Date.now(),
-        },
-        _parameters: preparedParams,
-        _result: result,
-      });
-    } catch (err: unknown) {
-      if (err instanceof SNSServiceException) {
-        if (err?.$retryable) {
-          logger.warn(`${label} failed even after retrying`, err);
+    let pagingToken: string | undefined;
+    let pageCount = 0;
+    do {
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: ListSubscriptionsByTopicCommandInput =
+        structuredClone(parameters);
+      preparedParams["NextToken"] = pagingToken;
+      try {
+        const cmd = new ListSubscriptionsByTopicCommand(preparedParams);
+        const result: ListSubscriptionsByTopicCommandOutput =
+          await withThrottleRecovery(() => client.send(cmd), { label, logger });
+        pageCount += 1;
+        state.push({
+          _metadata: {
+            account: context.account,
+            region: context.region,
+            timestamp: Date.now(),
+          },
+          _parameters: preparedParams,
+          _result: result,
+        });
+        pagingToken = result["NextToken"];
+        if (pagingToken != null) {
+          getterDebug("Found pagination token in response");
         } else {
-          logger.warn("Encountered unretryable error", err);
+          getterDebug("No pagination token found in response");
         }
-      } else {
-        logger.error("Encountered unexpected error", err);
+      } catch (err: unknown) {
+        if (err instanceof SNSServiceException) {
+          if (err?.$retryable) {
+            logger.warn(`${label} failed even after retrying`, err);
+          } else {
+            logger.warn("Encountered unretryable error", err);
+          }
+        } else {
+          logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
+        }
+        pagingToken = undefined;
       }
-    }
+    } while (pagingToken != null);
   }
   getterDebug("Recording state");
   await stateConnector.onServiceScanCompleteCallback(

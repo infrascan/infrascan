@@ -14,6 +14,17 @@ const SQSScanner: ScannerDefinition<"SQS", typeof SQS, SQSFunctions> = {
   getters: [
     {
       fn: "ListQueues",
+      parameters: [
+        {
+          // SQS only returns a NextToken when MaxResults is set, so without it ListQueues stops at 1,000 queues
+          Key: "MaxResults",
+          Value: 1000,
+        },
+      ],
+      paginationToken: {
+        request: "NextToken",
+        response: "NextToken",
+      },
     },
     {
       fn: "ListQueueTags",

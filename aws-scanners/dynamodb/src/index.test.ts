@@ -116,3 +116,33 @@ t.test("No Tables returned from ListTablesCommand", async ({ equal }) => {
     mockedDynamoClient.commandCalls(DescribeTableCommand).length;
   equal(describeTableCallCount, 0);
 });
+
+t.test("ListTables follows LastEvaluatedTableName", async ({ equal }) => {
+  const testContext = {
+    region: "us-east-1",
+    account: "5".repeat(8),
+  };
+  const pagedConnector = buildFsConnector(mkdtempSync(baseDirectory));
+  const dynamoClient = DynamoDBScanner.getClient(fromProcess(), testContext);
+  const mockedClient = mockClient(dynamoClient);
+  mockedClient
+    .on(ListTablesCommand)
+    .resolvesOnce({ TableNames: ["first"], LastEvaluatedTableName: "first" })
+    .resolvesOnce({ TableNames: ["second"] });
+  mockedClient.on(DescribeTableCommand).resolves({});
+
+  for (const scannerFn of DynamoDBScanner.getters) {
+    await scannerFn(dynamoClient, pagedConnector, testContext);
+  }
+
+  const listCalls = mockedClient
+    .commandCalls(ListTablesCommand)
+    .map((call) => call.args[0].input);
+  equal(listCalls.length, 2);
+  equal(listCalls[1].ExclusiveStartTableName, "first");
+  equal(
+    mockedClient.commandCalls(DescribeTableCommand).length,
+    2,
+    "tables from both pages are described",
+  );
+});

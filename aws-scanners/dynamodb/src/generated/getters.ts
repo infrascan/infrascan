@@ -29,34 +29,52 @@ export async function ListTables(
   const getterDebug = debug("dynamodb:ListTables");
   const state: GenericState[] = [];
   const label = `dynamodb:ListTables in ${context.region}`;
-  getterDebug("ListTables");
-  const preparedParams: ListTablesCommandInput = {};
-  try {
-    const cmd = new ListTablesCommand(preparedParams);
-    const result: ListTablesCommandOutput = await withThrottleRecovery(
-      () => client.send(cmd),
-      { label, logger },
-    );
-    state.push({
-      _metadata: {
-        account: context.account,
-        region: context.region,
-        timestamp: Date.now(),
-      },
-      _parameters: preparedParams,
-      _result: result,
-    });
-  } catch (err: unknown) {
-    if (err instanceof DynamoDBServiceException) {
-      if (err?.$retryable) {
-        logger.warn(`${label} failed even after retrying`, err);
+  getterDebug("Fetching state");
+  let pagingToken: string | undefined;
+  let pageCount = 0;
+  do {
+    const preparedParams: ListTablesCommandInput = {};
+    preparedParams["ExclusiveStartTableName"] = pagingToken;
+    try {
+      const cmd = new ListTablesCommand(preparedParams);
+      const result: ListTablesCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
+      state.push({
+        _metadata: {
+          account: context.account,
+          region: context.region,
+          timestamp: Date.now(),
+        },
+        _parameters: preparedParams,
+        _result: result,
+      });
+      pagingToken = result["LastEvaluatedTableName"];
+      if (pagingToken != null) {
+        getterDebug("Found pagination token in response");
       } else {
-        logger.warn("Encountered unretryable error", err);
+        getterDebug("No pagination token found in response");
       }
-    } else {
-      logger.error("Encountered unexpected error", err);
+    } catch (err: unknown) {
+      if (err instanceof DynamoDBServiceException) {
+        if (err?.$retryable) {
+          logger.warn(`${label} failed even after retrying`, err);
+        } else {
+          logger.warn("Encountered unretryable error", err);
+        }
+      } else {
+        logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
+      }
+      pagingToken = undefined;
     }
-  }
+  } while (pagingToken != null);
   getterDebug("Recording state");
   await stateConnector.onServiceScanCompleteCallback(
     context.account,
