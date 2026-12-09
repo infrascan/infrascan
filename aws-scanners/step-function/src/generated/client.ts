@@ -1,10 +1,7 @@
 import { SFNClient } from "@aws-sdk/client-sfn";
-import type {
-  AwsCredentialIdentityProvider,
-  RetryStrategy,
-  RetryStrategyV2,
-} from "@aws-sdk/types";
-import type { AwsContext } from "@infrascan/shared-types";
+import type { AwsCredentialIdentityProvider } from "@aws-sdk/types";
+import { resolveClientRetryOptions } from "@infrascan/core";
+import type { AwsContext, ClientRetryConfig } from "@infrascan/shared-types";
 import debug from "debug";
 
 const clientDebug = debug("sfn:client");
@@ -12,8 +9,12 @@ const clientDebug = debug("sfn:client");
 export function getClient(
   credentials: AwsCredentialIdentityProvider,
   context: AwsContext,
-  retryStrategy?: RetryStrategy | RetryStrategyV2,
+  retryConfig?: ClientRetryConfig,
 ): SFNClient {
   clientDebug("Creating instance with context", context);
-  return new SFNClient({ credentials, region: context.region, retryStrategy });
+  return new SFNClient({
+    credentials,
+    region: context.region,
+    ...resolveClientRetryOptions(retryConfig),
+  });
 }

@@ -1,10 +1,7 @@
 import { ACMClient } from "@aws-sdk/client-acm";
-import type {
-  AwsCredentialIdentityProvider,
-  RetryStrategy,
-  RetryStrategyV2,
-} from "@aws-sdk/types";
-import type { AwsContext } from "@infrascan/shared-types";
+import type { AwsCredentialIdentityProvider } from "@aws-sdk/types";
+import { resolveClientRetryOptions } from "@infrascan/core";
+import type { AwsContext, ClientRetryConfig } from "@infrascan/shared-types";
 import debug from "debug";
 
 const clientDebug = debug("acm:client");
@@ -12,8 +9,12 @@ const clientDebug = debug("acm:client");
 export function getClient(
   credentials: AwsCredentialIdentityProvider,
   context: AwsContext,
-  retryStrategy?: RetryStrategy | RetryStrategyV2,
+  retryConfig?: ClientRetryConfig,
 ): ACMClient {
   clientDebug("Creating instance with context", context);
-  return new ACMClient({ credentials, region: context.region, retryStrategy });
+  return new ACMClient({
+    credentials,
+    region: context.region,
+    ...resolveClientRetryOptions(retryConfig),
+  });
 }

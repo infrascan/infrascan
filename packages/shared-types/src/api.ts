@@ -75,10 +75,34 @@ export interface Connector {
   getGlobalStateForServiceFunction: GetGlobalStateForServiceFunction;
 }
 
+/**
+ * Retry settings for the AWS SDK clients a scanner builds. Each client builds its own retry strategy from these,
+ * using the retry code bundled with that client. Unset fields fall back to the client's own resolution:
+ * `AWS_RETRY_MODE` / `AWS_MAX_ATTEMPTS`, then the shared config file, then the SDK defaults.
+ */
+export interface AwsRetryConfig {
+  retryMode?: "standard" | "adaptive";
+  maxAttempts?: number;
+}
+
+/**
+ * How a scanner's client retries: either settings the client builds its own strategy from ({@link AwsRetryConfig}),
+ * or a ready-made strategy object, which the client uses as is. A strategy object must come from the same
+ * `@smithy/core` version as the clients, or it may misread their errors.
+ */
+export type ClientRetryConfig = AwsRetryConfig | AwsRetryStrategy;
+
+/** A ready-made AWS SDK retry strategy object. */
+export type AwsRetryStrategy = RetryStrategy | RetryStrategyV2;
+
+/**
+ * Builds the client a scanner's getters call. Pass `retryConfig` to the client through `resolveClientRetryOptions`
+ * from `@infrascan/core`, which tells the two forms apart.
+ */
 type ClientBuilder<T, P extends Provider> = (
   credentials: AwsCredentialIdentityProvider,
   context: ProviderContextMap[P],
-  retryStrategy?: RetryStrategy | RetryStrategyV2,
+  retryConfig?: ClientRetryConfig,
 ) => T;
 
 /**

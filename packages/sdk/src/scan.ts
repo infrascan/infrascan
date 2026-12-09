@@ -1,18 +1,17 @@
 import { EC2 } from "@aws-sdk/client-ec2";
 import { GetCallerIdentityCommandOutput, STS } from "@aws-sdk/client-sts";
 import { IAM } from "@aws-sdk/client-iam";
-import { AdaptiveRetryStrategy } from "@smithy/util-retry";
 
-import type {
-  AwsCredentialIdentityProvider,
-  RetryStrategy,
-} from "@aws-sdk/types";
+import type { AwsCredentialIdentityProvider } from "@aws-sdk/types";
 import type {
   AwsContext,
+  AwsRetryConfig,
+  ClientRetryConfig,
   Connector,
   ServiceModule,
   Logger,
 } from "@infrascan/shared-types";
+import { resolveClientRetryOptions } from "@infrascan/core";
 import { IAMStorage, scanIamRole } from "./aws/helpers/iam";
 
 export type CredentialProviderFactory = (
@@ -44,14 +43,42 @@ export async function resolveCredentialsFromProvider(
   return provider;
 }
 
+/**
+ * Infrascan's retry defaults. Scans make many calls in a row, often one per resource, so they use adaptive retries,
+ * whose client-side rate limiter slows calls down once an API starts throttling, and allow more attempts than the
+ * AWS SDK's default of 3.
+ */
+export const DEFAULT_RETRY_CONFIG = {
+  retryMode: "adaptive",
+  maxAttempts: 5,
+} as const satisfies AwsRetryConfig;
+
+/**
+ * The retry settings to build every AWS client with. Each setting given in the environment (`AWS_RETRY_MODE`,
+ * `AWS_MAX_ATTEMPTS`) is left unset here, so the client reads it from there itself; Infrascan's default applies
+ * otherwise.
+ */
+export function resolveRetryConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): AwsRetryConfig {
+  return {
+    retryMode: env.AWS_RETRY_MODE ? undefined : DEFAULT_RETRY_CONFIG.retryMode,
+    maxAttempts: env.AWS_MAX_ATTEMPTS
+      ? undefined
+      : DEFAULT_RETRY_CONFIG.maxAttempts,
+  };
+}
+
 // Rather than relying on an account id being supplied, we fetch it from STS before scanning.
 export async function whoami(
   credentials: AwsCredentialIdentityProvider,
   region: string,
+  retryConfig: ClientRetryConfig = resolveRetryConfig(),
 ): Promise<GetCallerIdentityCommandOutput> {
   const stsClient = new STS({
     credentials,
     region,
+    ...resolveClientRetryOptions(retryConfig),
   });
   return stsClient.getCallerIdentity({});
 }
@@ -63,8 +90,13 @@ export async function getAllRegions(
   credentials: AwsCredentialIdentityProvider,
   region: string,
   regionFilter?: string[],
+  retryConfig: ClientRetryConfig = resolveRetryConfig(),
 ): Promise<string[]> {
-  const ec2Client = new EC2({ region, credentials });
+  const ec2Client = new EC2({
+    region,
+    credentials,
+    ...resolveClientRetryOptions(retryConfig),
+  });
   const { Regions } = await ec2Client.describeRegions({});
   const awsRegions =
     Regions?.map(({ RegionName }) => RegionName as string) ?? [];
@@ -125,13 +157,13 @@ export async function scanService(
   iamStorage: IAMStorage,
   iamClient: IAM,
   context: AwsContext,
-  retryStrategy?: RetryStrategy,
+  retryConfig: ClientRetryConfig = resolveRetryConfig(),
   logger: Logger = console,
 ): Promise<void> {
   const serviceClient = serviceScanner.getClient(
     credentials,
     context,
-    retryStrategy ?? new AdaptiveRetryStrategy(async () => 5),
+    retryConfig,
   );
   for (const scannerFn of serviceScanner.getters) {
     await scannerFn(serviceClient, connector, context, logger);

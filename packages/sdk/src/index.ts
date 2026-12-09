@@ -1,4 +1,5 @@
 import type {
+  ClientRetryConfig,
   ServiceModule,
   Provider,
   Connector,
@@ -9,10 +10,12 @@ import type {
   ScanMetadata,
   SelectedEdge,
 } from "@infrascan/shared-types";
-import { Graph, generateNodesFromEntity } from "@infrascan/core";
+import {
+  Graph,
+  generateNodesFromEntity,
+  resolveClientRetryOptions,
+} from "@infrascan/core";
 import { IAM } from "@aws-sdk/client-iam";
-import type { RetryStrategy } from "@aws-sdk/types";
-import { AdaptiveRetryStrategy } from "@smithy/util-retry";
 import { IAMStorage, StoredRole, hydrateRoleStorage } from "./aws/helpers/iam";
 import {
   addEdgeToGraphUnchecked,
@@ -30,6 +33,7 @@ import {
   resolveCredentialsFromProvider,
   ScanProgressEvent,
   ScanProgressListener,
+  resolveRetryConfig,
 } from "./scan";
 
 const AWS_DEFAULT_REGION = "us-east-1";
@@ -122,6 +126,11 @@ export default class Infrascan {
    *
    * Pass `opts.onProgress` to be notified as each region and service is scanned (see {@link ScanProgressEvent}),
    * and `opts.logger` to receive the scan's log messages instead of `console`.
+   *
+   * Each AWS client builds its own retry strategy, with adaptive retries and 5 attempts unless `AWS_RETRY_MODE` or
+   * `AWS_MAX_ATTEMPTS` say otherwise. Pass `opts.retryConfig` to choose other settings ({@link AwsRetryConfig}), or a
+   * strategy object to use for every client instead: it's shared across all services and regions, so build it with
+   * the same `@smithy/core` version as the clients.
    */
   async performScan(
     credentialProvider: ScanCredentialProvider,
@@ -129,7 +138,7 @@ export default class Infrascan {
     opts?: {
       regions?: string[];
       defaultRegion?: string | undefined;
-      retryStrategy?: RetryStrategy;
+      retryConfig?: ClientRetryConfig;
       onProgress?: ScanProgressListener;
       logger?: Logger;
     },
@@ -141,8 +150,9 @@ export default class Infrascan {
       credentialProvider,
       defaultRegion,
     );
+    const retryConfig = opts?.retryConfig ?? resolveRetryConfig();
 
-    const globalCaller = await whoami(credentials, defaultRegion);
+    const globalCaller = await whoami(credentials, defaultRegion, retryConfig);
     if (globalCaller?.Account == null) {
       throw new Error(
         "Failed to get caller identity. Please make sure that the credentials provided are correct.",
@@ -163,9 +173,7 @@ export default class Infrascan {
     const iamClient = new IAM({
       credentials,
       region: defaultRegion,
-      retryStrategy:
-        opts?.retryStrategy ??
-        new AdaptiveRetryStrategy(() => Promise.resolve(5)),
+      ...resolveClientRetryOptions(retryConfig),
     });
 
     const iamStorage = new IAMStorage();
@@ -198,7 +206,7 @@ export default class Infrascan {
         iamStorage,
         iamClient,
         scanContext,
-        opts?.retryStrategy,
+        retryConfig,
         logger,
       );
       emitProgress({ type: "service-complete", ...globalProgress });
@@ -209,6 +217,7 @@ export default class Infrascan {
       credentials,
       defaultRegion,
       opts?.regions,
+      retryConfig,
     );
     emitProgress({
       type: "regions-resolved",
@@ -247,7 +256,7 @@ export default class Infrascan {
           iamStorage,
           iamClient,
           scanContext,
-          undefined,
+          retryConfig,
           logger,
         );
         emitProgress({ type: "service-complete", ...regionalProgress });
@@ -438,7 +447,11 @@ export default class Infrascan {
   }
 }
 
-export type { Logger } from "@infrascan/shared-types";
+export type {
+  AwsRetryConfig,
+  ClientRetryConfig,
+  Logger,
+} from "@infrascan/shared-types";
 export type {
   ScanMetadata,
   CredentialProviderFactory,

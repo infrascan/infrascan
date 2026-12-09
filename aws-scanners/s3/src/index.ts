@@ -1,12 +1,13 @@
 import { S3Client } from "@aws-sdk/client-s3";
-
-import type { AwsContext, ServiceModule } from "@infrascan/shared-types";
+import { resolveClientRetryOptions } from "@infrascan/core";
 
 import type {
-  AwsCredentialIdentityProvider,
-  RetryStrategy,
-  RetryStrategyV2,
-} from "@aws-sdk/types";
+  AwsContext,
+  ClientRetryConfig,
+  ServiceModule,
+} from "@infrascan/shared-types";
+
+import type { AwsCredentialIdentityProvider } from "@aws-sdk/types";
 
 import {
   ListBuckets,
@@ -23,13 +24,13 @@ import { S3Entity } from "./graph";
 export function getClient(
   credentials: AwsCredentialIdentityProvider,
   context: AwsContext,
-  retryStrategy?: RetryStrategy | RetryStrategyV2,
+  retryConfig?: ClientRetryConfig,
 ): S3Client {
   const s3Client = new S3Client({
     credentials,
     region: context.region,
     followRegionRedirects: true,
-    retryStrategy,
+    ...resolveClientRetryOptions(retryConfig),
   });
   registerMiddleware(s3Client);
   return s3Client;
