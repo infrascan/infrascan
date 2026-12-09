@@ -5,7 +5,6 @@ import {
   CommandLineStringParameter,
 } from "@rushstack/ts-command-line";
 import { loadSharedConfigFiles } from "@smithy/shared-ini-file-loader";
-import type { SharedConfigFiles } from "@smithy/types";
 import Infrascan from "@infrascan/sdk";
 import { CREDENTIAL_SOURCES, CredentialSourceKind } from "../../credentials";
 import { canPrompt, isPromptCancelled } from "../../prompts";
@@ -15,17 +14,10 @@ import {
   LocalStore,
 } from "../../store/local-store";
 import { Account, AccountFlags } from "./account";
-import readEnvironment, {
-  hasCredentialFlags,
-  readSavedEnvironment,
-} from "./environment";
+import readEnvironment, { readSavedEnvironment } from "./environment";
 import { isUsageError, usageError } from "./errors";
 import scanAndGraph from "./run";
-import {
-  DEFAULT_ENVIRONMENT,
-  assertEnvironmentFlag,
-  saveEnvironment,
-} from "./save";
+import { DEFAULT_ENVIRONMENT, saveEnvironment } from "./save";
 import resolveAccounts from "./wizard";
 
 export default class QuickstartCmd extends CommandLineAction {
@@ -108,23 +100,6 @@ export default class QuickstartCmd extends CommandLineAction {
     });
   }
 
-  /**
-   * The accounts of the environment named with --env, when it's already saved in the store and no --config or
-   * credential flags give other accounts. Undefined means quickstart sets the accounts up itself.
-   */
-  async #savedAccounts(
-    store: LocalStore,
-    flags: AccountFlags,
-    awsConfig?: SharedConfigFiles,
-  ): Promise<Account[] | undefined> {
-    const name = this.#environment.value;
-    if (name == null || this.#config.value || hasCredentialFlags(flags)) {
-      return undefined;
-    }
-    assertEnvironmentFlag(name);
-    return readSavedEnvironment(store, name, flags, awsConfig);
-  }
-
   protected async onExecute(): Promise<void> {
     const awsConfig = await loadSharedConfigFiles().catch(() => undefined);
 
@@ -141,7 +116,15 @@ export default class QuickstartCmd extends CommandLineAction {
     let accounts: Account[];
     let environment: string;
     try {
-      const saved = await this.#savedAccounts(store, flags, awsConfig);
+      const saved = await readSavedEnvironment(
+        store,
+        {
+          environment: this.#environment.value,
+          config: this.#config.value,
+          flags,
+        },
+        awsConfig,
+      );
       if (saved != null) {
         accounts = saved;
         environment = this.#environment.value as string;

@@ -7,6 +7,7 @@ import {
 import type { LocalStore } from "../../store/local-store";
 import { Account, AccountFlags, defaultRegionFor } from "./account";
 import { errorMessage, usageError } from "./errors";
+import { assertEnvironmentFlag } from "./save";
 
 /** True when the flags give credentials for an account. */
 export function hasCredentialFlags(flags: AccountFlags): boolean {
@@ -67,25 +68,32 @@ export default function readEnvironment(
 }
 
 /**
- * Reads the accounts of an environment saved in the store, or undefined when the store has no environment `name`.
+ * The accounts of the environment named with --env, when it's already saved in the store and neither --config nor
+ * credential flags give other accounts. Undefined means quickstart sets the accounts up itself: no --env, other
+ * accounts given, or no environment of that name in the store.
+ *
  * Regions given with --region replace each account's regions for this run, as in `scan --env`, and aren't saved.
  */
 export async function readSavedEnvironment(
   store: LocalStore,
-  name: string,
-  flags: AccountFlags,
+  opts: { environment?: string; config?: string; flags: AccountFlags },
   awsConfig?: SharedConfigFiles,
 ): Promise<Account[] | undefined> {
+  const { environment, config, flags } = opts;
+  if (environment == null || config || hasCredentialFlags(flags)) {
+    return undefined;
+  }
+  assertEnvironmentFlag(environment);
   let file;
   try {
-    file = await store.readEnvironment(name);
+    file = await store.readEnvironment(environment);
   } catch (err) {
     throw usageError(errorMessage(err));
   }
   if (file == null) return undefined;
   return toAccounts(
     file.accounts,
-    `The environment ${name} in ${store.root}`,
+    `The environment ${environment} in ${store.root}`,
     flags,
     awsConfig,
   );

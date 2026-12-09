@@ -3,6 +3,7 @@ import { LocalStore } from "../../store/local-store";
 import { hasCredentialFlags, readSavedEnvironment } from "./environment";
 
 const noFlags = { regions: [] };
+const prod = { environment: "prod", flags: noFlags };
 
 async function storeWith(
   dir: string,
@@ -22,7 +23,7 @@ t.test("reads a saved environment's accounts", async (t) => {
     },
     { roleToAssume: "arn:aws:iam::1:role/r", defaultRegion: "us-east-1" },
   ]);
-  t.same(await readSavedEnvironment(store, "prod", noFlags), [
+  t.same(await readSavedEnvironment(store, prod), [
     {
       credentialSource: { kind: "profile", profile: "prod-admin" },
       defaultRegion: "eu-west-1",
@@ -45,8 +46,9 @@ t.test("--region replaces every account's regions", async (t) => {
     },
   ]);
   const [account] =
-    (await readSavedEnvironment(store, "prod", {
-      regions: ["us-west-2", "ap-southeast-2"],
+    (await readSavedEnvironment(store, {
+      environment: "prod",
+      flags: { regions: ["us-west-2", "ap-southeast-2"] },
     })) ?? [];
   t.same(account.regions, ["us-west-2", "ap-southeast-2"]);
   t.same(
@@ -56,31 +58,55 @@ t.test("--region replaces every account's regions", async (t) => {
   );
 });
 
-t.test("is undefined for an environment which isn't saved", async (t) => {
-  t.equal(
-    await readSavedEnvironment(new LocalStore(t.testdir({})), "prod", noFlags),
-    undefined,
-  );
+t.test("is undefined when quickstart should set the accounts up", async (t) => {
   const store = await storeWith(t.testdir({}), [{ profile: "prod-admin" }]);
-  t.equal(await readSavedEnvironment(store, "staging", noFlags), undefined);
+  t.equal(
+    await readSavedEnvironment(store, { flags: noFlags }),
+    undefined,
+    "no --env",
+  );
+  t.equal(
+    await readSavedEnvironment(store, { ...prod, environment: "staging" }),
+    undefined,
+    "an environment which isn't saved",
+  );
+  t.equal(
+    await readSavedEnvironment(new LocalStore(t.testdir({})), prod),
+    undefined,
+    "a store which doesn't exist yet",
+  );
+  t.equal(
+    await readSavedEnvironment(store, { ...prod, config: "env.json" }),
+    undefined,
+    "--config",
+  );
+  t.equal(
+    await readSavedEnvironment(store, {
+      ...prod,
+      flags: { regions: [], profile: "staging-admin" },
+    }),
+    undefined,
+    "credential flags",
+  );
 });
 
 t.test(
-  "refuses an environment without accounts or a broken store",
+  "refuses an invalid --env, an environment without accounts and a broken store",
   async (t) => {
     const store = await storeWith(t.testdir({}), []);
-    await t.rejects(readSavedEnvironment(store, "prod", noFlags), {
+    await t.rejects(
+      readSavedEnvironment(store, { ...prod, environment: "Prod" }),
+      { name: "QuickstartUsageError", message: /not a valid environment name/ },
+    );
+    await t.rejects(readSavedEnvironment(store, prod), {
       name: "QuickstartUsageError",
-      message: /doesn't list any accounts/,
+      message: /The environment prod in .* doesn't list any accounts/,
     });
     const dir = t.testdir({ "notes.txt": "" });
-    await t.rejects(
-      readSavedEnvironment(new LocalStore(dir), "prod", noFlags),
-      {
-        name: "QuickstartUsageError",
-        message: /is not an Infrascan store/,
-      },
-    );
+    await t.rejects(readSavedEnvironment(new LocalStore(dir), prod), {
+      name: "QuickstartUsageError",
+      message: /is not an Infrascan store/,
+    });
   },
 );
 
