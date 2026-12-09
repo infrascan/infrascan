@@ -1,5 +1,12 @@
 # @infrascan/node-reducer-plugin
 
+## 0.4.2
+
+### Patch Changes
+
+- Updated dependencies [[`4c24deb5222947681838941f5f81a70280f3624e`](https://github.com/infrascan/infrascan/commit/4c24deb5222947681838941f5f81a70280f3624e), [`24c45e31b0bff56ec604ad160d30dad222743b00`](https://github.com/infrascan/infrascan/commit/24c45e31b0bff56ec604ad160d30dad222743b00)]:
+  - @infrascan/core@0.8.0
+
 ## 0.4.1
 
 ### Patch Changes

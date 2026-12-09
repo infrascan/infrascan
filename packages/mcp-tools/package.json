@@ -1,6 +1,6 @@
 {
   "name": "@infrascan/mcp-tools",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "MCP tools for querying an Infrascan infrastructure graph",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
