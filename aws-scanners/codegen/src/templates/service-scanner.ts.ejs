@@ -6,9 +6,11 @@
 <%_ const commandNames = getters.map(({ fn }) => fn).filter((fn, idx, all) => all.indexOf(fn) === idx); -%>
 <%# Begin template %>
 <%_ if(hasParameterisedGetter && hasRoles) { -%>
-import { evaluateSelectorGlobally, resolveFunctionCallParameters } from "@infrascan/core";
+import { evaluateSelectorGlobally, resolveFunctionCallParameters, withThrottleRecovery } from "@infrascan/core";
 <%_ } else if (hasParameterisedGetter) { -%>
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import { resolveFunctionCallParameters, withThrottleRecovery } from "@infrascan/core";
+<%_ } else { -%>
+import { withThrottleRecovery } from "@infrascan/core";
 <%_ } -%>
 import {
     <%= serviceClientClass %>,

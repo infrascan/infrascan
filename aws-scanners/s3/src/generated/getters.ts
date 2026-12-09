@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   S3Client,
   S3ServiceException,
@@ -37,11 +40,15 @@ export async function ListBuckets(
 ): Promise<void> {
   const getterDebug = debug("s3:ListBuckets");
   const state: GenericState[] = [];
+  const label = `s3:ListBuckets in ${context.region}`;
   getterDebug("ListBuckets");
   const preparedParams: ListBucketsCommandInput = {};
   try {
     const cmd = new ListBucketsCommand(preparedParams);
-    const result: ListBucketsCommandOutput = await client.send(cmd);
+    const result: ListBucketsCommandOutput = await withThrottleRecovery(
+      () => client.send(cmd),
+      { label, logger },
+    );
     state.push({
       _metadata: {
         account: context.account,
@@ -54,7 +61,7 @@ export async function ListBuckets(
   } catch (err: unknown) {
     if (err instanceof S3ServiceException) {
       if (err?.$retryable) {
-        logger.warn("Encountered retryable error", err);
+        logger.warn(`${label} failed even after retrying`, err);
       } else {
         logger.warn("Encountered unretryable error", err);
       }
@@ -79,6 +86,7 @@ export async function GetBucketTagging(
 ): Promise<void> {
   const getterDebug = debug("s3:GetBucketTagging");
   const state: GenericState[] = [];
+  const label = `s3:GetBucketTagging in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "Bucket", Selector: "S3|ListBuckets|[]._result.Buckets[].Name" },
@@ -93,7 +101,10 @@ export async function GetBucketTagging(
     const preparedParams: GetBucketTaggingCommandInput = parameters;
     try {
       const cmd = new GetBucketTaggingCommand(preparedParams);
-      const result: GetBucketTaggingCommandOutput = await client.send(cmd);
+      const result: GetBucketTaggingCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -106,7 +117,7 @@ export async function GetBucketTagging(
     } catch (err: unknown) {
       if (err instanceof S3ServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -132,6 +143,7 @@ export async function GetBucketNotificationConfiguration(
 ): Promise<void> {
   const getterDebug = debug("s3:GetBucketNotificationConfiguration");
   const state: GenericState[] = [];
+  const label = `s3:GetBucketNotificationConfiguration in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "Bucket", Selector: "S3|ListBuckets|[]._result.Buckets[].Name" },
@@ -148,7 +160,7 @@ export async function GetBucketNotificationConfiguration(
     try {
       const cmd = new GetBucketNotificationConfigurationCommand(preparedParams);
       const result: GetBucketNotificationConfigurationCommandOutput =
-        await client.send(cmd);
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -161,7 +173,7 @@ export async function GetBucketNotificationConfiguration(
     } catch (err: unknown) {
       if (err instanceof S3ServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -187,6 +199,7 @@ export async function GetBucketWebsite(
 ): Promise<void> {
   const getterDebug = debug("s3:GetBucketWebsite");
   const state: GenericState[] = [];
+  const label = `s3:GetBucketWebsite in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "Bucket", Selector: "S3|ListBuckets|[]._result.Buckets[].Name" },
@@ -201,7 +214,10 @@ export async function GetBucketWebsite(
     const preparedParams: GetBucketWebsiteCommandInput = parameters;
     try {
       const cmd = new GetBucketWebsiteCommand(preparedParams);
-      const result: GetBucketWebsiteCommandOutput = await client.send(cmd);
+      const result: GetBucketWebsiteCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -214,7 +230,7 @@ export async function GetBucketWebsite(
     } catch (err: unknown) {
       if (err instanceof S3ServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -240,6 +256,7 @@ export async function GetBucketAcl(
 ): Promise<void> {
   const getterDebug = debug("s3:GetBucketAcl");
   const state: GenericState[] = [];
+  const label = `s3:GetBucketAcl in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "Bucket", Selector: "S3|ListBuckets|[]._result.Buckets[].Name" },
@@ -254,7 +271,10 @@ export async function GetBucketAcl(
     const preparedParams: GetBucketAclCommandInput = parameters;
     try {
       const cmd = new GetBucketAclCommand(preparedParams);
-      const result: GetBucketAclCommandOutput = await client.send(cmd);
+      const result: GetBucketAclCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -267,7 +287,7 @@ export async function GetBucketAcl(
     } catch (err: unknown) {
       if (err instanceof S3ServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -293,6 +313,7 @@ export async function GetBucketPolicy(
 ): Promise<void> {
   const getterDebug = debug("s3:GetBucketPolicy");
   const state: GenericState[] = [];
+  const label = `s3:GetBucketPolicy in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "Bucket", Selector: "S3|ListBuckets|[]._result.Buckets[].Name" },
@@ -307,7 +328,10 @@ export async function GetBucketPolicy(
     const preparedParams: GetBucketPolicyCommandInput = parameters;
     try {
       const cmd = new GetBucketPolicyCommand(preparedParams);
-      const result: GetBucketPolicyCommandOutput = await client.send(cmd);
+      const result: GetBucketPolicyCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -320,7 +344,7 @@ export async function GetBucketPolicy(
     } catch (err: unknown) {
       if (err instanceof S3ServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }

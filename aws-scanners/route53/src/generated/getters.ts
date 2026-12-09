@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   Route53Client,
   Route53ServiceException,
@@ -25,11 +28,13 @@ export async function ListHostedZonesByName(
 ): Promise<void> {
   const getterDebug = debug("route-53:ListHostedZonesByName");
   const state: GenericState[] = [];
+  const label = `route-53:ListHostedZonesByName in ${context.region}`;
   getterDebug("ListHostedZonesByName");
   const preparedParams: ListHostedZonesByNameCommandInput = {};
   try {
     const cmd = new ListHostedZonesByNameCommand(preparedParams);
-    const result: ListHostedZonesByNameCommandOutput = await client.send(cmd);
+    const result: ListHostedZonesByNameCommandOutput =
+      await withThrottleRecovery(() => client.send(cmd), { label, logger });
     state.push({
       _metadata: {
         account: context.account,
@@ -42,7 +47,7 @@ export async function ListHostedZonesByName(
   } catch (err: unknown) {
     if (err instanceof Route53ServiceException) {
       if (err?.$retryable) {
-        logger.warn("Encountered retryable error", err);
+        logger.warn(`${label} failed even after retrying`, err);
       } else {
         logger.warn("Encountered unretryable error", err);
       }
@@ -67,6 +72,7 @@ export async function ListResourceRecordSets(
 ): Promise<void> {
   const getterDebug = debug("route-53:ListResourceRecordSets");
   const state: GenericState[] = [];
+  const label = `route-53:ListResourceRecordSets in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -84,9 +90,8 @@ export async function ListResourceRecordSets(
     const preparedParams: ListResourceRecordSetsCommandInput = parameters;
     try {
       const cmd = new ListResourceRecordSetsCommand(preparedParams);
-      const result: ListResourceRecordSetsCommandOutput = await client.send(
-        cmd,
-      );
+      const result: ListResourceRecordSetsCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -99,7 +104,7 @@ export async function ListResourceRecordSets(
     } catch (err: unknown) {
       if (err instanceof Route53ServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }

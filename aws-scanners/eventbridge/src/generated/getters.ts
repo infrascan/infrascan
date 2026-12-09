@@ -1,6 +1,7 @@
 import {
   evaluateSelectorGlobally,
   resolveFunctionCallParameters,
+  withThrottleRecovery,
 } from "@infrascan/core";
 import {
   EventBridgeClient,
@@ -38,14 +39,20 @@ export async function ListEventBuses(
 ): Promise<void> {
   const getterDebug = debug("eventbridge:ListEventBuses");
   const state: GenericState[] = [];
+  const label = `eventbridge:ListEventBuses in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: ListEventBusesCommandInput = {};
     preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new ListEventBusesCommand(preparedParams);
-      const result: ListEventBusesCommandOutput = await client.send(cmd);
+      const result: ListEventBusesCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -64,12 +71,17 @@ export async function ListEventBuses(
     } catch (err: unknown) {
       if (err instanceof EventBridgeServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -91,6 +103,7 @@ export async function DescribeEventBus(
 ): Promise<void> {
   const getterDebug = debug("eventbridge:DescribeEventBus");
   const state: GenericState[] = [];
+  const label = `eventbridge:DescribeEventBus in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -108,7 +121,10 @@ export async function DescribeEventBus(
     const preparedParams: DescribeEventBusCommandInput = parameters;
     try {
       const cmd = new DescribeEventBusCommand(preparedParams);
-      const result: DescribeEventBusCommandOutput = await client.send(cmd);
+      const result: DescribeEventBusCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -121,7 +137,7 @@ export async function DescribeEventBus(
     } catch (err: unknown) {
       if (err instanceof EventBridgeServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -148,6 +164,7 @@ export async function ListRules(
 ): Promise<void> {
   const getterDebug = debug("eventbridge:ListRules");
   const state: GenericState[] = [];
+  const label = `eventbridge:ListRules in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -163,13 +180,18 @@ export async function ListRules(
   )) as ListRulesCommandInput[];
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
       // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: ListRulesCommandInput = structuredClone(parameters);
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new ListRulesCommand(preparedParams);
-        const result: ListRulesCommandOutput = await client.send(cmd);
+        const result: ListRulesCommandOutput = await withThrottleRecovery(
+          () => client.send(cmd),
+          { label, logger },
+        );
+        pageCount += 1;
         state.push({
           _metadata: {
             account: context.account,
@@ -188,12 +210,19 @@ export async function ListRules(
       } catch (err: unknown) {
         if (err instanceof EventBridgeServiceException) {
           if (err?.$retryable) {
-            logger.warn("Encountered retryable error", err);
+            logger.warn(`${label} failed even after retrying`, err);
           } else {
             logger.warn("Encountered unretryable error", err);
           }
         } else {
           logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
         }
         pagingToken = undefined;
       }
@@ -217,14 +246,18 @@ export async function ListApiDestinations(
 ): Promise<void> {
   const getterDebug = debug("eventbridge:ListApiDestinations");
   const state: GenericState[] = [];
+  const label = `eventbridge:ListApiDestinations in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: ListApiDestinationsCommandInput = {};
     preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new ListApiDestinationsCommand(preparedParams);
-      const result: ListApiDestinationsCommandOutput = await client.send(cmd);
+      const result: ListApiDestinationsCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -243,12 +276,17 @@ export async function ListApiDestinations(
     } catch (err: unknown) {
       if (err instanceof EventBridgeServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -271,14 +309,20 @@ export async function ListConnections(
 ): Promise<void> {
   const getterDebug = debug("eventbridge:ListConnections");
   const state: GenericState[] = [];
+  const label = `eventbridge:ListConnections in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: ListConnectionsCommandInput = {};
     preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new ListConnectionsCommand(preparedParams);
-      const result: ListConnectionsCommandOutput = await client.send(cmd);
+      const result: ListConnectionsCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -297,12 +341,17 @@ export async function ListConnections(
     } catch (err: unknown) {
       if (err instanceof EventBridgeServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }

@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   KMSClient,
   KMSServiceException,
@@ -28,14 +31,20 @@ export async function ListKeys(
 ): Promise<void> {
   const getterDebug = debug("kms:ListKeys");
   const state: GenericState[] = [];
+  const label = `kms:ListKeys in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: ListKeysCommandInput = {};
     preparedParams["Marker"] = pagingToken;
     try {
       const cmd = new ListKeysCommand(preparedParams);
-      const result: ListKeysCommandOutput = await client.send(cmd);
+      const result: ListKeysCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -54,12 +63,17 @@ export async function ListKeys(
     } catch (err: unknown) {
       if (err instanceof KMSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -81,6 +95,7 @@ export async function DescribeKey(
 ): Promise<void> {
   const getterDebug = debug("kms:DescribeKey");
   const state: GenericState[] = [];
+  const label = `kms:DescribeKey in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "KeyId", Selector: "KMS|ListKeys|[]._result.Keys[].KeyId" },
@@ -95,7 +110,10 @@ export async function DescribeKey(
     const preparedParams: DescribeKeyCommandInput = parameters;
     try {
       const cmd = new DescribeKeyCommand(preparedParams);
-      const result: DescribeKeyCommandOutput = await client.send(cmd);
+      const result: DescribeKeyCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -108,7 +126,7 @@ export async function DescribeKey(
     } catch (err: unknown) {
       if (err instanceof KMSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -135,14 +153,20 @@ export async function ListAliases(
 ): Promise<void> {
   const getterDebug = debug("kms:ListAliases");
   const state: GenericState[] = [];
+  const label = `kms:ListAliases in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: ListAliasesCommandInput = {};
     preparedParams["Marker"] = pagingToken;
     try {
       const cmd = new ListAliasesCommand(preparedParams);
-      const result: ListAliasesCommandOutput = await client.send(cmd);
+      const result: ListAliasesCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -161,12 +185,17 @@ export async function ListAliases(
     } catch (err: unknown) {
       if (err instanceof KMSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }

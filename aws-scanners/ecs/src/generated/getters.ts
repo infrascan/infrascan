@@ -1,6 +1,7 @@
 import {
   evaluateSelectorGlobally,
   resolveFunctionCallParameters,
+  withThrottleRecovery,
 } from "@infrascan/core";
 import {
   ECSClient,
@@ -44,11 +45,15 @@ export async function ListClusters(
 ): Promise<void> {
   const getterDebug = debug("ecs:ListClusters");
   const state: GenericState[] = [];
+  const label = `ecs:ListClusters in ${context.region}`;
   getterDebug("ListClusters");
   const preparedParams: ListClustersCommandInput = {};
   try {
     const cmd = new ListClustersCommand(preparedParams);
-    const result: ListClustersCommandOutput = await client.send(cmd);
+    const result: ListClustersCommandOutput = await withThrottleRecovery(
+      () => client.send(cmd),
+      { label, logger },
+    );
     state.push({
       _metadata: {
         account: context.account,
@@ -61,7 +66,7 @@ export async function ListClusters(
   } catch (err: unknown) {
     if (err instanceof ECSServiceException) {
       if (err?.$retryable) {
-        logger.warn("Encountered retryable error", err);
+        logger.warn(`${label} failed even after retrying`, err);
       } else {
         logger.warn("Encountered unretryable error", err);
       }
@@ -86,6 +91,7 @@ export async function DescribeClusters(
 ): Promise<void> {
   const getterDebug = debug("ecs:DescribeClusters");
   const state: GenericState[] = [];
+  const label = `ecs:DescribeClusters in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -113,7 +119,10 @@ export async function DescribeClusters(
     const preparedParams: DescribeClustersCommandInput = parameters;
     try {
       const cmd = new DescribeClustersCommand(preparedParams);
-      const result: DescribeClustersCommandOutput = await client.send(cmd);
+      const result: DescribeClustersCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -126,7 +135,7 @@ export async function DescribeClusters(
     } catch (err: unknown) {
       if (err instanceof ECSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -152,6 +161,7 @@ export async function ListServices(
 ): Promise<void> {
   const getterDebug = debug("ecs:ListServices");
   const state: GenericState[] = [];
+  const label = `ecs:ListServices in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "cluster", Selector: "ECS|ListClusters|[]._result.clusterArns[]" },
@@ -167,7 +177,10 @@ export async function ListServices(
     const preparedParams: ListServicesCommandInput = parameters;
     try {
       const cmd = new ListServicesCommand(preparedParams);
-      const result: ListServicesCommandOutput = await client.send(cmd);
+      const result: ListServicesCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -180,7 +193,7 @@ export async function ListServices(
     } catch (err: unknown) {
       if (err instanceof ECSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -206,6 +219,7 @@ export async function DescribeServices(
 ): Promise<void> {
   const getterDebug = debug("ecs:DescribeServices");
   const state: GenericState[] = [];
+  const label = `ecs:DescribeServices in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "cluster", Selector: "ECS|ListServices|[]._parameters.cluster" },
@@ -225,7 +239,10 @@ export async function DescribeServices(
     const preparedParams: DescribeServicesCommandInput = parameters;
     try {
       const cmd = new DescribeServicesCommand(preparedParams);
-      const result: DescribeServicesCommandOutput = await client.send(cmd);
+      const result: DescribeServicesCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -238,7 +255,7 @@ export async function DescribeServices(
     } catch (err: unknown) {
       if (err instanceof ECSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -264,6 +281,7 @@ export async function ListTasks(
 ): Promise<void> {
   const getterDebug = debug("ecs:ListTasks");
   const state: GenericState[] = [];
+  const label = `ecs:ListTasks in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "cluster", Selector: "ECS|ListClusters|[]._result.clusterArns[]" },
@@ -278,7 +296,10 @@ export async function ListTasks(
     const preparedParams: ListTasksCommandInput = parameters;
     try {
       const cmd = new ListTasksCommand(preparedParams);
-      const result: ListTasksCommandOutput = await client.send(cmd);
+      const result: ListTasksCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -291,7 +312,7 @@ export async function ListTasks(
     } catch (err: unknown) {
       if (err instanceof ECSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -317,6 +338,7 @@ export async function DescribeTasks(
 ): Promise<void> {
   const getterDebug = debug("ecs:DescribeTasks");
   const state: GenericState[] = [];
+  const label = `ecs:DescribeTasks in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "cluster", Selector: "ECS|ListTasks|[]._parameters.cluster" },
@@ -335,7 +357,10 @@ export async function DescribeTasks(
     const preparedParams: DescribeTasksCommandInput = parameters;
     try {
       const cmd = new DescribeTasksCommand(preparedParams);
-      const result: DescribeTasksCommandOutput = await client.send(cmd);
+      const result: DescribeTasksCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -348,7 +373,7 @@ export async function DescribeTasks(
     } catch (err: unknown) {
       if (err instanceof ECSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -374,6 +399,7 @@ export async function DescribeTaskDefinition(
 ): Promise<void> {
   const getterDebug = debug("ecs:DescribeTaskDefinition");
   const state: GenericState[] = [];
+  const label = `ecs:DescribeTaskDefinition in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -392,9 +418,8 @@ export async function DescribeTaskDefinition(
     const preparedParams: DescribeTaskDefinitionCommandInput = parameters;
     try {
       const cmd = new DescribeTaskDefinitionCommand(preparedParams);
-      const result: DescribeTaskDefinitionCommandOutput = await client.send(
-        cmd,
-      );
+      const result: DescribeTaskDefinitionCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -407,7 +432,7 @@ export async function DescribeTaskDefinition(
     } catch (err: unknown) {
       if (err instanceof ECSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }

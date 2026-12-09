@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   ElasticLoadBalancingV2Client,
   ElasticLoadBalancingV2ServiceException,
@@ -34,11 +37,13 @@ export async function DescribeLoadBalancers(
 ): Promise<void> {
   const getterDebug = debug("elastic-load-balancing-v2:DescribeLoadBalancers");
   const state: GenericState[] = [];
+  const label = `elastic-load-balancing-v2:DescribeLoadBalancers in ${context.region}`;
   getterDebug("DescribeLoadBalancers");
   const preparedParams: DescribeLoadBalancersCommandInput = {};
   try {
     const cmd = new DescribeLoadBalancersCommand(preparedParams);
-    const result: DescribeLoadBalancersCommandOutput = await client.send(cmd);
+    const result: DescribeLoadBalancersCommandOutput =
+      await withThrottleRecovery(() => client.send(cmd), { label, logger });
     state.push({
       _metadata: {
         account: context.account,
@@ -51,7 +56,7 @@ export async function DescribeLoadBalancers(
   } catch (err: unknown) {
     if (err instanceof ElasticLoadBalancingV2ServiceException) {
       if (err?.$retryable) {
-        logger.warn("Encountered retryable error", err);
+        logger.warn(`${label} failed even after retrying`, err);
       } else {
         logger.warn("Encountered unretryable error", err);
       }
@@ -76,6 +81,7 @@ export async function DescribeTargetGroups(
 ): Promise<void> {
   const getterDebug = debug("elastic-load-balancing-v2:DescribeTargetGroups");
   const state: GenericState[] = [];
+  const label = `elastic-load-balancing-v2:DescribeTargetGroups in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -94,7 +100,8 @@ export async function DescribeTargetGroups(
     const preparedParams: DescribeTargetGroupsCommandInput = parameters;
     try {
       const cmd = new DescribeTargetGroupsCommand(preparedParams);
-      const result: DescribeTargetGroupsCommandOutput = await client.send(cmd);
+      const result: DescribeTargetGroupsCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -107,7 +114,7 @@ export async function DescribeTargetGroups(
     } catch (err: unknown) {
       if (err instanceof ElasticLoadBalancingV2ServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -133,6 +140,7 @@ export async function DescribeListeners(
 ): Promise<void> {
   const getterDebug = debug("elastic-load-balancing-v2:DescribeListeners");
   const state: GenericState[] = [];
+  const label = `elastic-load-balancing-v2:DescribeListeners in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -151,7 +159,10 @@ export async function DescribeListeners(
     const preparedParams: DescribeListenersCommandInput = parameters;
     try {
       const cmd = new DescribeListenersCommand(preparedParams);
-      const result: DescribeListenersCommandOutput = await client.send(cmd);
+      const result: DescribeListenersCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -164,7 +175,7 @@ export async function DescribeListeners(
     } catch (err: unknown) {
       if (err instanceof ElasticLoadBalancingV2ServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -190,6 +201,7 @@ export async function DescribeRules(
 ): Promise<void> {
   const getterDebug = debug("elastic-load-balancing-v2:DescribeRules");
   const state: GenericState[] = [];
+  const label = `elastic-load-balancing-v2:DescribeRules in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -208,7 +220,10 @@ export async function DescribeRules(
     const preparedParams: DescribeRulesCommandInput = parameters;
     try {
       const cmd = new DescribeRulesCommand(preparedParams);
-      const result: DescribeRulesCommandOutput = await client.send(cmd);
+      const result: DescribeRulesCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -221,7 +236,7 @@ export async function DescribeRules(
     } catch (err: unknown) {
       if (err instanceof ElasticLoadBalancingV2ServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -248,14 +263,18 @@ export async function DescribeSSLPolicies(
 ): Promise<void> {
   const getterDebug = debug("elastic-load-balancing-v2:DescribeSSLPolicies");
   const state: GenericState[] = [];
+  const label = `elastic-load-balancing-v2:DescribeSSLPolicies in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: DescribeSSLPoliciesCommandInput = {};
     preparedParams["Marker"] = pagingToken;
     try {
       const cmd = new DescribeSSLPoliciesCommand(preparedParams);
-      const result: DescribeSSLPoliciesCommandOutput = await client.send(cmd);
+      const result: DescribeSSLPoliciesCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -274,12 +293,17 @@ export async function DescribeSSLPolicies(
     } catch (err: unknown) {
       if (err instanceof ElasticLoadBalancingV2ServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }

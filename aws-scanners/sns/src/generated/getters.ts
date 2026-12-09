@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   SNSClient,
   SNSServiceException,
@@ -31,11 +34,15 @@ export async function ListTopics(
 ): Promise<void> {
   const getterDebug = debug("sns:ListTopics");
   const state: GenericState[] = [];
+  const label = `sns:ListTopics in ${context.region}`;
   getterDebug("ListTopics");
   const preparedParams: ListTopicsCommandInput = {};
   try {
     const cmd = new ListTopicsCommand(preparedParams);
-    const result: ListTopicsCommandOutput = await client.send(cmd);
+    const result: ListTopicsCommandOutput = await withThrottleRecovery(
+      () => client.send(cmd),
+      { label, logger },
+    );
     state.push({
       _metadata: {
         account: context.account,
@@ -48,7 +55,7 @@ export async function ListTopics(
   } catch (err: unknown) {
     if (err instanceof SNSServiceException) {
       if (err?.$retryable) {
-        logger.warn("Encountered retryable error", err);
+        logger.warn(`${label} failed even after retrying`, err);
       } else {
         logger.warn("Encountered unretryable error", err);
       }
@@ -73,6 +80,7 @@ export async function GetTopicAttributes(
 ): Promise<void> {
   const getterDebug = debug("sns:GetTopicAttributes");
   const state: GenericState[] = [];
+  const label = `sns:GetTopicAttributes in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -90,7 +98,8 @@ export async function GetTopicAttributes(
     const preparedParams: GetTopicAttributesCommandInput = parameters;
     try {
       const cmd = new GetTopicAttributesCommand(preparedParams);
-      const result: GetTopicAttributesCommandOutput = await client.send(cmd);
+      const result: GetTopicAttributesCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -103,7 +112,7 @@ export async function GetTopicAttributes(
     } catch (err: unknown) {
       if (err instanceof SNSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -129,6 +138,7 @@ export async function ListSubscriptionsByTopic(
 ): Promise<void> {
   const getterDebug = debug("sns:ListSubscriptionsByTopic");
   const state: GenericState[] = [];
+  const label = `sns:ListSubscriptionsByTopic in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -146,9 +156,8 @@ export async function ListSubscriptionsByTopic(
     const preparedParams: ListSubscriptionsByTopicCommandInput = parameters;
     try {
       const cmd = new ListSubscriptionsByTopicCommand(preparedParams);
-      const result: ListSubscriptionsByTopicCommandOutput = await client.send(
-        cmd,
-      );
+      const result: ListSubscriptionsByTopicCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -161,7 +170,7 @@ export async function ListSubscriptionsByTopic(
     } catch (err: unknown) {
       if (err instanceof SNSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -187,6 +196,7 @@ export async function ListTagsForResource(
 ): Promise<void> {
   const getterDebug = debug("sns:ListTagsForResource");
   const state: GenericState[] = [];
+  const label = `sns:ListTagsForResource in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -204,7 +214,8 @@ export async function ListTagsForResource(
     const preparedParams: ListTagsForResourceCommandInput = parameters;
     try {
       const cmd = new ListTagsForResourceCommand(preparedParams);
-      const result: ListTagsForResourceCommandOutput = await client.send(cmd);
+      const result: ListTagsForResourceCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -217,7 +228,7 @@ export async function ListTagsForResource(
     } catch (err: unknown) {
       if (err instanceof SNSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }

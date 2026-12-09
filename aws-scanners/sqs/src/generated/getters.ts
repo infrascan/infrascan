@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   SQSClient,
   SQSServiceException,
@@ -28,11 +31,15 @@ export async function ListQueues(
 ): Promise<void> {
   const getterDebug = debug("sqs:ListQueues");
   const state: GenericState[] = [];
+  const label = `sqs:ListQueues in ${context.region}`;
   getterDebug("ListQueues");
   const preparedParams: ListQueuesCommandInput = {};
   try {
     const cmd = new ListQueuesCommand(preparedParams);
-    const result: ListQueuesCommandOutput = await client.send(cmd);
+    const result: ListQueuesCommandOutput = await withThrottleRecovery(
+      () => client.send(cmd),
+      { label, logger },
+    );
     state.push({
       _metadata: {
         account: context.account,
@@ -45,7 +52,7 @@ export async function ListQueues(
   } catch (err: unknown) {
     if (err instanceof SQSServiceException) {
       if (err?.$retryable) {
-        logger.warn("Encountered retryable error", err);
+        logger.warn(`${label} failed even after retrying`, err);
       } else {
         logger.warn("Encountered unretryable error", err);
       }
@@ -70,6 +77,7 @@ export async function ListQueueTags(
 ): Promise<void> {
   const getterDebug = debug("sqs:ListQueueTags");
   const state: GenericState[] = [];
+  const label = `sqs:ListQueueTags in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "QueueUrl", Selector: "SQS|ListQueues|[]._result.QueueUrls[]" },
@@ -84,7 +92,10 @@ export async function ListQueueTags(
     const preparedParams: ListQueueTagsCommandInput = parameters;
     try {
       const cmd = new ListQueueTagsCommand(preparedParams);
-      const result: ListQueueTagsCommandOutput = await client.send(cmd);
+      const result: ListQueueTagsCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -97,7 +108,7 @@ export async function ListQueueTags(
     } catch (err: unknown) {
       if (err instanceof SQSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -123,6 +134,7 @@ export async function GetQueueAttributes(
 ): Promise<void> {
   const getterDebug = debug("sqs:GetQueueAttributes");
   const state: GenericState[] = [];
+  const label = `sqs:GetQueueAttributes in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "QueueUrl", Selector: "SQS|ListQueues|[]._result.QueueUrls[]" },
@@ -138,7 +150,8 @@ export async function GetQueueAttributes(
     const preparedParams: GetQueueAttributesCommandInput = parameters;
     try {
       const cmd = new GetQueueAttributesCommand(preparedParams);
-      const result: GetQueueAttributesCommandOutput = await client.send(cmd);
+      const result: GetQueueAttributesCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -151,7 +164,7 @@ export async function GetQueueAttributes(
     } catch (err: unknown) {
       if (err instanceof SQSServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }

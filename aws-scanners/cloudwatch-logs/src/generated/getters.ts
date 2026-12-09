@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   CloudWatchLogsClient,
   CloudWatchLogsServiceException,
@@ -25,14 +28,20 @@ export async function DescribeLogGroups(
 ): Promise<void> {
   const getterDebug = debug("cloudwatch-logs:DescribeLogGroups");
   const state: GenericState[] = [];
+  const label = `cloudwatch-logs:DescribeLogGroups in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: DescribeLogGroupsCommandInput = {};
     preparedParams["nextToken"] = pagingToken;
     try {
       const cmd = new DescribeLogGroupsCommand(preparedParams);
-      const result: DescribeLogGroupsCommandOutput = await client.send(cmd);
+      const result: DescribeLogGroupsCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -51,12 +60,17 @@ export async function DescribeLogGroups(
     } catch (err: unknown) {
       if (err instanceof CloudWatchLogsServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -79,6 +93,7 @@ export async function DescribeSubscriptionFilters(
 ): Promise<void> {
   const getterDebug = debug("cloudwatch-logs:DescribeSubscriptionFilters");
   const state: GenericState[] = [];
+  const label = `cloudwatch-logs:DescribeSubscriptionFilters in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -95,6 +110,7 @@ export async function DescribeSubscriptionFilters(
   )) as DescribeSubscriptionFiltersCommandInput[];
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
       // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: DescribeSubscriptionFiltersCommandInput =
@@ -103,7 +119,8 @@ export async function DescribeSubscriptionFilters(
       try {
         const cmd = new DescribeSubscriptionFiltersCommand(preparedParams);
         const result: DescribeSubscriptionFiltersCommandOutput =
-          await client.send(cmd);
+          await withThrottleRecovery(() => client.send(cmd), { label, logger });
+        pageCount += 1;
         state.push({
           _metadata: {
             account: context.account,
@@ -122,12 +139,19 @@ export async function DescribeSubscriptionFilters(
       } catch (err: unknown) {
         if (err instanceof CloudWatchLogsServiceException) {
           if (err?.$retryable) {
-            logger.warn("Encountered retryable error", err);
+            logger.warn(`${label} failed even after retrying`, err);
           } else {
             logger.warn("Encountered unretryable error", err);
           }
         } else {
           logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
         }
         pagingToken = undefined;
       }

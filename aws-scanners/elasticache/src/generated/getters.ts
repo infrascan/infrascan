@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   ElastiCacheClient,
   ElastiCacheServiceException,
@@ -31,6 +34,7 @@ export async function DescribeCacheClusters(
 ): Promise<void> {
   const getterDebug = debug("elasticache:DescribeCacheClusters");
   const state: GenericState[] = [];
+  const label = `elasticache:DescribeCacheClusters in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [{ Key: "ShowCacheNodeInfo", Value: true }];
   const parameterQueue = (await resolveFunctionCallParameters(
@@ -41,6 +45,7 @@ export async function DescribeCacheClusters(
   )) as DescribeCacheClustersCommandInput[];
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
       // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: DescribeCacheClustersCommandInput =
@@ -48,9 +53,9 @@ export async function DescribeCacheClusters(
       preparedParams["Marker"] = pagingToken;
       try {
         const cmd = new DescribeCacheClustersCommand(preparedParams);
-        const result: DescribeCacheClustersCommandOutput = await client.send(
-          cmd,
-        );
+        const result: DescribeCacheClustersCommandOutput =
+          await withThrottleRecovery(() => client.send(cmd), { label, logger });
+        pageCount += 1;
         state.push({
           _metadata: {
             account: context.account,
@@ -69,12 +74,19 @@ export async function DescribeCacheClusters(
       } catch (err: unknown) {
         if (err instanceof ElastiCacheServiceException) {
           if (err?.$retryable) {
-            logger.warn("Encountered retryable error", err);
+            logger.warn(`${label} failed even after retrying`, err);
           } else {
             logger.warn("Encountered unretryable error", err);
           }
         } else {
           logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
         }
         pagingToken = undefined;
       }
@@ -98,16 +110,18 @@ export async function DescribeReplicationGroups(
 ): Promise<void> {
   const getterDebug = debug("elasticache:DescribeReplicationGroups");
   const state: GenericState[] = [];
+  const label = `elasticache:DescribeReplicationGroups in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: DescribeReplicationGroupsCommandInput = {};
     preparedParams["Marker"] = pagingToken;
     try {
       const cmd = new DescribeReplicationGroupsCommand(preparedParams);
-      const result: DescribeReplicationGroupsCommandOutput = await client.send(
-        cmd,
-      );
+      const result: DescribeReplicationGroupsCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -126,12 +140,17 @@ export async function DescribeReplicationGroups(
     } catch (err: unknown) {
       if (err instanceof ElastiCacheServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -154,16 +173,18 @@ export async function DescribeServerlessCaches(
 ): Promise<void> {
   const getterDebug = debug("elasticache:DescribeServerlessCaches");
   const state: GenericState[] = [];
+  const label = `elasticache:DescribeServerlessCaches in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: DescribeServerlessCachesCommandInput = {};
     preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new DescribeServerlessCachesCommand(preparedParams);
-      const result: DescribeServerlessCachesCommandOutput = await client.send(
-        cmd,
-      );
+      const result: DescribeServerlessCachesCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -182,12 +203,17 @@ export async function DescribeServerlessCaches(
     } catch (err: unknown) {
       if (err instanceof ElastiCacheServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -210,16 +236,18 @@ export async function DescribeCacheSubnetGroups(
 ): Promise<void> {
   const getterDebug = debug("elasticache:DescribeCacheSubnetGroups");
   const state: GenericState[] = [];
+  const label = `elasticache:DescribeCacheSubnetGroups in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: DescribeCacheSubnetGroupsCommandInput = {};
     preparedParams["Marker"] = pagingToken;
     try {
       const cmd = new DescribeCacheSubnetGroupsCommand(preparedParams);
-      const result: DescribeCacheSubnetGroupsCommandOutput = await client.send(
-        cmd,
-      );
+      const result: DescribeCacheSubnetGroupsCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -238,12 +266,17 @@ export async function DescribeCacheSubnetGroups(
     } catch (err: unknown) {
       if (err instanceof ElastiCacheServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }

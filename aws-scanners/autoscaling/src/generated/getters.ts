@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   AutoScalingClient,
   AutoScalingServiceException,
@@ -28,16 +31,18 @@ export async function DescribeAutoScalingGroups(
 ): Promise<void> {
   const getterDebug = debug("auto-scaling:DescribeAutoScalingGroups");
   const state: GenericState[] = [];
+  const label = `auto-scaling:DescribeAutoScalingGroups in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: DescribeAutoScalingGroupsCommandInput = {};
     preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new DescribeAutoScalingGroupsCommand(preparedParams);
-      const result: DescribeAutoScalingGroupsCommandOutput = await client.send(
-        cmd,
-      );
+      const result: DescribeAutoScalingGroupsCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -56,12 +61,17 @@ export async function DescribeAutoScalingGroups(
     } catch (err: unknown) {
       if (err instanceof AutoScalingServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -84,6 +94,7 @@ export async function DescribePolicies(
 ): Promise<void> {
   const getterDebug = debug("auto-scaling:DescribePolicies");
   const state: GenericState[] = [];
+  const label = `auto-scaling:DescribePolicies in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -100,6 +111,7 @@ export async function DescribePolicies(
   )) as DescribePoliciesCommandInput[];
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
       // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: DescribePoliciesCommandInput =
@@ -107,7 +119,9 @@ export async function DescribePolicies(
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new DescribePoliciesCommand(preparedParams);
-        const result: DescribePoliciesCommandOutput = await client.send(cmd);
+        const result: DescribePoliciesCommandOutput =
+          await withThrottleRecovery(() => client.send(cmd), { label, logger });
+        pageCount += 1;
         state.push({
           _metadata: {
             account: context.account,
@@ -126,12 +140,19 @@ export async function DescribePolicies(
       } catch (err: unknown) {
         if (err instanceof AutoScalingServiceException) {
           if (err?.$retryable) {
-            logger.warn("Encountered retryable error", err);
+            logger.warn(`${label} failed even after retrying`, err);
           } else {
             logger.warn("Encountered unretryable error", err);
           }
         } else {
           logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
         }
         pagingToken = undefined;
       }
@@ -154,6 +175,7 @@ export async function DescribeLifecycleHooks(
 ): Promise<void> {
   const getterDebug = debug("auto-scaling:DescribeLifecycleHooks");
   const state: GenericState[] = [];
+  const label = `auto-scaling:DescribeLifecycleHooks in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -172,9 +194,8 @@ export async function DescribeLifecycleHooks(
     const preparedParams: DescribeLifecycleHooksCommandInput = parameters;
     try {
       const cmd = new DescribeLifecycleHooksCommand(preparedParams);
-      const result: DescribeLifecycleHooksCommandOutput = await client.send(
-        cmd,
-      );
+      const result: DescribeLifecycleHooksCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -187,7 +208,7 @@ export async function DescribeLifecycleHooks(
     } catch (err: unknown) {
       if (err instanceof AutoScalingServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }

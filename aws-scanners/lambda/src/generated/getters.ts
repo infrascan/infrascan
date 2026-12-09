@@ -1,6 +1,7 @@
 import {
   evaluateSelectorGlobally,
   resolveFunctionCallParameters,
+  withThrottleRecovery,
 } from "@infrascan/core";
 import {
   LambdaClient,
@@ -32,14 +33,20 @@ export async function ListFunctions(
 ): Promise<void> {
   const getterDebug = debug("lambda:ListFunctions");
   const state: GenericState[] = [];
+  const label = `lambda:ListFunctions in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: ListFunctionsCommandInput = {};
     preparedParams["Marker"] = pagingToken;
     try {
       const cmd = new ListFunctionsCommand(preparedParams);
-      const result: ListFunctionsCommandOutput = await client.send(cmd);
+      const result: ListFunctionsCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -58,12 +65,17 @@ export async function ListFunctions(
     } catch (err: unknown) {
       if (err instanceof LambdaServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -85,6 +97,7 @@ export async function GetFunction(
 ): Promise<void> {
   const getterDebug = debug("lambda:GetFunction");
   const state: GenericState[] = [];
+  const label = `lambda:GetFunction in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -102,7 +115,10 @@ export async function GetFunction(
     const preparedParams: GetFunctionCommandInput = parameters;
     try {
       const cmd = new GetFunctionCommand(preparedParams);
-      const result: GetFunctionCommandOutput = await client.send(cmd);
+      const result: GetFunctionCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
       state.push({
         _metadata: {
           account: context.account,
@@ -115,7 +131,7 @@ export async function GetFunction(
     } catch (err: unknown) {
       if (err instanceof LambdaServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -142,6 +158,7 @@ export async function ListEventSourceMappings(
 ): Promise<void> {
   const getterDebug = debug("lambda:ListEventSourceMappings");
   const state: GenericState[] = [];
+  const label = `lambda:ListEventSourceMappings in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -157,6 +174,7 @@ export async function ListEventSourceMappings(
   )) as ListEventSourceMappingsCommandInput[];
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
       // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: ListEventSourceMappingsCommandInput =
@@ -164,9 +182,9 @@ export async function ListEventSourceMappings(
       preparedParams["Marker"] = pagingToken;
       try {
         const cmd = new ListEventSourceMappingsCommand(preparedParams);
-        const result: ListEventSourceMappingsCommandOutput = await client.send(
-          cmd,
-        );
+        const result: ListEventSourceMappingsCommandOutput =
+          await withThrottleRecovery(() => client.send(cmd), { label, logger });
+        pageCount += 1;
         state.push({
           _metadata: {
             account: context.account,
@@ -185,12 +203,19 @@ export async function ListEventSourceMappings(
       } catch (err: unknown) {
         if (err instanceof LambdaServiceException) {
           if (err?.$retryable) {
-            logger.warn("Encountered retryable error", err);
+            logger.warn(`${label} failed even after retrying`, err);
           } else {
             logger.warn("Encountered unretryable error", err);
           }
         } else {
           logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
         }
         pagingToken = undefined;
       }

@@ -1,4 +1,7 @@
-import { resolveFunctionCallParameters } from "@infrascan/core";
+import {
+  resolveFunctionCallParameters,
+  withThrottleRecovery,
+} from "@infrascan/core";
 import {
   KinesisClient,
   KinesisServiceException,
@@ -28,14 +31,20 @@ export async function ListStreams(
 ): Promise<void> {
   const getterDebug = debug("kinesis:ListStreams");
   const state: GenericState[] = [];
+  const label = `kinesis:ListStreams in ${context.region}`;
   getterDebug("Fetching state");
   let pagingToken: string | undefined;
+  let pageCount = 0;
   do {
     const preparedParams: ListStreamsCommandInput = {};
     preparedParams["NextToken"] = pagingToken;
     try {
       const cmd = new ListStreamsCommand(preparedParams);
-      const result: ListStreamsCommandOutput = await client.send(cmd);
+      const result: ListStreamsCommandOutput = await withThrottleRecovery(
+        () => client.send(cmd),
+        { label, logger },
+      );
+      pageCount += 1;
       state.push({
         _metadata: {
           account: context.account,
@@ -54,12 +63,17 @@ export async function ListStreams(
     } catch (err: unknown) {
       if (err instanceof KinesisServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
       } else {
         logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
       }
       pagingToken = undefined;
     }
@@ -81,6 +95,7 @@ export async function DescribeStreamSummary(
 ): Promise<void> {
   const getterDebug = debug("kinesis:DescribeStreamSummary");
   const state: GenericState[] = [];
+  const label = `kinesis:DescribeStreamSummary in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -98,7 +113,8 @@ export async function DescribeStreamSummary(
     const preparedParams: DescribeStreamSummaryCommandInput = parameters;
     try {
       const cmd = new DescribeStreamSummaryCommand(preparedParams);
-      const result: DescribeStreamSummaryCommandOutput = await client.send(cmd);
+      const result: DescribeStreamSummaryCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
       state.push({
         _metadata: {
           account: context.account,
@@ -111,7 +127,7 @@ export async function DescribeStreamSummary(
     } catch (err: unknown) {
       if (err instanceof KinesisServiceException) {
         if (err?.$retryable) {
-          logger.warn("Encountered retryable error", err);
+          logger.warn(`${label} failed even after retrying`, err);
         } else {
           logger.warn("Encountered unretryable error", err);
         }
@@ -138,6 +154,7 @@ export async function ListStreamConsumers(
 ): Promise<void> {
   const getterDebug = debug("kinesis:ListStreamConsumers");
   const state: GenericState[] = [];
+  const label = `kinesis:ListStreamConsumers in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
     {
@@ -153,6 +170,7 @@ export async function ListStreamConsumers(
   )) as ListStreamConsumersCommandInput[];
   for (const parameters of parameterQueue) {
     let pagingToken: string | undefined;
+    let pageCount = 0;
     do {
       // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
       const preparedParams: ListStreamConsumersCommandInput =
@@ -160,7 +178,9 @@ export async function ListStreamConsumers(
       preparedParams["NextToken"] = pagingToken;
       try {
         const cmd = new ListStreamConsumersCommand(preparedParams);
-        const result: ListStreamConsumersCommandOutput = await client.send(cmd);
+        const result: ListStreamConsumersCommandOutput =
+          await withThrottleRecovery(() => client.send(cmd), { label, logger });
+        pageCount += 1;
         state.push({
           _metadata: {
             account: context.account,
@@ -179,12 +199,19 @@ export async function ListStreamConsumers(
       } catch (err: unknown) {
         if (err instanceof KinesisServiceException) {
           if (err?.$retryable) {
-            logger.warn("Encountered retryable error", err);
+            logger.warn(`${label} failed even after retrying`, err);
           } else {
             logger.warn("Encountered unretryable error", err);
           }
         } else {
           logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
         }
         pagingToken = undefined;
       }
