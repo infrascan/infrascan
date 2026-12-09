@@ -4,10 +4,15 @@ import {
   scanConfigFromCredentialSource,
 } from "../../credentials";
 import { isPromptCancelled, promptEnvironmentName } from "../../prompts";
-import { EnvironmentExistsError, LocalStore } from "../../store/local-store";
+import type { LocalStore } from "../../store/local-store";
 import { ENVIRONMENT_RULE, isEnvironmentName } from "../../store/names";
 import type { Account } from "./account";
-import { errorMessage, isUsageError, usageError } from "./errors";
+import {
+  EnvironmentExistsError,
+  errorMessage,
+  isUsageError,
+  usageError,
+} from "../../errors";
 
 /** The environment quickstart saves into when none is named. */
 export const DEFAULT_ENVIRONMENT = "default";

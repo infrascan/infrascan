@@ -43,6 +43,16 @@ export function shellQuote(
 }
 
 /**
+ * A command line, quoted for pasting into a shell.
+ */
+export function command(
+  args: string[],
+  platform: NodeJS.Platform = process.platform,
+): string {
+  return args.map((arg) => shellQuote(arg, platform)).join(" ");
+}
+
+/**
  * The lines printed at the end of a successful quickstart: how to view the environment's newest graph, how to serve
  * the store over MCP, how to add that server to Claude, and how to scan the environment again.
  *
@@ -54,7 +64,7 @@ export function formatNextSteps({
   store,
   platform = process.platform,
 }: NextStepsOptions): string[] {
-  const quote = (arg: string) => shellQuote(arg, platform);
+  const quote = (args: string[]) => command(args, platform);
   const storeArgs = store != null ? ["--store", store] : [];
   const mcpArgs = ["mcp", ...storeArgs];
   const claudeDesktopConfig = JSON.stringify(
@@ -74,28 +84,35 @@ export function formatNextSteps({
     "Next steps:",
     "",
     "  View the graph in your browser:",
-    `    infrascan ${["render", "--env", environment, ...storeArgs, "--browser"]
-      .map(quote)
-      .join(" ")}`,
+    `    ${quote([
+      "infrascan",
+      "render",
+      "--env",
+      environment,
+      ...storeArgs,
+      "--browser",
+    ])}`,
     "",
     "  Let an AI assistant query your graphs over MCP:",
-    `    infrascan ${mcpArgs.map(quote).join(" ")}`,
+    `    ${quote(["infrascan", ...mcpArgs])}`,
     "",
     "  The mcp command serves the store over stdio, so your MCP client starts it for you.",
     "  To add it to Claude Code, run:",
-    `    claude mcp add ${MCP_SERVER_NAME} -- npx ${[
+    `    ${quote([
+      "claude",
+      "mcp",
+      "add",
+      MCP_SERVER_NAME,
+      "--",
+      "npx",
       ...MCP_PACKAGE_ARGS,
       ...mcpArgs,
-    ]
-      .map(quote)
-      .join(" ")}`,
+    ])}`,
     "  To add it to Claude Desktop, merge this into claude_desktop_config.json and restart the app:",
     ...claudeDesktopConfig.split("\n").map((line) => `    ${line}`),
     "  The server reads the store on every call, so new scans are served without restarting it.",
     "",
     "  Scan this environment again:",
-    `    infrascan ${["scan", "--env", environment, ...storeArgs]
-      .map(quote)
-      .join(" ")}`,
+    `    ${quote(["infrascan", "scan", "--env", environment, ...storeArgs])}`,
   ];
 }

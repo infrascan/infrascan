@@ -8,13 +8,13 @@ import {
 import { canPrompt, isPromptCancelled } from "../../prompts";
 import { DEFAULT_STORE_LABEL } from "../../store/local-store";
 import { plural } from "./format";
+import { command } from "../quickstart/next-steps";
 import {
-  command,
   defineStoreParameter,
   environmentArgument,
   openStore,
   storeArgs,
-} from "./store";
+} from "../store-option";
 
 /** Asks before deleting. Cancelling with ctrl+c keeps the environment. */
 async function confirmDelete(message: string): Promise<boolean> {
@@ -77,13 +77,14 @@ export default class EnvRmCmd extends CommandLineAction {
       const holds = `The environment ${environment} holds ${contents}`;
       if (!canPrompt()) {
         throw new Error(
-          `${holds}. To delete it, run: ${command(
+          `${holds}. To delete it, run: ${command([
+            "infrascan",
             "env",
             "rm",
             environment,
             ...storeArgs(this.#store, store),
             "--yes",
-          )}`,
+          ])}`,
         );
       }
       if (!(await confirmDelete(`${holds}. Delete it?`))) {

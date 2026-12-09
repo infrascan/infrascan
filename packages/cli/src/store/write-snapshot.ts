@@ -4,16 +4,14 @@ import { join } from "node:path";
 import type { GraphRef } from "@infrascan/mcp-tools";
 import type { InformationalGraph } from "@infrascan/informational-serializer";
 import type { ScanMetadata } from "@infrascan/sdk";
+import { GRAPH_FILE, INFORMATIONAL_GRAPH_FILE } from "../state";
+import { type LocalStore, SNAPSHOT_FILE } from "./local-store";
 import {
-  GRAPH_FILE,
-  INFORMATIONAL_GRAPH_FILE,
-  LocalStore,
-  SNAPSHOT_FILE,
-} from "./local-store";
-import { SnapshotClaimedError, SnapshotWriteError } from "./errors";
+  SnapshotClaimedError,
+  SnapshotWriteError,
+  errorMessage,
+} from "../errors";
 import { isoSeconds, snapshotId } from "./names";
-
-export { SnapshotClaimedError, SnapshotWriteError };
 
 /** What a scan produces for a snapshot. */
 export interface SnapshotContents {
@@ -29,10 +27,6 @@ export interface WrittenSnapshot {
   ref: GraphRef;
   /** The committed snapshot's directory. */
   directory: string;
-}
-
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }
 
 /**

@@ -11,12 +11,9 @@ import { renderFile } from "ejs";
 import open from "open";
 
 import type { CytoscapeGraph } from "@infrascan/cytoscape-serializer";
-import {
-  DEFAULT_STORE,
-  DEFAULT_STORE_LABEL,
-  LocalStore,
-} from "../store/local-store";
-import { shellQuote } from "./quickstart/next-steps";
+import { DEFAULT_STORE_LABEL } from "../store/local-store";
+import { command } from "./quickstart/next-steps";
+import { defineStoreParameter, openStore, storeArgs } from "./store-option";
 
 const DEFAULT_GRAPH_PATH = "./state/graph.json";
 
@@ -56,11 +53,10 @@ export default class RenderCmd extends CommandLineAction {
       description:
         "An environment in the store, e.g. prod. Renders the graph of its newest snapshot.",
     });
-    this.#store = this.defineStringParameter({
-      parameterLongName: "--store",
-      argumentName: "PATH_TO_STORE",
-      description: `The store to read the environment from, with --env. Defaults to ${DEFAULT_STORE_LABEL}.`,
-    });
+    this.#store = defineStoreParameter(
+      this,
+      `The store to read the environment from, with --env. Defaults to ${DEFAULT_STORE_LABEL}.`,
+    );
     this.#outputPath = this.defineStringParameter({
       parameterLongName: "--output",
       parameterShortName: "-o",
@@ -133,14 +129,7 @@ export default class RenderCmd extends CommandLineAction {
         "--env can't be combined with --input: the graph is read from the store.",
       );
     }
-    const explicitStore = this.#store.value;
-    const store = new LocalStore(explicitStore ?? DEFAULT_STORE);
-    // A missing --store path is a typo, so name it rather than report that
-    // the environment is missing from it.
-    if (explicitStore != null && (await store.check()) === "missing") {
-      throw new Error(`There is no store at ${store.root}.`);
-    }
-
+    const store = await openStore(this.#store);
     const ref = await store.latestSnapshot(environment);
     if (ref == null) {
       if ((await store.readEnvironment(environment)) == null) {
@@ -148,16 +137,16 @@ export default class RenderCmd extends CommandLineAction {
           `There is no environment ${environment} in ${store.root}.`,
         );
       }
-      const storeArgs = explicitStore != null ? ["--store", store.root] : [];
       throw new Error(
-        `The environment ${environment} has no snapshots yet. Scan it with: infrascan ${[
-          "scan",
-          "--env",
-          environment,
-          ...storeArgs,
-        ]
-          .map((arg) => shellQuote(arg))
-          .join(" ")}`,
+        `The environment ${environment} has no snapshots yet. Scan it with: ${command(
+          [
+            "infrascan",
+            "scan",
+            "--env",
+            environment,
+            ...storeArgs(this.#store, store),
+          ],
+        )}`,
       );
     }
 
