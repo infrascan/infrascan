@@ -6,6 +6,25 @@ import type { ParsedIniData } from "@smithy/types";
 import { z } from "zod";
 
 /**
+ * The error option of a strict object schema. It applies to every issue raised on the object itself, so it only
+ * overrides the "not an object" message, and names any unknown keys.
+ */
+function objectError(notAnObject: string) {
+  return {
+    error: (issue: z.core.$ZodRawIssue) => {
+      if (issue.code === "unrecognized_keys") {
+        const keys = issue.keys.map((key) => `"${key}"`).join(", ");
+        return `Unknown key${issue.keys.length > 1 ? "s" : ""}: ${keys}`;
+      }
+      if (issue.code === "invalid_type") {
+        return notAnObject;
+      }
+      return undefined;
+    },
+  };
+}
+
+/**
  * One account, and the regions to scan in it.
  *
  * Credentials come from `profile`, then `roleToAssume`, then `"credentialSource": "env"` (environment variables).
@@ -23,20 +42,7 @@ export const AccountConfigSchema = z.strictObject(
       .optional(),
     defaultRegion: z.string({ error: "Expected a region name" }).optional(),
   },
-  {
-    // The error option applies to every issue raised on the object itself, so only override the
-    // "not an object" message, and name any unknown keys.
-    error: (issue) => {
-      if (issue.code === "unrecognized_keys") {
-        const keys = issue.keys.map((key) => `"${key}"`).join(", ");
-        return `Unknown key${issue.keys.length > 1 ? "s" : ""}: ${keys}`;
-      }
-      if (issue.code === "invalid_type") {
-        return "Expected an object";
-      }
-      return undefined;
-    },
-  },
+  objectError("Expected an object"),
 );
 
 /**
@@ -58,18 +64,7 @@ export const EnvironmentFileSchema = z.strictObject(
     name: z.string({ error: "Expected the environment name" }),
     accounts: ScanConfigSchema,
   },
-  {
-    error: (issue) => {
-      if (issue.code === "unrecognized_keys") {
-        const keys = issue.keys.map((key) => `"${key}"`).join(", ");
-        return `Unknown key${issue.keys.length > 1 ? "s" : ""}: ${keys}`;
-      }
-      if (issue.code === "invalid_type") {
-        return 'Expected an object with "name" and "accounts"';
-      }
-      return undefined;
-    },
-  },
+  objectError('Expected an object with "name" and "accounts"'),
 );
 
 export type EnvironmentFile = z.infer<typeof EnvironmentFileSchema>;

@@ -5,13 +5,13 @@ import {
 } from "@rushstack/ts-command-line";
 import { DEFAULT_STORE_LABEL } from "../../store/local-store";
 import { credentialsOf, regionsOf, table } from "./format";
+import { command } from "../quickstart/next-steps";
 import {
-  command,
   defineStoreParameter,
   environmentArgument,
   openStore,
   storeArgs,
-} from "./store";
+} from "../store-option";
 
 export default class EnvGetCmd extends CommandLineAction {
   readonly #store: CommandLineStringParameter;
@@ -61,12 +61,13 @@ export default class EnvGetCmd extends CommandLineAction {
     lines.push("");
     if (snapshots.length === 0) {
       lines.push(
-        `Snapshots: none yet. Scan it with: ${command(
+        `Snapshots: none yet. Scan it with: ${command([
+          "infrascan",
           "scan",
           "--env",
           environment,
           ...storeArgs(this.#store, store),
-        )}`,
+        ])}`,
       );
     } else {
       lines.push(`Snapshots (${snapshots.length}):`);

@@ -1,6 +1,7 @@
 import type { SharedConfigFiles } from "@smithy/types";
 import { promptAddAnotherAccount } from "../../prompts";
 import { Account, AccountFlags, resolveAccount } from "./account";
+import { hasCredentialFlags } from "./environment";
 
 /**
  * Resolves an account from the flags and prompts. When no credential flags were given, keeps offering to add another
@@ -11,10 +12,7 @@ export default async function resolveAccounts(
   awsConfig?: SharedConfigFiles,
 ): Promise<Account[]> {
   const first = await resolveAccount(flags, awsConfig);
-  const credentialsFromFlags = Boolean(
-    flags.profile || flags.roleToAssume || flags.credentialSource,
-  );
-  if (credentialsFromFlags) {
+  if (hasCredentialFlags(flags)) {
     return [first];
   }
 

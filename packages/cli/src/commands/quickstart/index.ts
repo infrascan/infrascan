@@ -13,9 +13,10 @@ import {
   DEFAULT_STORE_LABEL,
   LocalStore,
 } from "../../store/local-store";
+import { defineStoreParameter } from "../store-option";
 import { Account, AccountFlags } from "./account";
 import readEnvironment, { readSavedEnvironment } from "./environment";
-import { isUsageError, usageError } from "./errors";
+import { isUsageError, usageError } from "../../errors";
 import scanAndGraph from "./run";
 import { DEFAULT_ENVIRONMENT, saveEnvironment } from "./save";
 import resolveAccounts from "./wizard";
@@ -93,11 +94,10 @@ export default class QuickstartCmd extends CommandLineAction {
       argumentName: "ENVIRONMENT",
       description: `The environment to save the scan into, e.g. prod. An environment already saved in the store is scanned with its saved accounts, unless --config or credential flags are given. Without it, quickstart asks for a name, or uses "${DEFAULT_ENVIRONMENT}" without a terminal.`,
     });
-    this.#store = this.defineStringParameter({
-      parameterLongName: "--store",
-      argumentName: "PATH_TO_STORE",
-      description: `The store to save the scan into. Defaults to ${DEFAULT_STORE_LABEL}.`,
-    });
+    this.#store = defineStoreParameter(
+      this,
+      `The store to save the scan into. Defaults to ${DEFAULT_STORE_LABEL}.`,
+    );
   }
 
   protected async onExecute(): Promise<void> {

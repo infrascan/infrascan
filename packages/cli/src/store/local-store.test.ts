@@ -8,11 +8,8 @@ import {
   isoSeconds,
   snapshotId,
 } from "./names";
-import {
-  SnapshotClaimedError,
-  SnapshotWriteError,
-  writeSnapshot,
-} from "./write-snapshot";
+import { SnapshotClaimedError, SnapshotWriteError } from "../errors";
+import { writeSnapshot } from "./write-snapshot";
 
 const informational = {
   nodes: [

@@ -4,7 +4,7 @@ import {
 } from "@rushstack/ts-command-line";
 import { DEFAULT_STORE_LABEL } from "../../store/local-store";
 import { table } from "./format";
-import { defineStoreParameter, openStore } from "./store";
+import { defineStoreParameter, openStore } from "../store-option";
 
 export default class EnvListCmd extends CommandLineAction {
   readonly #store: CommandLineStringParameter;

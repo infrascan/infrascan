@@ -6,7 +6,7 @@ import {
 } from "../../credentials";
 import type { LocalStore } from "../../store/local-store";
 import { Account, AccountFlags, defaultRegionFor } from "./account";
-import { errorMessage, usageError } from "./errors";
+import { errorMessage, usageError } from "../../errors";
 import { assertEnvironmentFlag } from "./save";
 
 /** True when the flags give credentials for an account. */

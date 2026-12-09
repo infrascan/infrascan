@@ -1,4 +1,24 @@
-/* eslint-disable max-classes-per-file -- one module for the store's error types */
+/* eslint-disable max-classes-per-file -- one module for the CLI's error types */
+
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+const USAGE_ERROR = "QuickstartUsageError";
+
+/**
+ * An error caused by how the command was invoked, which is reported without a stack trace.
+ */
+export function usageError(message: string): Error {
+  const err = new Error(message);
+  err.name = USAGE_ERROR;
+  return err;
+}
+
+export function isUsageError(err: unknown): err is Error {
+  return err instanceof Error && err.name === USAGE_ERROR;
+}
+
 /** Thrown by LocalStore.createEnvironment when the environment already has an environment.json. */
 export class EnvironmentExistsError extends Error {
   override name = "EnvironmentExistsError";
