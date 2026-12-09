@@ -77,10 +77,11 @@ function manifestProblem(
       ref.environment,
     )}, not its environment folder ${environment}`;
   }
+  const hasScans = Array.isArray(ref.scans);
   if (
     typeof ref.startedAt !== "string" ||
     typeof ref.completedAt !== "string" ||
-    !Array.isArray(ref.scans)
+    !hasScans
   ) {
     return "it is missing startedAt, completedAt or scans";
   }
@@ -148,11 +149,14 @@ export class LocalStore implements GraphStore {
    */
   async check(): Promise<RootState> {
     try {
-      if (!(await stat(this.root)).isDirectory()) {
+      const rootStats = await stat(this.root);
+      const isDirectory = rootStats.isDirectory();
+      if (!isDirectory) {
         throw new Error(`${this.root} is not a directory.`);
       }
     } catch (err) {
-      if (isMissing(err)) return "missing";
+      const rootMissing = isMissing(err);
+      if (rootMissing) return "missing";
       throw err;
     }
 
@@ -160,14 +164,14 @@ export class LocalStore implements GraphStore {
     try {
       marker = await readJson(join(this.root, STORE_FILE));
     } catch (err) {
-      if (!isMissing(err)) {
+      const markerMissing = isMissing(err);
+      if (!markerMissing) {
         throw new Error(
           `Could not read ${join(this.root, STORE_FILE)}: ${errorMessage(err)}`,
         );
       }
-      const entries = (await readdir(this.root)).filter(
-        (name) => !name.startsWith("."),
-      );
+      const names = await readdir(this.root);
+      const entries = names.filter((name) => !name.startsWith("."));
       if (entries.length === 0) return "empty";
       throw new Error(
         `${this.root} is not an Infrascan store: it holds other files and no ${STORE_FILE}. Pass --store a new or empty directory.`,
@@ -175,7 +179,8 @@ export class LocalStore implements GraphStore {
     }
 
     const { version } = (marker ?? {}) as { version?: unknown };
-    if (typeof version !== "number" || !Number.isInteger(version)) {
+    const isWholeNumber = Number.isInteger(version);
+    if (typeof version !== "number" || !isWholeNumber) {
       throw new Error(
         `${join(
           this.root,
@@ -197,7 +202,8 @@ export class LocalStore implements GraphStore {
    */
   async initialise(): Promise<void> {
     await mkdir(this.root, { recursive: true, mode: 0o700 });
-    if ((await this.check()) === "store") return;
+    const state = await this.check();
+    if (state === "store") return;
     try {
       await writeFile(
         join(this.root, STORE_FILE),
@@ -206,7 +212,8 @@ export class LocalStore implements GraphStore {
       );
     } catch (err) {
       // Another writer created it first.
-      if (!isExisting(err)) throw err;
+      const markerExists = isExisting(err);
+      if (!markerExists) throw err;
       await this.check();
     }
   }
@@ -216,12 +223,14 @@ export class LocalStore implements GraphStore {
     environment: string,
   ): Promise<EnvironmentFile | undefined> {
     const path = join(this.environmentDirectory(environment), ENVIRONMENT_FILE);
-    if ((await this.check()) !== "store") return undefined;
+    const state = await this.check();
+    if (state !== "store") return undefined;
     let file: EnvironmentFile;
     try {
       file = validateEnvironmentFile(await readJson(path));
     } catch (err) {
-      if (isMissing(err)) return undefined;
+      const fileMissing = isMissing(err);
+      if (fileMissing) return undefined;
       throw new Error(`Could not read ${path}: ${errorMessage(err)}`);
     }
     if (file.name !== environment) {
@@ -250,7 +259,8 @@ export class LocalStore implements GraphStore {
         { flag: "wx" },
       );
     } catch (err) {
-      if (isExisting(err)) {
+      const fileExists = isExisting(err);
+      if (fileExists) {
         throw new EnvironmentExistsError(
           `The environment ${file.name} already exists in ${this.root}.`,
         );
@@ -261,8 +271,10 @@ export class LocalStore implements GraphStore {
 
   /** The names of the store's environments, sorted. */
   async listEnvironments(): Promise<string[]> {
-    if ((await this.check()) !== "store") return [];
-    return (await subdirectories(this.root))
+    const state = await this.check();
+    if (state !== "store") return [];
+    const directories = await subdirectories(this.root);
+    return directories
       .filter(isEnvironmentName)
       .sort((a, b) => a.localeCompare(b));
   }
@@ -270,11 +282,14 @@ export class LocalStore implements GraphStore {
   /** Whether the store has a folder for the environment. */
   async hasEnvironment(environment: string): Promise<boolean> {
     const directory = this.environmentDirectory(environment);
-    if ((await this.check()) !== "store") return false;
+    const state = await this.check();
+    if (state !== "store") return false;
     try {
-      return (await stat(directory)).isDirectory();
+      const directoryStats = await stat(directory);
+      return directoryStats.isDirectory();
     } catch (err) {
-      if (isMissing(err)) return false;
+      const directoryMissing = isMissing(err);
+      if (directoryMissing) return false;
       throw err;
     }
   }
@@ -285,13 +300,15 @@ export class LocalStore implements GraphStore {
    */
   async countSnapshotFolders(environment: string): Promise<number> {
     const directory = this.snapshotsDirectory(environment);
-    if ((await this.check()) !== "store") return 0;
+    const state = await this.check();
+    if (state !== "store") return 0;
     try {
-      return (await subdirectories(directory)).filter(
-        (id) => environmentOfSnapshot(id) === environment,
-      ).length;
+      const ids = await subdirectories(directory);
+      return ids.filter((id) => environmentOfSnapshot(id) === environment)
+        .length;
     } catch (err) {
-      if (isMissing(err)) return 0;
+      const directoryMissing = isMissing(err);
+      if (directoryMissing) return 0;
       throw err;
     }
   }
@@ -299,15 +316,16 @@ export class LocalStore implements GraphStore {
   /** Deletes the environment's folder: its environment.json and every snapshot. */
   async removeEnvironment(environment: string): Promise<void> {
     const directory = this.environmentDirectory(environment);
-    if ((await this.check()) !== "store") return;
+    const state = await this.check();
+    if (state !== "store") return;
     await rm(directory, { recursive: true, force: true });
   }
 
   async list(): Promise<GraphRef[]> {
-    if ((await this.check()) !== "store") return [];
-    const environments = (await subdirectories(this.root)).filter(
-      isEnvironmentName,
-    );
+    const state = await this.check();
+    if (state !== "store") return [];
+    const directories = await subdirectories(this.root);
+    const environments = directories.filter(isEnvironmentName);
     const refs = await Promise.all(
       environments.map((environment) => this.#listEnvironment(environment)),
     );
@@ -320,14 +338,16 @@ export class LocalStore implements GraphStore {
    */
   async listSnapshots(environment: string): Promise<GraphRef[]> {
     assertEnvironmentName(environment);
-    if ((await this.check()) !== "store") return [];
+    const state = await this.check();
+    if (state !== "store") return [];
     const refs = await this.#listEnvironment(environment);
     return refs.sort((a, b) => a.id.localeCompare(b.id));
   }
 
   /** The environment's newest committed snapshot, or undefined when it has none. */
   async latestSnapshot(environment: string): Promise<GraphRef | undefined> {
-    return (await this.listSnapshots(environment)).at(-1);
+    const snapshots = await this.listSnapshots(environment);
+    return snapshots.at(-1);
   }
 
   /** The committed snapshots of one environment. */
@@ -336,7 +356,8 @@ export class LocalStore implements GraphStore {
     try {
       ids = await subdirectories(this.snapshotsDirectory(environment));
     } catch (err) {
-      if (isMissing(err)) return [];
+      const directoryMissing = isMissing(err);
+      if (directoryMissing) return [];
       throw err;
     }
     const refs = await Promise.all(
@@ -360,7 +381,8 @@ export class LocalStore implements GraphStore {
     try {
       manifest = await readJson(path);
     } catch (err) {
-      if (!isMissing(err)) {
+      const manifestMissing = isMissing(err);
+      if (!manifestMissing) {
         this.#warn(`Skipping snapshot ${id}: ${errorMessage(err)}`);
       }
       return undefined;
@@ -379,15 +401,16 @@ export class LocalStore implements GraphStore {
    */
   async #committedSnapshotDirectory(id: string): Promise<string | undefined> {
     const environment = environmentOfSnapshot(id);
-    if (environment == null || (await this.check()) !== "store") {
-      return undefined;
-    }
+    if (environment == null) return undefined;
+    const state = await this.check();
+    if (state !== "store") return undefined;
     const directory = this.snapshotDirectory(id);
     let manifest: unknown;
     try {
       manifest = await readJson(join(directory, SNAPSHOT_FILE));
     } catch (err) {
-      if (isMissing(err)) return undefined;
+      const manifestMissing = isMissing(err);
+      if (manifestMissing) return undefined;
       throw new Error(`Could not read snapshot ${id}: ${errorMessage(err)}`);
     }
     const problem = manifestProblem(manifest, id, environment);
@@ -408,7 +431,9 @@ export class LocalStore implements GraphStore {
     } catch (err) {
       throw new Error(`Could not read ${path}: ${errorMessage(err)}`);
     }
-    if (!Array.isArray(graph?.nodes) || !Array.isArray(graph?.edges)) {
+    const hasNodes = Array.isArray(graph?.nodes);
+    const hasEdges = Array.isArray(graph?.edges);
+    if (!hasNodes || !hasEdges) {
       throw new Error(
         `${path} is not an informational graph: expected { nodes, edges }.`,
       );
@@ -431,7 +456,8 @@ export class LocalStore implements GraphStore {
     } catch (err) {
       throw new Error(`Could not read ${path}: ${errorMessage(err)}`);
     }
-    if (!Array.isArray(graph)) {
+    const isGraphList = Array.isArray(graph);
+    if (!isGraphList) {
       throw new Error(
         `${path} is not a visual graph: expected a list of nodes and edges.`,
       );

@@ -47,7 +47,8 @@ t.test("never overwrites an environment with other accounts", async (t) => {
       message: /already exists .* Name another with --env/,
     },
   );
-  t.same((await store.readEnvironment("prod"))?.accounts, [
+  const kept = await store.readEnvironment("prod");
+  t.same(kept?.accounts, [
     { profile: "prod-admin", regions: ["eu-west-1", "us-east-1"] },
   ]);
 });

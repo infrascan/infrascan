@@ -138,11 +138,8 @@ t.test("environments are created once and checked on read", async (t) => {
     { name: "EnvironmentExistsError" },
     "never overwrites",
   );
-  t.same(
-    (await store.readEnvironment("prod"))?.accounts,
-    accounts,
-    "the first file is kept",
-  );
+  const kept = await store.readEnvironment("prod");
+  t.same(kept?.accounts, accounts, "the first file is kept");
   await t.rejects(store.readEnvironment("../etc"), /not a valid environment/);
 });
 
@@ -227,7 +224,8 @@ t.test(
       SnapshotClaimedError,
     );
     t.notOk(scanned);
-    t.equal((await store.list()).length, 1);
+    const refs = await store.list();
+    t.equal(refs.length, 1);
   },
 );
 
@@ -296,8 +294,9 @@ t.test(
     });
     const { store, warnings } = quietStore(root);
 
+    const refs = await store.list();
     t.same(
-      (await store.list()).map((ref) => ref.id),
+      refs.map((ref) => ref.id),
       ["prod-20261205143012"],
     );
     t.equal(warnings.length, 2, "corrupt manifests are warned about");

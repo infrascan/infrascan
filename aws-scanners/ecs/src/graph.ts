@@ -349,14 +349,17 @@ export const TaskEntity: TranslatedEntity<
     },
     $graph(val) {
       let parent = val.clusterArn;
-      if (val.group?.startsWith("service:") && val.clusterArn != null) {
-        // Cluster ARN: arn:aws:ecs:region:account:cluster/cluster-name
-        // Service ARN: arn:aws:ecs:region:account:service/cluster-name/service-name
-        const clusterName = val.clusterArn.slice(
-          val.clusterArn.lastIndexOf("/") + 1,
-        );
-        const serviceName = val.group.slice(8);
-        parent = `arn:aws:ecs:${val.$metadata.region}:${val.$metadata.account}:service/${clusterName}/${serviceName}`;
+      if (val.group != null && val.clusterArn != null) {
+        const isServiceTask = val.group.startsWith("service:");
+        if (isServiceTask) {
+          // Cluster ARN: arn:aws:ecs:region:account:cluster/cluster-name
+          // Service ARN: arn:aws:ecs:region:account:service/cluster-name/service-name
+          const clusterName = val.clusterArn.slice(
+            val.clusterArn.lastIndexOf("/") + 1,
+          );
+          const serviceName = val.group.slice(8);
+          parent = `arn:aws:ecs:${val.$metadata.region}:${val.$metadata.account}:service/${clusterName}/${serviceName}`;
+        }
       }
 
       const startOfTaskDefName = val.taskDefinitionArn?.lastIndexOf("/");

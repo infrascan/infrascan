@@ -6,7 +6,6 @@ import {
   CommandLineStringParameter,
 } from "@rushstack/ts-command-line";
 import { canPrompt, isPromptCancelled } from "../../prompts";
-import { DEFAULT_STORE_LABEL } from "../../store/local-store";
 import { plural } from "./format";
 import {
   command,
@@ -21,7 +20,8 @@ async function confirmDelete(message: string): Promise<boolean> {
   try {
     return await confirm({ message, default: false });
   } catch (err) {
-    if (isPromptCancelled(err)) return false;
+    const cancelled = isPromptCancelled(err);
+    if (cancelled) return false;
     throw err;
   }
 }
@@ -36,25 +36,29 @@ export default class EnvRmCmd extends CommandLineAction {
   public constructor() {
     super({
       actionName: "rm",
-      summary: "Deletes an environment and its snapshots",
-      documentation: `Deletes an environment from your store (${DEFAULT_STORE_LABEL} unless --store names another), e.g. "infrascan env rm prod": its environment.json and every snapshot. It can't be undone. An environment holding snapshots is only deleted once you confirm, or with --yes. Without a terminal to ask in, it needs --yes.`,
+      summary: "Delete an environment and its snapshots",
+      documentation: [
+        "Delete an environment and all its snapshots. This can't be undone.",
+        "If it has snapshots, rm asks first. --yes skips the prompt, and is required without a terminal.",
+        "Example:\n  infrascan env rm prod",
+      ].join("\n\n"),
     });
     this.#store = defineStoreParameter(this);
     this.#yes = this.defineFlagParameter({
       parameterLongName: "--yes",
       parameterShortName: "-y",
-      description:
-        "Deletes the environment without asking, even when it holds snapshots.",
+      description: "Delete without asking.",
     });
     this.#environment = this.defineCommandLineRemainder({
-      description: "The environment to delete, e.g. prod.",
+      description: "Environment to delete, e.g. prod.",
     });
   }
 
   protected async onExecute(): Promise<void> {
     const environment = environmentArgument(this.#environment.values);
     const store = await openStore(this.#store);
-    if (!(await store.hasEnvironment(environment))) {
+    const exists = await store.hasEnvironment(environment);
+    if (!exists) {
       throw new Error(
         `There is no environment ${environment} in ${store.root}.`,
       );
@@ -75,7 +79,8 @@ export default class EnvRmCmd extends CommandLineAction {
         .filter((part) => part != null)
         .join(" and ");
       const holds = `The environment ${environment} holds ${contents}`;
-      if (!canPrompt()) {
+      const interactive = canPrompt();
+      if (!interactive) {
         throw new Error(
           `${holds}. To delete it, run: ${command(
             "env",
@@ -86,7 +91,8 @@ export default class EnvRmCmd extends CommandLineAction {
           )}`,
         );
       }
-      if (!(await confirmDelete(`${holds}. Delete it?`))) {
+      const confirmed = await confirmDelete(`${holds}. Delete it?`);
+      if (!confirmed) {
         console.log(`Kept the environment ${environment}.`);
         return;
       }

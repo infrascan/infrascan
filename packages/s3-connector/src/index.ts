@@ -49,7 +49,8 @@ export default class S3Connector implements Connector {
   }
 
   async readStateForCall(filePath: string): Promise<any> {
-    if (this.cache.has(filePath)) {
+    const isCached = this.cache.has(filePath);
+    if (isCached) {
       return this.cache.get(filePath) as any;
     }
 

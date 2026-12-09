@@ -106,11 +106,13 @@ export async function resolvePrefixListIdsToFetch(
 
   const toFetch = new Set<string>();
   for (const prefixList of prefixLists) {
-    if (
-      prefixList.PrefixListId != null &&
-      (prefixList.OwnerId !== "AWS" || referenced.has(prefixList.PrefixListId))
-    ) {
-      toFetch.add(prefixList.PrefixListId);
+    const prefixListId = prefixList.PrefixListId;
+    if (prefixListId != null) {
+      const isAwsManaged = prefixList.OwnerId === "AWS";
+      const isReferenced = referenced.has(prefixListId);
+      if (!isAwsManaged || isReferenced) {
+        toFetch.add(prefixListId);
+      }
     }
   }
   return [...toFetch].sort();

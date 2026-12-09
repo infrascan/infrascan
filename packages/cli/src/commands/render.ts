@@ -34,12 +34,13 @@ export default class RenderCmd extends CommandLineAction {
   public constructor() {
     super({
       actionName: "render",
-      summary: "Renders your Infrascan graph in your browser",
-      documentation:
-        "Renders a visual graph in a static webpage.\n\n" +
-        `With --env, renders the newest snapshot of an environment in your store (${DEFAULT_STORE_LABEL} unless --store names another). ` +
-        `Without --env, renders the graph file given with --input, the output of the graph command, which defaults to ${DEFAULT_GRAPH_PATH}.\n\n` +
-        "Note: this will only work with Cytoscape compatible graphs.",
+      summary: "Render a graph as a web page",
+      documentation: [
+        "Render a visual graph as a static web page.",
+        "With --env, render the newest snapshot of a saved environment.",
+        'Without --env, render the graph file in --input, written by "infrascan graph" with the visual serializer.',
+        "Examples:\n  infrascan render --env prod --browser\n  infrascan render -i ./state/graph.json -o graph.html",
+      ].join("\n\n"),
     });
   }
 
@@ -48,30 +49,28 @@ export default class RenderCmd extends CommandLineAction {
       parameterLongName: "--input",
       parameterShortName: "-i",
       argumentName: "PATH_TO_GRAPH",
-      description: `Location to read graph data from. This should be the path to the file output by the graph command. Defaults to ${DEFAULT_GRAPH_PATH}. Can't be combined with --env, which reads the graph from the store.`,
+      description: `Graph file to render. Default: ${DEFAULT_GRAPH_PATH}. Not with --env.`,
     });
     this.#environment = this.defineStringParameter({
       parameterLongName: "--env",
       argumentName: "ENVIRONMENT",
-      description:
-        "An environment in the store, e.g. prod. Renders the graph of its newest snapshot.",
+      description: "Saved environment to render, e.g. prod.",
     });
     this.#store = this.defineStringParameter({
       parameterLongName: "--store",
       argumentName: "PATH_TO_STORE",
-      description: `The store to read the environment from, with --env. Defaults to ${DEFAULT_STORE_LABEL}.`,
+      description: `Store to use with --env. Default: ${DEFAULT_STORE_LABEL}.`,
     });
     this.#outputPath = this.defineStringParameter({
       parameterLongName: "--output",
       parameterShortName: "-o",
       argumentName: "OUTPUT_PATH_FOR_WEBPAGE",
       description:
-        "Location to save the generated graph page to. Defaults to a temp directory.",
+        "File or directory to write the page to. Default: a new temp directory.",
     });
     this.#launchBrowser = this.defineFlagParameter({
       parameterLongName: "--browser",
-      description:
-        "Launches the default browser to view the generated graph view.",
+      description: "Open the page in your default browser.",
     });
   }
 
@@ -109,7 +108,8 @@ export default class RenderCmd extends CommandLineAction {
       this.#outputPath.value != null
         ? this.#outputPath.value
         : mkdtempSync(`${tmpdir()}${sep}infrascan-generated-`);
-    if (!output.endsWith(".html")) {
+    const isHtmlFile = output.endsWith(".html");
+    if (!isHtmlFile) {
       output = `${output}${sep}index.html`;
     }
     writeFileSync(output, populatedGraphView);
@@ -137,13 +137,17 @@ export default class RenderCmd extends CommandLineAction {
     const store = new LocalStore(explicitStore ?? DEFAULT_STORE);
     // A missing --store path is a typo, so name it rather than report that
     // the environment is missing from it.
-    if (explicitStore != null && (await store.check()) === "missing") {
-      throw new Error(`There is no store at ${store.root}.`);
+    if (explicitStore != null) {
+      const state = await store.check();
+      if (state === "missing") {
+        throw new Error(`There is no store at ${store.root}.`);
+      }
     }
 
     const ref = await store.latestSnapshot(environment);
     if (ref == null) {
-      if ((await store.readEnvironment(environment)) == null) {
+      const file = await store.readEnvironment(environment);
+      if (file == null) {
         throw new Error(
           `There is no environment ${environment} in ${store.root}.`,
         );

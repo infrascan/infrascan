@@ -2,7 +2,6 @@ import {
   CommandLineAction,
   CommandLineStringParameter,
 } from "@rushstack/ts-command-line";
-import { DEFAULT_STORE_LABEL } from "../../store/local-store";
 import { table } from "./format";
 import { defineStoreParameter, openStore } from "./store";
 
@@ -12,8 +11,9 @@ export default class EnvListCmd extends CommandLineAction {
   public constructor() {
     super({
       actionName: "list",
-      summary: "Lists the environments in your store",
-      documentation: `Lists the environments in your store (${DEFAULT_STORE_LABEL} unless --store names another), with how many accounts each scans, how many snapshots it holds and when it was last scanned.`,
+      summary: "List environments",
+      documentation:
+        "List the environments in your store, with each one's account count, snapshot count and last scan time.",
     });
     this.#store = defineStoreParameter(this);
   }

@@ -58,7 +58,9 @@ function getStaticString(params: Parameters, key: string): string | undefined {
     return undefined;
   }
   const trimmed = value.trim();
-  if (trimmed.startsWith("{%") && trimmed.endsWith("%}")) {
+  const isJsonataExpression =
+    trimmed.startsWith("{%") && trimmed.endsWith("%}");
+  if (isJsonataExpression) {
     return undefined;
   }
   return value;
@@ -123,7 +125,8 @@ function resolveSqsQueueArn(
   queueUrl: string,
   context: ArnContext,
 ): string | undefined {
-  if (parseArn(queueUrl)?.service === "sqs") {
+  const isQueueArn = parseArn(queueUrl)?.service === "sqs";
+  if (isQueueArn) {
     return queueUrl;
   }
   let url: URL;
@@ -227,11 +230,13 @@ function resolveEventBridgeTargets(
   context: ArnContext,
 ): string[] {
   const entries = params.Entries;
-  if (!Array.isArray(entries)) {
+  const hasEntryList = Array.isArray(entries);
+  if (!hasEntryList) {
     return [];
   }
   return entries.flatMap((entry) => {
-    if (!isRecord(entry)) {
+    const isEntryObject = isRecord(entry);
+    if (!isEntryObject) {
       return [];
     }
     // Entries without a bus name are sent to the account's default bus
@@ -311,7 +316,8 @@ function resolveTaskTargets(state: AslState, context: ArnContext): string[] {
   }
 
   // Legacy form, the Lambda function ARN is used directly as the resource
-  if (parseArn(resource)?.service === "lambda") {
+  const isLambdaArn = parseArn(resource)?.service === "lambda";
+  if (isLambdaArn) {
     const lambdaArn = resolveLambdaArn(resource, context);
     return lambdaArn != null ? [lambdaArn] : [];
   }
@@ -323,11 +329,13 @@ function resolveTaskTargets(state: AslState, context: ArnContext): string[] {
   const integration = integrationMatch[1].replace(IntegrationPatternSuffix, "");
   const params = state.Arguments ?? state.Parameters;
   // JSONata states may provide Arguments as a single expression
-  if (!isRecord(params)) {
+  const hasParamsObject = isRecord(params);
+  if (!hasParamsObject) {
     return [];
   }
 
-  if (integration.startsWith("aws-sdk:")) {
+  const isSdkIntegration = integration.startsWith("aws-sdk:");
+  if (isSdkIntegration) {
     const [, service] = integration.split(":");
     const resolver = SdkIntegrations[service];
     return resolver != null ? resolver(params, context) : [];
@@ -341,7 +349,8 @@ function resolveTaskTargets(state: AslState, context: ArnContext): string[] {
 function collectTaskStates(
   states: Record<string, AslState> | undefined,
 ): [string, AslState][] {
-  if (!isRecord(states)) {
+  const hasStatesObject = isRecord(states);
+  if (!hasStatesObject) {
     return [];
   }
   return Object.entries(states).flatMap(([stateName, state]) => {
@@ -411,7 +420,8 @@ export async function getEdges(
     )) {
       for (const target of resolveTaskTargets(state, context)) {
         const edgeKey = `${source}|${target}`;
-        if (!seenEdges.has(edgeKey)) {
+        const alreadySeen = seenEdges.has(edgeKey);
+        if (!alreadySeen) {
           seenEdges.add(edgeKey);
           const edgeTarget: SelectedEdgeTarget = {
             name: `${stateName} Invocation`,

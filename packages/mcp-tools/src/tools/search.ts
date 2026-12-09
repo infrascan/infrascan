@@ -82,7 +82,8 @@ function assignedAddresses(node: Node): string[] {
     ...splitAddresses(node.network?.assignedAddresses?.ipv4),
     ...splitAddresses(node.network?.assignedAddresses?.ipv6),
   ];
-  if (isECSTaskNode(node)) {
+  const isEcsTask = isECSTaskNode(node);
+  if (isEcsTask) {
     node.ecs.task?.containers?.forEach((container) =>
       container.networkInterfaces?.forEach((netInterface) => {
         if (netInterface.privateIpv4Address != null) {
@@ -97,7 +98,8 @@ function assignedAddresses(node: Node): string[] {
 /** A bare address is the block holding only that address. */
 function toBlock(value: string): string {
   const trimmed = value.trim();
-  if (trimmed.includes("/")) return trimmed;
+  const isAlreadyBlock = trimmed.includes("/");
+  if (isAlreadyBlock) return trimmed;
   return `${trimmed}/${trimmed.includes(":") ? 128 : 32}`;
 }
 

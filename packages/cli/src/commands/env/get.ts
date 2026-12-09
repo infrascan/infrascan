@@ -3,7 +3,6 @@ import {
   CommandLineRemainder,
   CommandLineStringParameter,
 } from "@rushstack/ts-command-line";
-import { DEFAULT_STORE_LABEL } from "../../store/local-store";
 import { credentialsOf, regionsOf, table } from "./format";
 import {
   command,
@@ -21,19 +20,23 @@ export default class EnvGetCmd extends CommandLineAction {
   public constructor() {
     super({
       actionName: "get",
-      summary: "Shows an environment's accounts and snapshots",
-      documentation: `Shows an environment in your store (${DEFAULT_STORE_LABEL} unless --store names another), e.g. "infrascan env get prod": the accounts and regions it scans, and its snapshots, oldest first.`,
+      summary: "Show an environment's accounts and snapshots",
+      documentation: [
+        "Show an environment's accounts, regions and snapshots, oldest first.",
+        "Example:\n  infrascan env get prod",
+      ].join("\n\n"),
     });
     this.#store = defineStoreParameter(this);
     this.#environment = this.defineCommandLineRemainder({
-      description: "The environment to show, e.g. prod.",
+      description: "Environment to show, e.g. prod.",
     });
   }
 
   protected async onExecute(): Promise<void> {
     const environment = environmentArgument(this.#environment.values);
     const store = await openStore(this.#store);
-    if (!(await store.hasEnvironment(environment))) {
+    const exists = await store.hasEnvironment(environment);
+    if (!exists) {
       throw new Error(
         `There is no environment ${environment} in ${store.root}.`,
       );

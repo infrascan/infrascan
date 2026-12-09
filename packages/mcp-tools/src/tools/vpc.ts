@@ -56,10 +56,10 @@ function idsInVpc(state: ScanState, vpcId: string): Set<string> {
   const ids = new Set<string>([vpcId]);
   for (const node of state.graph.nodes) {
     const { nodeType, label } = node.$graph;
-    if (
-      (nodeType === "ec2-subnet" || nodeType === "ec2-network-interface") &&
-      directlyInVpc(node, vpcId)
-    ) {
+    const isSubnetOrInterface =
+      nodeType === "ec2-subnet" || nodeType === "ec2-network-interface";
+    const isInVpc = directlyInVpc(node, vpcId);
+    if (isSubnetOrInterface && isInVpc) {
       ids.add(label);
       ids.add(node.resource.id);
     }

@@ -58,10 +58,12 @@ export function aggregateByService<T extends BaseState>(
 }
 
 export function applyRule(rule: ReducerRule, node: Readable<Node>): boolean {
-  if (isGlobRule(rule)) {
+  const isGlob = isGlobRule(rule);
+  if (isGlob) {
     return minimatch(node.$graph.id, rule.glob);
   }
-  if (isRegexRule(rule)) {
+  const isRegex = isRegexRule(rule);
+  if (isRegex) {
     return rule.regex.test(node.$graph.id);
   }
   return false;

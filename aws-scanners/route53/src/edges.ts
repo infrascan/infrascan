@@ -56,13 +56,19 @@ export async function aggregateRoute53RecordsByConnectedService(
       return aliasRecordsMap;
     }
 
-    if (domain.includes(".cloudfront.net.")) {
+    const isCloudfrontDomain = domain.includes(".cloudfront.net.");
+    const isElbDomain = domain.includes(".elb.amazonaws.com.");
+    const isApiGatewayDomain = /\.execute-api\.\w+\.amazonaws.com\.$/.test(
+      domain,
+    );
+    const isS3WebsiteDomain = /s3-website-\w+\.amazonaws.com\.$/.test(domain);
+    if (isCloudfrontDomain) {
       aliasRecordsMap.cloudfront.push(currentRecord);
-    } else if (domain.includes(".elb.amazonaws.com.")) {
+    } else if (isElbDomain) {
       aliasRecordsMap.elb.push(currentRecord);
-    } else if (/\.execute-api\.\w+\.amazonaws.com\.$/.test(domain)) {
+    } else if (isApiGatewayDomain) {
       aliasRecordsMap.apiGateway.push(currentRecord);
-    } else if (/s3-website-\w+\.amazonaws.com\.$/.test(domain)) {
+    } else if (isS3WebsiteDomain) {
       aliasRecordsMap.s3.push(currentRecord);
     }
     return aliasRecordsMap;
@@ -76,20 +82,23 @@ export async function aggregateRoute53RecordsByConnectedService(
     const resourceRecords = standardDnsRecord.ResourceRecords;
     if (resourceRecords != null && resourceRecords.length > 0) {
       resourceRecords.forEach((resourceRecord) => {
-        if (resourceRecord.Value == null) {
+        const target = resourceRecord.Value;
+        if (target == null) {
           return;
         }
-        if (resourceRecord.Value.includes(".cloudfront.net")) {
+        const isCloudfrontTarget = target.includes(".cloudfront.net");
+        const isElbTarget = target.includes(".elb.amazonaws.com");
+        const isApiGatewayTarget = /\.execute-api\.\w+\.amazonaws.com$/.test(
+          target,
+        );
+        const isS3WebsiteTarget = /s3-website-\w+\.amazonaws.com$/.test(target);
+        if (isCloudfrontTarget) {
           recordsByService.cloudfront.push(standardDnsRecord);
-        } else if (resourceRecord.Value.includes(".elb.amazonaws.com")) {
+        } else if (isElbTarget) {
           recordsByService.elb.push(standardDnsRecord);
-        } else if (
-          /\.execute-api\.\w+\.amazonaws.com$/.test(resourceRecord.Value)
-        ) {
+        } else if (isApiGatewayTarget) {
           recordsByService.apiGateway.push(standardDnsRecord);
-        } else if (
-          /s3-website-\w+\.amazonaws.com$/.test(resourceRecord.Value)
-        ) {
+        } else if (isS3WebsiteTarget) {
           recordsByService.s3.push(standardDnsRecord);
         }
       });

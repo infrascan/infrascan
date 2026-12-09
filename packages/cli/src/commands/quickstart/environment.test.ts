@@ -45,14 +45,15 @@ t.test("--region replaces every account's regions", async (t) => {
       defaultRegion: "eu-west-1",
     },
   ]);
-  const [account] =
-    (await readSavedEnvironment(store, {
-      environment: "prod",
-      flags: { regions: ["us-west-2", "ap-southeast-2"] },
-    })) ?? [];
+  const accounts = await readSavedEnvironment(store, {
+    environment: "prod",
+    flags: { regions: ["us-west-2", "ap-southeast-2"] },
+  });
+  const [account] = accounts ?? [];
   t.same(account.regions, ["us-west-2", "ap-southeast-2"]);
+  const saved = await store.readEnvironment("prod");
   t.same(
-    (await store.readEnvironment("prod"))?.accounts[0].regions,
+    saved?.accounts[0].regions,
     ["eu-west-1"],
     "the saved regions are left as they are",
   );

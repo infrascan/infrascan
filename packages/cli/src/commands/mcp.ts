@@ -16,10 +16,12 @@ export default class McpCmd extends CommandLineAction {
   public constructor() {
     super({
       actionName: "mcp",
-      summary: "Serves your Infrascan graphs to AI assistants over MCP",
-      documentation:
-        "Starts a Model Context Protocol server over stdio, which lets an AI assistant query the graphs in your store: list them, find resources, walk their relationships and inspect VPC networking. Run it from an MCP client's config rather than by hand. " +
-        `It serves the store at ${DEFAULT_STORE_LABEL} unless --store names another. Each call reads the store, so new scans are served without restarting the server.`,
+      summary: "Serve your graphs to AI assistants over MCP",
+      documentation: [
+        "Start a Model Context Protocol server on stdio. AI assistants use it to list your graphs, find resources, follow their relationships and inspect VPC networking.",
+        "Run it from an MCP client's config, not by hand. New scans are served without a restart.",
+        'Example client config:\n  { "command": "npx", "args": ["-y", "@infrascan/cli", "mcp"] }',
+      ].join("\n\n"),
     });
   }
 
@@ -27,7 +29,7 @@ export default class McpCmd extends CommandLineAction {
     this.#store = this.defineStringParameter({
       parameterLongName: "--store",
       argumentName: "PATH_TO_STORE",
-      description: `The store to serve, when it is not the default ${DEFAULT_STORE_LABEL}. It must already exist.`,
+      description: `Store to serve. Default: ${DEFAULT_STORE_LABEL}. Must exist if given.`,
     });
   }
 

@@ -217,7 +217,8 @@ t.test("graphs added after the server started are served", async (t) => {
   const client = await connect(store);
   t.teardown(() => client.close());
 
-  t.notOk((await call(client, "search_infrastructure", {})).isError);
+  const searchResult = await call(client, "search_infrastructure", {});
+  t.notOk(searchResult.isError);
   snapshots.push(staging);
   t.match(text(await call(client, "list_graphs")), staging.ref.id);
   t.match(
@@ -245,5 +246,6 @@ t.test("a failed load is not cached", async (t) => {
   t.ok(failed.isError);
   t.match(text(failed), "disk on fire");
   fail = false;
-  t.notOk((await call(client, "search_infrastructure", {})).isError);
+  const retried = await call(client, "search_infrastructure", {});
+  t.notOk(retried.isError);
 });

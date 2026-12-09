@@ -178,18 +178,18 @@ export const VpcEntity: TranslatedEntity<
       ) {
         // The association set also lists the primary CIDR block, which is already recorded above
         val.CidrBlockAssociationSet.forEach((ipv4Assoc) => {
-          if (
-            ipv4Assoc.CidrBlock != null &&
-            !vpcAddresses.some(
+          if (ipv4Assoc.CidrBlock != null) {
+            const alreadyRecorded = vpcAddresses.some(
               (address) =>
                 address.family === "ipv4" &&
                 address.cidrBlock === ipv4Assoc.CidrBlock,
-            )
-          ) {
-            vpcAddresses.push({
-              family: "ipv4",
-              cidrBlock: ipv4Assoc.CidrBlock,
-            });
+            );
+            if (!alreadyRecorded) {
+              vpcAddresses.push({
+                family: "ipv4",
+                cidrBlock: ipv4Assoc.CidrBlock,
+              });
+            }
           }
         });
       }

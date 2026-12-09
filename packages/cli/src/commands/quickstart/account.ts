@@ -136,13 +136,15 @@ async function resolveCredentialSource(
       }
       return { kind, roleToAssume: await promptRoleArn() };
     }
-    case "env":
-      if (!hasEnvCredentials()) {
+    case "env": {
+      const credentialsSet = hasEnvCredentials();
+      if (!credentialsSet) {
         throw usageError(
           "AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must be set to use environment credentials.",
         );
       }
       return { kind };
+    }
     default:
       return { kind: "default" };
   }

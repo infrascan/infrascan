@@ -169,10 +169,10 @@ function isRedirectToHttps(listener: Serialized<Listener>): boolean {
  * is a plaintext HTTP listener whose default action redirects clients to HTTPS.
  */
 function listenerRequiresTls(listener: Serialized<Listener>): boolean {
-  if (
+  const terminatesTls =
     listener.Protocol != null &&
-    ENCRYPTED_LISTENER_PROTOCOLS.has(listener.Protocol)
-  ) {
+    ENCRYPTED_LISTENER_PROTOCOLS.has(listener.Protocol);
+  if (terminatesTls) {
     return true;
   }
   return listener.Protocol === "HTTP" && isRedirectToHttps(listener);

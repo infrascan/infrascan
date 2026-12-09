@@ -60,7 +60,8 @@ function registerGetNeighbouringNodes(
             ...Object.values(node.incomingEdges ?? {}).map((e) => e.source),
           ];
           for (const neighbour of neighbours) {
-            if (!reached.has(neighbour.$graph.id)) {
+            const alreadyReached = reached.has(neighbour.$graph.id);
+            if (!alreadyReached) {
               reached.add(neighbour.$graph.id);
               next.push(neighbour);
             }

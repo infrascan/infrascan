@@ -45,7 +45,11 @@ const INTEGRATION_TARGET_PREFIX = "integrations/";
 export function getIntegrationIdFromRouteTarget(
   target?: string,
 ): string | undefined {
-  if (target?.startsWith(INTEGRATION_TARGET_PREFIX)) {
+  if (target == null) {
+    return undefined;
+  }
+  const isIntegrationTarget = target.startsWith(INTEGRATION_TARGET_PREFIX);
+  if (isIntegrationTarget) {
     return target.slice(INTEGRATION_TARGET_PREFIX.length);
   }
   return undefined;
@@ -91,7 +95,8 @@ export function resolveLambdaArn(uri?: string): string | undefined {
   }
   const invocation = LAMBDA_INVOCATION_URI.exec(uri);
   const functionArn = invocation?.[1] ?? uri;
-  if (/^arn:[^:]+:lambda:/.test(functionArn)) {
+  const isLambdaArn = /^arn:[^:]+:lambda:/.test(functionArn);
+  if (isLambdaArn) {
     return normalizeLambdaArn(functionArn);
   }
   return undefined;
@@ -120,7 +125,9 @@ function resolveIntegrationUri(uri: string): string | undefined {
   }
 
   // Any other API Gateway service URI (e.g. `...:states:action/StartExecution`) names an action rather than a resource
-  if (uri.startsWith("arn:") && !/^arn:[^:]+:apigateway:/.test(uri)) {
+  const isArn = uri.startsWith("arn:");
+  const isApiGatewayArn = /^arn:[^:]+:apigateway:/.test(uri);
+  if (isArn && !isApiGatewayArn) {
     return uri;
   }
   return undefined;
@@ -135,7 +142,11 @@ function getStaticRequestParameter(
   key: string,
 ): string | undefined {
   const value = integration.RequestParameters?.[key];
-  if (value == null || value.startsWith("$")) {
+  if (value == null) {
+    return undefined;
+  }
+  const isMappingExpression = value.startsWith("$");
+  if (isMappingExpression) {
     return undefined;
   }
   return value;
@@ -189,7 +200,11 @@ function resolveIntegrationSubtype(
         return `arn:${partition}:events:${region}:${account}:event-bus/default`;
       }
       const busName = getStaticRequestParameter(integration, "EventBusName");
-      if (busName == null || busName.startsWith("arn:")) {
+      if (busName == null) {
+        return undefined;
+      }
+      const isBusArn = busName.startsWith("arn:");
+      if (isBusArn) {
         return busName;
       }
       return `arn:${partition}:events:${region}:${account}:event-bus/${busName}`;

@@ -16,7 +16,7 @@ export function defineStoreParameter(
   return provider.defineStringParameter({
     parameterLongName: "--store",
     argumentName: "PATH_TO_STORE",
-    description: `The store holding the environments. Defaults to ${DEFAULT_STORE_LABEL}.`,
+    description: `Store to use. Default: ${DEFAULT_STORE_LABEL}.`,
   });
 }
 
@@ -29,7 +29,9 @@ export async function openStore(
 ): Promise<LocalStore> {
   const explicit = parameter.value;
   const store = new LocalStore(explicit ?? DEFAULT_STORE);
-  if (explicit != null && (await store.check()) === "missing") {
+  if (explicit == null) return store;
+  const state = await store.check();
+  if (state === "missing") {
     throw new Error(`There is no store at ${store.root}.`);
   }
   return store;

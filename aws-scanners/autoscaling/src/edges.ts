@@ -30,7 +30,8 @@ function dedupeEdges(edges: SelectedEdge[]): SelectedEdge[] {
   const seen = new Set<string>();
   return edges.filter((edge) => {
     const key = `${edge.source}->${edge.target}`;
-    if (seen.has(key)) {
+    const alreadySeen = seen.has(key);
+    if (alreadySeen) {
       return false;
     }
     seen.add(key);
@@ -219,11 +220,11 @@ export function getLifecycleHookEdges(
           const groupName =
             hook.AutoScalingGroupName ?? _parameters?.AutoScalingGroupName;
           const target = hook.NotificationTargetARN;
-          if (
-            groupName == null ||
-            target == null ||
-            !SUPPORTED_NOTIFICATION_TARGET.test(target)
-          ) {
+          if (groupName == null || target == null) {
+            return undefined;
+          }
+          const isSupportedTarget = SUPPORTED_NOTIFICATION_TARGET.test(target);
+          if (!isSupportedTarget) {
             return undefined;
           }
           const source = groupArnsByName.get(scopeKey(_metadata, groupName));

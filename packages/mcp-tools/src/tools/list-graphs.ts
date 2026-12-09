@@ -26,7 +26,8 @@ export function registerListGraphs(server: McpServer, store: GraphStore) {
       annotations: READ_ONLY_ANNOTATIONS,
     },
     async () => {
-      const graphs = (await store.list()).sort(byEnvironmentThenLatest);
+      const storedGraphs = await store.list();
+      const graphs = storedGraphs.sort(byEnvironmentThenLatest);
       return {
         content: [
           {
