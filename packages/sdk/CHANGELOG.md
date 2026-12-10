@@ -1,5 +1,13 @@
 # @infrascan/sdk
 
+## 0.10.0
+
+### Minor Changes
+
+- [#234](https://github.com/infrascan/infrascan/pull/234) [`6a5b27fe8c1371a07ffeb1f14408d8660282003a`](https://github.com/infrascan/infrascan/commit/6a5b27fe8c1371a07ffeb1f14408d8660282003a) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Scan services in parallel with `performScan`'s new `parallelism: { service: number }` option. Services are split across that many streams, each scanning one service at a time in every region, so a slow service only holds up its own stream. The default, `{ service: 1 }`, keeps scanning one service at a time.
+
+  Progress listeners should note that `regions-resolved` is now emitted before any service is scanned, and that each regional service now scans all its regions before the next service starts, so service events are grouped by service rather than by region (and interleave between services when scanned in parallel).
+
 ## 0.9.0
 
 ### Minor Changes
