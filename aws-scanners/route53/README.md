@@ -2,7 +2,7 @@
 
 A scanner module for AWS Route 53, designed to be used with the [@infrascan/sdk](../../packages/sdk).
 
-This module pulls information about the Route 53 resources in an AWS account by calling: `ListHostedZonesByName`, and `ListResourceRecordSets`.
+This module pulls information about the Route 53 resources in an AWS account by calling: `ListHostedZonesByName`, `GetHostedZone` (private hosted zones only, for their VPC associations), and `ListResourceRecordSets`.
 
 ## Quickstart
 
