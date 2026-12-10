@@ -1,5 +1,17 @@
 # @infrascan/cli
 
+## 0.20.0
+
+### Minor Changes
+
+- [#235](https://github.com/infrascan/infrascan/pull/235) [`16c0dc04736145fd0356e7d5cb2421a0665e3149`](https://github.com/infrascan/infrascan/commit/16c0dc04736145fd0356e7d5cb2421a0665e3149) Thanks [@lfarrel6](https://github.com/lfarrel6)! - quickstart scans 3 services at a time by default, and takes `--service-parallelism <count>` to change how many. A slow service only holds up its own stream. The status line shows every service in progress, and a line is printed as each service finishes.
+
+### Patch Changes
+
+- Updated dependencies [[`6a5b27fe8c1371a07ffeb1f14408d8660282003a`](https://github.com/infrascan/infrascan/commit/6a5b27fe8c1371a07ffeb1f14408d8660282003a)]:
+  - @infrascan/sdk@0.10.0
+  - @infrascan/aws@0.9.3
+
 ## 0.19.1
 
 ### Patch Changes

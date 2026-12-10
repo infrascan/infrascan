@@ -1,5 +1,12 @@
 # @infrascan/aws
 
+## 0.9.3
+
+### Patch Changes
+
+- Updated dependencies [[`c7a9b9f06699522043ca92cae35a20a3bdbff2ee`](https://github.com/infrascan/infrascan/commit/c7a9b9f06699522043ca92cae35a20a3bdbff2ee)]:
+  - @infrascan/aws-route53-scanner@0.11.0
+
 ## 0.9.2
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @infrascan/aws-route53-scanner
 
+## 0.11.0
+
+### Minor Changes
+
+- [#237](https://github.com/infrascan/infrascan/pull/237) [`c7a9b9f06699522043ca92cae35a20a3bdbff2ee`](https://github.com/infrascan/infrascan/commit/c7a9b9f06699522043ca92cae35a20a3bdbff2ee) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Track which VPCs each Route 53 private hosted zone is associated with.
+
+  The scanner now calls `GetHostedZone` for each private hosted zone to read its VPC associations. Public zones are skipped, since they have none.
+
+  Hosted zones are added as informational `route53-hosted-zone` nodes, identified by their ARN. Each one reports its id, name, whether it is private, comment, record count and VPC associations (VPC id and region) on `hostedZone`.
+
+  Record nodes now report the hosted zone they are defined in on `route53.hostedZone`, including the zone's VPC associations when it is private.
+
+  Private hosted zones are linked to each associated VPC with a zone → VPC edge. Only VPCs found in the EC2 scan are linked, as a zone can be associated with VPCs in other accounts.
+
 ## 0.10.0
 
 ### Minor Changes
