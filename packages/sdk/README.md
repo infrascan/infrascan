@@ -112,6 +112,7 @@ Performs a scan of AWS infrastructure.
   - `regions?: string[]` - Specific regions to scan (defaults to all available regions)
   - `defaultRegion?: string` - Default region for global services (defaults to "us-east-1")
   - `retryStrategy?: RetryStrategy` - AWS SDK retry strategy from [`@aws-sdk/types`](https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/Package/-aws-sdk-types/)
+  - `parallelism?: { service: number }` - How many services to scan at once (defaults to `{ service: 1 }`). Each stream scans one service at a time, in every region, so a slow service only holds up its own stream.
 
 **Returns:** Promise resolving to [`ScanMetadata`](https://github.com/infrascan/infrascan/blob/main/packages/sdk/src/scan.ts#L142-L146) containing the high level details of the completed scan (accounts scanned, regions, etc.).
 
@@ -127,6 +128,7 @@ const connector = buildFsConnector("./scan-data");
 const scanMetadata = await infrascan.performScan(credentials, connector, {
   regions: ["us-east-1", "us-west-2"],
   defaultRegion: "us-east-1",
+  parallelism: { service: 3 },
 });
 ```
 

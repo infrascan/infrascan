@@ -16,6 +16,7 @@ import {
   resolveClientRetryOptions,
 } from "@infrascan/core";
 import { IAM } from "@aws-sdk/client-iam";
+import type { AwsCredentialIdentityProvider } from "@aws-sdk/types";
 import { IAMStorage, StoredRole, hydrateRoleStorage } from "./aws/helpers/iam";
 import {
   addEdgeToGraphUnchecked,
@@ -34,9 +35,18 @@ import {
   ScanProgressEvent,
   ScanProgressListener,
   resolveRetryConfig,
+  runInStreams,
+  DEFAULT_PARALLELISM,
+  ScanParallelism,
 } from "./scan";
 
 const AWS_DEFAULT_REGION = "us-east-1";
+
+// A service-start or service-complete event, without its type.
+type WithoutType<E> = E extends unknown ? Omit<E, "type"> : never;
+type ServiceProgress = WithoutType<
+  Extract<ScanProgressEvent, { scope: unknown }>
+>;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type ScannerRegistry = {
@@ -124,6 +134,10 @@ export default class Infrascan {
    * });
    * ```
    *
+   * Pass `opts.parallelism` to scan several services at once, e.g. `{ service: 3 }` (see {@link ScanParallelism}).
+   * Each stream scans one service at a time, in every region, so a slow service only holds up its own stream.
+   * Services are scanned one at a time by default.
+   *
    * Pass `opts.onProgress` to be notified as each region and service is scanned (see {@link ScanProgressEvent}),
    * and `opts.logger` to receive the scan's log messages instead of `console`.
    *
@@ -139,6 +153,7 @@ export default class Infrascan {
       regions?: string[];
       defaultRegion?: string | undefined;
       retryConfig?: ClientRetryConfig;
+      parallelism?: ScanParallelism;
       onProgress?: ScanProgressListener;
       logger?: Logger;
     },
@@ -151,6 +166,7 @@ export default class Infrascan {
       defaultRegion,
     );
     const retryConfig = opts?.retryConfig ?? resolveRetryConfig();
+    const parallelism = opts?.parallelism ?? DEFAULT_PARALLELISM;
 
     const globalCaller = await whoami(credentials, defaultRegion, retryConfig);
     if (globalCaller?.Account == null) {
@@ -159,16 +175,8 @@ export default class Infrascan {
       );
     }
 
-    const scanMetadata: ScanMetadata = {
-      account: globalCaller.Account,
-      regions: [],
-      defaultRegion,
-    };
-    emitProgress({
-      type: "account-start",
-      account: scanMetadata.account,
-      defaultRegion,
-    });
+    const account = globalCaller.Account;
+    emitProgress({ type: "account-start", account, defaultRegion });
 
     const iamClient = new IAM({
       credentials,
@@ -178,40 +186,6 @@ export default class Infrascan {
 
     const iamStorage = new IAMStorage();
 
-    const scanContext = {
-      account: globalCaller.Account,
-      region: defaultRegion,
-    };
-
-    // Take list of all global services to scan
-    const globalServiceEntries = Object.entries(this.globalScannerRegistry);
-    for (const [
-      serviceIndex,
-      [serviceName, serviceScanner],
-    ] of globalServiceEntries.entries()) {
-      logger.info(`Beginning global scan of ${serviceName}`);
-      const globalProgress = {
-        scope: "global",
-        account: scanContext.account,
-        region: defaultRegion,
-        service: serviceScanner.service,
-        serviceIndex,
-        serviceCount: globalServiceEntries.length,
-      } as const;
-      emitProgress({ type: "service-start", ...globalProgress });
-      await scanService(
-        serviceScanner,
-        credentials,
-        connector,
-        iamStorage,
-        iamClient,
-        scanContext,
-        retryConfig,
-        logger,
-      );
-      emitProgress({ type: "service-complete", ...globalProgress });
-    }
-
     // Get all available regions for this account from the AWS API
     const regionsToScan = await getAllRegions(
       credentials,
@@ -219,68 +193,95 @@ export default class Infrascan {
       opts?.regions,
       retryConfig,
     );
-    emitProgress({
-      type: "regions-resolved",
-      account: scanContext.account,
-      regions: regionsToScan,
-    });
-    const regionalServiceEntries = Object.entries(this.regionalScannerRegistry);
-    for (const [regionIndex, region] of regionsToScan.entries()) {
-      scanContext.region = region;
-      const regionBoundCredentials = await resolveCredentialsFromProvider(
-        credentialProvider,
-        region,
-      );
+    emitProgress({ type: "regions-resolved", account, regions: regionsToScan });
 
-      logger.info(`Beginning scan of ${region}`);
-      for (const [
-        serviceIndex,
-        [serviceName, serviceScanner],
-      ] of regionalServiceEntries.entries()) {
-        logger.info(`Beginning scan of ${serviceName} in ${region}`);
-        const regionalProgress = {
-          scope: "regional",
-          account: scanContext.account,
-          region,
-          service: serviceScanner.service,
-          serviceIndex,
-          serviceCount: regionalServiceEntries.length,
-          regionIndex,
-          regionCount: regionsToScan.length,
-        } as const;
-        emitProgress({ type: "service-start", ...regionalProgress });
-        await scanService(
-          serviceScanner,
-          regionBoundCredentials,
-          connector,
-          iamStorage,
-          iamClient,
-          scanContext,
-          retryConfig,
-          logger,
-        );
-        emitProgress({ type: "service-complete", ...regionalProgress });
-        logger.info(`Completed scan of ${serviceName} in ${region}`);
-      }
-      scanMetadata.regions.push(region);
-      logger.info(`Completed scan of ${region}`);
+    // Each region's credentials are resolved once, and shared by every service scanned in it.
+    const regionCredentials = new Map<string, AwsCredentialIdentityProvider>();
+    for (const region of regionsToScan) {
+      regionCredentials.set(
+        region,
+        await resolveCredentialsFromProvider(credentialProvider, region),
+      );
     }
 
+    const scanOnce = async (
+      serviceScanner: ServiceModule<any, Provider>,
+      serviceCredentials: AwsCredentialIdentityProvider,
+      progress: ServiceProgress,
+    ) => {
+      emitProgress({ type: "service-start", ...progress });
+      await scanService(
+        serviceScanner,
+        serviceCredentials,
+        connector,
+        iamStorage,
+        iamClient,
+        { account, region: progress.region },
+        retryConfig,
+        logger,
+      );
+      emitProgress({ type: "service-complete", ...progress });
+    };
+
+    const globalServiceEntries = Object.entries(this.globalScannerRegistry);
+    const globalScans = globalServiceEntries.map(
+      ([serviceName, serviceScanner], serviceIndex) =>
+        async () => {
+          logger.info(`Beginning global scan of ${serviceName}`);
+          await scanOnce(serviceScanner, credentials, {
+            scope: "global",
+            account,
+            region: defaultRegion,
+            service: serviceScanner.service,
+            serviceIndex,
+            serviceCount: globalServiceEntries.length,
+          });
+        },
+    );
+
+    const regionalServiceEntries = Object.entries(this.regionalScannerRegistry);
+    const regionalScans = regionalServiceEntries.map(
+      ([serviceName, serviceScanner], serviceIndex) =>
+        async () => {
+          for (const [regionIndex, region] of regionsToScan.entries()) {
+            logger.info(`Beginning scan of ${serviceName} in ${region}`);
+            await scanOnce(
+              serviceScanner,
+              regionCredentials.get(region) as AwsCredentialIdentityProvider,
+              {
+                scope: "regional",
+                account,
+                region,
+                service: serviceScanner.service,
+                serviceIndex,
+                serviceCount: regionalServiceEntries.length,
+                regionIndex,
+                regionCount: regionsToScan.length,
+              },
+            );
+            logger.info(`Completed scan of ${serviceName} in ${region}`);
+          }
+        },
+    );
+
+    // Each service is scanned start to finish by one stream, so a slow service only holds up its own stream.
+    await runInStreams(
+      [...globalScans, ...regionalScans],
+      parallelism.service,
+      (scan) => scan(),
+    );
+
     await connector.onServiceScanCompleteCallback(
-      scanContext.account,
+      account,
       defaultRegion,
       "IAM",
       "roles",
       iamStorage.getAllRoles(),
     );
 
-    logger.info(`Completed scan of ${scanContext.account}`);
-    emitProgress({
-      type: "account-complete",
-      account: scanContext.account,
-      regions: scanMetadata.regions,
-    });
-    return scanMetadata;
+    logger.info(`Completed scan of ${account}`);
+    emitProgress({ type: "account-complete", account, regions: regionsToScan });
+    return { account, regions: regionsToScan, defaultRegion };
   }
 
   /**
@@ -456,6 +457,8 @@ export type {
   ScanMetadata,
   CredentialProviderFactory,
   ScanCredentialProvider,
+  ScanParallelism,
   ScanProgressEvent,
   ScanProgressListener,
 };
+export { DEFAULT_PARALLELISM };

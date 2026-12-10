@@ -110,9 +110,63 @@ export async function getAllRegions(
 }
 
 /**
+ * How much of a scan runs at once. `service` is the number of services scanned at the same time within an account.
+ */
+export type ScanParallelism = {
+  service: number;
+};
+
+/**
+ * Scans one service at a time unless told otherwise.
+ */
+export const DEFAULT_PARALLELISM = {
+  service: 1,
+} as const satisfies ScanParallelism;
+
+/**
+ * Runs `work` on every item, in `streams` streams at once. A stream takes the next item once its current one is done,
+ * so a slow item only holds up its own stream.
+ *
+ * Once an item fails, no stream starts another. The first failure is thrown once the items in progress have finished.
+ */
+export async function runInStreams<T>(
+  items: T[],
+  streams: number,
+  work: (item: T) => Promise<void>,
+): Promise<void> {
+  if (!Number.isInteger(streams) || streams < 1) {
+    throw new Error(
+      `Parallelism must be a whole number of at least 1, got ${streams}.`,
+    );
+  }
+  const queue = [...items];
+  const runStream = async () => {
+    while (queue.length > 0) {
+      const item = queue.shift() as T;
+      try {
+        await work(item);
+      } catch (err) {
+        queue.length = 0;
+        throw err;
+      }
+    }
+  };
+  const results = await Promise.allSettled(
+    Array.from({ length: streams }, runStream),
+  );
+  const failure = results.find(
+    (result): result is PromiseRejectedResult => result.status === "rejected",
+  );
+  if (failure != null) {
+    throw failure.reason;
+  }
+}
+
+/**
  * Progress events emitted during {@link Infrascan.performScan}. Useful for rendering scan progress.
  *
- * Global services are scanned first (`scope: "global"`), followed by each regional service in each region.
+ * Services are scanned in parallel streams (see {@link ScanParallelism}), so events from different services
+ * interleave. A global service (`scope: "global"`) is scanned once; a regional service scans each region in turn.
  */
 export type ScanProgressEvent =
   | {
