@@ -1,11 +1,13 @@
 import {
   CommandLineAction,
   CommandLineChoiceParameter,
+  CommandLineIntegerParameter,
   CommandLineStringListParameter,
   CommandLineStringParameter,
 } from "@rushstack/ts-command-line";
 import { loadSharedConfigFiles } from "@smithy/shared-ini-file-loader";
 import Infrascan from "@infrascan/sdk";
+import type { ScanParallelism } from "@infrascan/sdk";
 import { CREDENTIAL_SOURCES, CredentialSourceKind } from "../../credentials";
 import { canPrompt, isPromptCancelled } from "../../prompts";
 import {
@@ -21,6 +23,8 @@ import scanAndGraph from "./run";
 import { DEFAULT_ENVIRONMENT, saveEnvironment } from "./save";
 import resolveAccounts from "./wizard";
 
+const DEFAULT_SERVICE_PARALLELISM = 3;
+
 export default class QuickstartCmd extends CommandLineAction {
   #config: CommandLineStringParameter;
 
@@ -35,6 +39,8 @@ export default class QuickstartCmd extends CommandLineAction {
   #environment: CommandLineStringParameter;
 
   #store: CommandLineStringParameter;
+
+  #serviceParallelism: CommandLineIntegerParameter;
 
   private infrascanClient: Infrascan;
 
@@ -54,7 +60,7 @@ export default class QuickstartCmd extends CommandLineAction {
         "--region replaces each account's regions. For a saved environment, only for this run.",
         `The snapshot is saved to the --env environment, or one you name when asked ("${DEFAULT_ENVIRONMENT}" without a terminal). An existing environment is reused only if it lists the same accounts. It's never overwritten.`,
         'Without a terminal (e.g. CI), pass --config or a saved --env, or use "infrascan scan".',
-        "Examples:\n  infrascan quickstart\n  infrascan quickstart --profile prod-admin --region eu-west-1 --env prod\n  infrascan quickstart --env prod",
+        "Examples:\n  infrascan quickstart\n  infrascan quickstart --profile prod-admin --region eu-west-1 --env prod\n  infrascan quickstart --env prod\n  infrascan quickstart --env prod --service-parallelism 5",
       ].join("\n\n"),
     });
     this.infrascanClient = infrascanClient;
@@ -101,6 +107,13 @@ export default class QuickstartCmd extends CommandLineAction {
       this,
       `Store to save into. Default: ${DEFAULT_STORE_LABEL}.`,
     );
+    this.#serviceParallelism = this.defineIntegerParameter({
+      parameterLongName: "--service-parallelism",
+      argumentName: "COUNT",
+      defaultValue: DEFAULT_SERVICE_PARALLELISM,
+      description:
+        "How many services to scan at once in each account. A slow service only holds up its own stream.",
+    });
   }
 
   protected async onExecute(): Promise<void> {
@@ -115,10 +128,16 @@ export default class QuickstartCmd extends CommandLineAction {
       regions: this.#regions.values,
     };
     const store = new LocalStore(this.#store.value ?? DEFAULT_STORE);
+    const parallelism: ScanParallelism = {
+      service: this.#serviceParallelism.value as number,
+    };
 
     let accounts: Account[];
     let environment: string;
     try {
+      if (parallelism.service < 1) {
+        throw usageError("--service-parallelism must be at least 1.");
+      }
       const saved = await readSavedEnvironment(
         store,
         {
@@ -171,6 +190,12 @@ export default class QuickstartCmd extends CommandLineAction {
       throw err;
     }
 
-    await scanAndGraph(this.infrascanClient, accounts, store, environment);
+    await scanAndGraph(
+      this.infrascanClient,
+      accounts,
+      store,
+      environment,
+      parallelism,
+    );
   }
 }

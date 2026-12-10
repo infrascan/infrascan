@@ -3,7 +3,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import buildFsConnector from "@infrascan/fs-connector";
 import Infrascan from "@infrascan/sdk";
-import type { Logger, ScanMetadata } from "@infrascan/sdk";
+import type { Logger, ScanMetadata, ScanParallelism } from "@infrascan/sdk";
 import type { Connector } from "@infrascan/shared-types";
 import { buildSnapshotContents } from "../../graphs";
 import {
@@ -36,6 +36,7 @@ async function scanAccount(
   infrascanClient: Infrascan,
   connector: Connector,
   account: Account,
+  parallelism: ScanParallelism,
   progress: ProgressLine,
   logger: Logger,
 ): Promise<ScanMetadata> {
@@ -53,6 +54,7 @@ async function scanAccount(
     {
       regions,
       defaultRegion,
+      parallelism,
       logger,
       onProgress: (event) => {
         if (event.type === "regions-resolved" && regions != null) {
@@ -72,7 +74,7 @@ async function scanAccount(
 }
 
 /**
- * Scans each account in turn, then builds one visual and one informational graph covering all of them, and writes
+ * Scans each account in turn, `parallelism.service` services at a time, then builds one visual and one informational graph covering all of them, and writes
  * them as a new snapshot of `environment` in the store.
  * The first failure stops the run, is reported on the terminal and in the log file, and sets a non-zero exit code.
  *
@@ -85,6 +87,7 @@ export default async function scanAndGraph(
   accounts: Account[],
   store: LocalStore,
   environment: string,
+  parallelism: ScanParallelism,
 ): Promise<void> {
   const logDirectory = mkdtempSync(join(tmpdir(), "infrascan-quickstart-"));
   const logPath = join(logDirectory, LOG_FILE);
@@ -114,6 +117,7 @@ export default async function scanAndGraph(
               infrascanClient,
               connector,
               account,
+              parallelism,
               progress,
               logger,
             ),

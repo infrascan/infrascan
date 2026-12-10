@@ -50,3 +50,9 @@ test("quickstart --env scans a saved environment without setting it up again", a
   t.equal(unsaved.status, 1);
   t.match(unsaved.stderr, /needs a terminal/, "a new environment is set up");
 });
+
+test("quickstart refuses a service parallelism below 1", async (t) => {
+  const result = run(["quickstart", "--service-parallelism", "0"]);
+  t.equal(result.status, 1);
+  t.match(result.stderr, /--service-parallelism must be at least 1/);
+});

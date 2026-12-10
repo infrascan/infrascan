@@ -56,7 +56,13 @@ infrascan quickstart --env prod --store /srv/infrascan
 infrascan quickstart --env staging-eu --region eu-west-1
 ```
 
-While scanning, a single status line shows which service is being scanned in which region. Once complete, the snapshot holds:
+Services are scanned in parallel, 3 at a time by default. Each stream scans one service at a time, in every region, so a slow service only holds up its own stream. Pass `--service-parallelism <count>` to change how many run at once, or `--service-parallelism 1` to scan one at a time:
+
+```sh
+infrascan quickstart --env prod --service-parallelism 5
+```
+
+While scanning, a status line shows every service in progress and the region it's scanning, and a line is printed as each service finishes. Once complete, the snapshot holds:
 
 - `graph.json`: the visual graph, which can be viewed with `infrascan render --env <environment> --browser` (see [Render](#render))
 - `graph.informational.json`: the informational graph (see [Graph](#graph)), which an AI assistant can query with [`infrascan mcp`](#mcp)

@@ -2,10 +2,15 @@ import type { ScanProgressEvent } from "@infrascan/sdk";
 import { ProgressLine, formatDuration } from "../../progress";
 
 /**
- * Renders the SDK's scan progress events onto a single status line, with a permanent line per completed region.
+ * Renders the SDK's scan progress events. Services are scanned in parallel, so the status line shows every service
+ * in progress, and a permanent line is printed as each service finishes.
  */
-export default function createScanProgressRenderer(progress: ProgressLine) {
-  let sectionStartedAt = Date.now();
+export default function createScanProgressRenderer(
+  progress: Pick<ProgressLine, "log" | "update">,
+) {
+  // Keyed by service, in the order the services started.
+  const inProgress = new Map<string, string>();
+  const startedAt = new Map<string, number>();
   return (event: ScanProgressEvent) => {
     switch (event.type) {
       case "account-start":
@@ -13,35 +18,39 @@ export default function createScanProgressRenderer(progress: ProgressLine) {
         progress.update(`${event.account} › starting`);
         break;
       case "service-start":
-        if (event.serviceIndex === 0) {
-          sectionStartedAt = Date.now();
+        if (!startedAt.has(event.service)) {
+          startedAt.set(event.service, Date.now());
         }
-        if (event.scope === "global") {
-          progress.update(
-            `${event.account} › global › ${event.service} (${
-              event.serviceIndex + 1
-            }/${event.serviceCount})`,
+        inProgress.set(
+          event.service,
+          event.scope === "global"
+            ? `${event.service} (global)`
+            : `${event.service} ${event.region} ${event.regionIndex + 1}/${
+                event.regionCount
+              }`,
+        );
+        progress.update([...inProgress.values()].join(" · "));
+        break;
+      case "service-complete": {
+        const finished =
+          event.scope === "global" ||
+          event.regionIndex === event.regionCount - 1;
+        if (finished) {
+          inProgress.delete(event.service);
+          const scope =
+            event.scope === "global"
+              ? "global"
+              : `${event.regionCount} region(s)`;
+          const duration = formatDuration(
+            Date.now() - (startedAt.get(event.service) ?? Date.now()),
           );
-        } else {
-          progress.update(
-            `${event.account} › ${event.region} [${event.regionIndex + 1}/${
-              event.regionCount
-            }] › ${event.service} (${event.serviceIndex + 1}/${
-              event.serviceCount
-            })`,
-          );
+          progress.log(`  ✔ ${event.service} · ${scope} · ${duration}`);
+          if (inProgress.size > 0) {
+            progress.update([...inProgress.values()].join(" · "));
+          }
         }
         break;
-      case "service-complete":
-        if (event.serviceIndex === event.serviceCount - 1) {
-          const label = event.scope === "global" ? "global" : event.region;
-          progress.log(
-            `  ✔ ${label} · ${event.serviceCount} services · ${formatDuration(
-              Date.now() - sectionStartedAt,
-            )}`,
-          );
-        }
-        break;
+      }
       default:
         break;
     }
