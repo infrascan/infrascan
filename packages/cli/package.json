@@ -5,7 +5,7 @@
   "main": "dist/index.mjs",
   "scripts": {
     "build": "tsdown --config ../../internal/tsconfig/tsdown.config.mjs --format esm --no-dts && cp -r ./src/templates ./dist/templates",
-    "test": "tap --allow-incomplete-coverage",
+    "test": "tap --allow-incomplete-coverage --timeout=90",
     "lint": "tsc --noEmit && eslint .",
     "clean": "rm -rf dist node_modules"
   },

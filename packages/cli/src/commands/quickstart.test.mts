@@ -56,3 +56,34 @@ test("quickstart refuses a service parallelism below 1", async (t) => {
   t.equal(result.status, 1);
   t.match(result.stderr, /--service-parallelism must be at least 1/);
 });
+
+test("quickstart refuses to overwrite an environment before scanning", async (t) => {
+  const dir = t.testdir({
+    store: {
+      "store.json": JSON.stringify({ version: 1 }),
+      prod: {
+        "environment.json": JSON.stringify({
+          name: "prod",
+          accounts: [{ profile: "prod-admin" }],
+        }),
+      },
+    },
+    "config.json": JSON.stringify([{ profile: "staging-admin" }]),
+  });
+  const args = ["quickstart", "-c", join(dir, "config.json")];
+  const store = ["--store", join(dir, "store")];
+
+  const taken = run([...args, ...store, "--env", "prod"]);
+  t.equal(taken.status, 1);
+  t.match(
+    taken.stderr,
+    /environment prod already exists .* Name another with --env/,
+  );
+
+  const invalid = run([...args, ...store, "--env", "Prod"]);
+  t.equal(invalid.status, 1);
+  t.match(invalid.stderr, /not a valid environment name/);
+
+  const output = run([...args, "-o", "."]);
+  t.not(output.status, 0, "quickstart no longer takes -o");
+});
