@@ -1,5 +1,12 @@
 # @infrascan/aws-lambda-scanner
 
+## 0.9.1
+
+### Patch Changes
+
+- Updated dependencies [[`3da47b26267f9dcf81f4b8394eac7075411520c1`](https://github.com/infrascan/infrascan/commit/3da47b26267f9dcf81f4b8394eac7075411520c1)]:
+  - @infrascan/core@0.8.1
+
 ## 0.9.0
 
 ### Minor Changes

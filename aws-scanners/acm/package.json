@@ -1,6 +1,6 @@
 {
   "name": "@infrascan/aws-acm-scanner",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Infrascan scanner definition for AWS ACM",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
