@@ -117,6 +117,9 @@ export function Graph(): _Graph {
     }
     Object.keys(node.incomingEdges).forEach(removeEdge);
     Object.keys(node.outgoingEdges).forEach(removeEdge);
+    if (node.parent?.children != null) {
+      delete node.parent.children[id];
+    }
     delete nodes[id];
     return node;
   }
