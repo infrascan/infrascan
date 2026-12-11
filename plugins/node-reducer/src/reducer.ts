@@ -7,7 +7,6 @@ import type {
   Readable,
   Writable,
   Edge,
-  BaseState,
 } from "@infrascan/shared-types";
 
 /**
@@ -38,33 +37,18 @@ function isGlobRule(rule: ReducerRule): rule is GlobRule {
   return "glob" in rule;
 }
 
-function isRegexRule(rule: ReducerRule): rule is GlobRule {
+function isRegexRule(rule: ReducerRule): rule is RegexRule {
   return "regex" in rule;
 }
 
-export function aggregateByService<T extends BaseState>(
-  items: T[],
-): Record<string, T[]> {
-  const serviceToRules: Record<string, T[]> = {};
-  for (const item of items) {
-    if (item.resource.category != null) {
-      if (serviceToRules[item.resource.category] == null) {
-        serviceToRules[item.resource.category] = [];
-      }
-      serviceToRules[item.resource.category].push(item);
-    }
-  }
-  return serviceToRules;
-}
-
 export function applyRule(rule: ReducerRule, node: Readable<Node>): boolean {
-  const isGlob = isGlobRule(rule);
-  if (isGlob) {
+  if (isGlobRule(rule)) {
     return minimatch(node.$graph.id, rule.glob);
   }
-  const isRegex = isRegexRule(rule);
-  if (isRegex) {
-    return rule.regex.test(node.$graph.id);
+  if (isRegexRule(rule)) {
+    // Not regex.test: with a global or sticky regex, test carries lastIndex
+    // over from the previous call, which skips nodes. search ignores lastIndex.
+    return node.$graph.id.search(rule.regex) !== -1;
   }
   return false;
 }
@@ -85,20 +69,23 @@ export function addEdgeToGraphIfNotExists(
 
 /**
  * Collapse nodes matching the given rules.
- * - Create a new Node using naming scheme: `{parent.id}-{rule.id}`
- * - Migrate all matching nodes' edges to the new Node
- * - Delete all original Nodes
+ * - Create a new Node using naming scheme: `{parent.id}-{rule.id}`, or `{rule.id}` for nodes without a parent
+ * - Migrate all matching nodes' edges, with their metadata, to the new Node.
+ *   Edges between two of the matching nodes are dropped rather than becoming self-loops.
+ *   When several edges collapse into one, the first edge's name and metadata are kept.
+ * - The caller deletes the original Nodes
  */
 export function collapseNodes(
-  parent: string,
+  parent: string | undefined,
   nodes: Readable<Node>[],
   graph: Graph,
   rule: ReducerRule,
 ): Writable<Node> {
+  const id = parent != null ? `${parent}-${rule.id}` : rule.id;
   const newNode: Writable<Node> = {
     $graph: {
-      id: `${parent}-${rule.id}`,
-      label: `${parent}-${rule.id}`,
+      id,
+      label: id,
       parent,
       nodeClass: nodes[0]?.$graph.nodeClass ?? "visual",
       nodeType: nodes[0]?.$graph.nodeType,
@@ -108,8 +95,8 @@ export function collapseNodes(
     resource: {
       category: rule.service,
       subcategory: rule.id,
-      id: `${parent}-${rule.id}`,
-      name: `${parent}-${rule.id}`,
+      id,
+      name: id,
     },
     tags: [
       {
@@ -123,23 +110,30 @@ export function collapseNodes(
   };
   graph.addNode(newNode);
 
+  const collapsedIds = new Set(nodes.map((node) => node.$graph.id));
   for (const node of nodes) {
     Object.values(node.outgoingEdges).forEach((outgoing) => {
+      if (collapsedIds.has(outgoing.target.$graph.id)) {
+        return;
+      }
       const edgeToInsert = {
         name: outgoing.name,
         source: newNode.$graph.id,
         target: outgoing.target.$graph.id,
-        metadata: {},
+        metadata: outgoing.metadata,
       };
       addEdgeToGraphIfNotExists(graph, edgeToInsert);
       graph.removeEdge(outgoing.id);
     });
     Object.values(node.incomingEdges).forEach((incoming) => {
+      if (collapsedIds.has(incoming.source.$graph.id)) {
+        return;
+      }
       const edgeToInsert = {
         name: incoming.name,
         source: incoming.source.$graph.id,
         target: newNode.$graph.id,
-        metadata: {},
+        metadata: incoming.metadata,
       };
       addEdgeToGraphIfNotExists(graph, edgeToInsert);
       graph.removeEdge(incoming.id);
@@ -153,29 +147,30 @@ export function reduceGraphWithRules(
   rules: Record<string, ReducerRule[]>,
   graph: Graph,
 ) {
-  const nodesByService = aggregateByService(graph.nodes);
   for (const [service, serviceRules] of Object.entries(rules)) {
     for (const rule of serviceRules) {
-      const nodesToCollapse =
-        nodesByService[service]?.filter((node) => applyRule(rule, node)) ?? [];
+      // Read the graph again for each rule, as an earlier rule may have removed nodes this one matches.
+      // Unclear how collapsing a node with children would work, ignore all non-leaf nodes.
+      const nodesToCollapse = graph.nodes.filter(
+        (node) =>
+          node.resource.category === service &&
+          Object.keys(node.children ?? {}).length === 0 &&
+          applyRule(rule, node),
+      );
 
-      const nodesByParent = nodesToCollapse.reduce((acc, currentVal) => {
-        const nodeParent = currentVal.$graph.parent ?? "none";
-        if (acc[nodeParent] == null) {
-          acc[nodeParent] = [];
-        }
-        const nodeChildCount = Object.values(currentVal.children ?? {}).length;
-        // Unclear how collapsing a node with children would work, ignore all non-leaf nodes.
-        if (nodeChildCount > 0) {
-          return acc;
-        }
-        acc[nodeParent].push(currentVal);
-        return acc;
-      }, {} as Record<string, Readable<Node>[]>);
+      const nodesByParent = new Map<string | undefined, Readable<Node>[]>();
+      for (const node of nodesToCollapse) {
+        const siblings = nodesByParent.get(node.$graph.parent) ?? [];
+        siblings.push(node);
+        nodesByParent.set(node.$graph.parent, siblings);
+      }
 
-      for (const [parent, nodes] of Object.entries(nodesByParent)) {
-        collapseNodes(parent, nodes, graph, rule);
-        nodes.forEach((node) => graph.removeNode(node.$graph.id));
+      for (const [parent, nodes] of nodesByParent) {
+        // Collapsing a single node would replace it with a placeholder and remove no noise.
+        if (nodes.length > 1) {
+          collapseNodes(parent, nodes, graph, rule);
+          nodes.forEach((node) => graph.removeNode(node.$graph.id));
+        }
       }
     }
   }

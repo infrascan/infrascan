@@ -3,40 +3,10 @@ import { BaseState, Edge, Node, Readable } from "@infrascan/shared-types";
 import t from "tap";
 import {
   addEdgeToGraphIfNotExists,
-  aggregateByService,
   applyRule,
   reduceGraphWithRules,
   ReducerRule,
 } from "./reducer";
-
-t.test(
-  "AggregateByService reduces a list of items by the service key",
-  (tap) => {
-    const items = [
-      {
-        resource: {
-          category: "a",
-        },
-      },
-      {
-        resource: {
-          category: "a",
-        },
-      },
-      {
-        resource: {
-          category: "b",
-        },
-      },
-    ] as unknown[] as BaseState[];
-
-    const { a, b, c } = aggregateByService(items);
-    tap.equal(a.length, 2);
-    tap.equal(b.length, 1);
-    tap.equal(c, undefined);
-    tap.end();
-  },
-);
 
 t.test("applyRule regex rule with no match", (tap) => {
   const matches = applyRule(
@@ -286,6 +256,144 @@ t.test(
       ],
     );
 
+    tap.end();
+  },
+);
+
+function testNode(id: string, category: string, parent?: string) {
+  return {
+    $graph: { id, label: id, nodeType: category, parent },
+    resource: { id, category },
+  } as unknown as BaseState<unknown>;
+}
+
+function nodeIds(graph: ReturnType<typeof Graph>): string[] {
+  return graph.nodes.map((node) => node.$graph.id).sort();
+}
+
+/** An account holding lambda functions fn-0 to fn-{count - 1}. */
+function accountWithFunctions(count: number) {
+  const graph = Graph();
+  graph.addNode(testNode("account", "account"));
+  for (let i = 0; i < count; i++) {
+    graph.addNode(testNode(`fn-${i}`, "lambda", "account"));
+  }
+  return graph;
+}
+
+t.test(
+  "applyRule with a global regex matches every node it is given",
+  (tap) => {
+    const rule = { id: "fns", regex: /^fn-/g, service: "lambda" };
+    const nodes = ["fn-0", "fn-1", "fn-2"].map(
+      (id) => ({ $graph: { id } } as unknown as Readable<Node>),
+    );
+    tap.same(
+      nodes.map((node) => applyRule(rule, node)),
+      [true, true, true],
+    );
+    tap.end();
+  },
+);
+
+t.test("reduceGraphWithRules collapses nodes without a parent", (tap) => {
+  const graph = Graph();
+  graph.addNode(testNode("bucket-0", "s3"));
+  graph.addNode(testNode("bucket-1", "s3"));
+  reduceGraphWithRules(
+    { s3: [{ id: "buckets", glob: "bucket-*", service: "s3" }] },
+    graph,
+  );
+  tap.same(nodeIds(graph), ["buckets"]);
+  tap.equal(graph.getNode("buckets")?.$graph.parent, undefined);
+  tap.end();
+});
+
+t.test("reduceGraphWithRules ignores matches that have children", (tap) => {
+  const graph = Graph();
+  graph.addNode(testNode("account", "account"));
+  graph.addNode(testNode("vpc-0", "ec2", "account"));
+  graph.addNode(testNode("vpc-1", "ec2", "account"));
+  graph.addNode(testNode("subnet-0", "ec2", "vpc-0"));
+  graph.addNode(testNode("subnet-1", "ec2", "vpc-1"));
+  reduceGraphWithRules(
+    { ec2: [{ id: "vpcs", glob: "vpc-*", service: "ec2" }] },
+    graph,
+  );
+  tap.same(nodeIds(graph), [
+    "account",
+    "subnet-0",
+    "subnet-1",
+    "vpc-0",
+    "vpc-1",
+  ]);
+  tap.end();
+});
+
+t.test("reduceGraphWithRules leaves a single match alone", (tap) => {
+  const graph = accountWithFunctions(3);
+  reduceGraphWithRules(
+    { lambda: [{ id: "one", glob: "fn-2", service: "lambda" }] },
+    graph,
+  );
+  tap.same(nodeIds(graph), ["account", "fn-0", "fn-1", "fn-2"]);
+  tap.end();
+});
+
+t.test(
+  "reduceGraphWithRules applies overlapping rules in order, the first collapsing shared matches",
+  (tap) => {
+    const graph = accountWithFunctions(4);
+    reduceGraphWithRules(
+      {
+        lambda: [
+          { id: "all", glob: "fn-*", service: "lambda" },
+          { id: "low", regex: /^fn-[01]$/, service: "lambda" },
+        ],
+      },
+      graph,
+    );
+    tap.same(nodeIds(graph), ["account", "account-all"]);
+    tap.equal(graph.getNode("account-all")?.tags?.[0]?.value, "4");
+    tap.end();
+  },
+);
+
+t.test(
+  "reduceGraphWithRules keeps edge metadata and drops edges within the collapsed group",
+  (tap) => {
+    const graph = accountWithFunctions(2);
+    graph.addNode(testNode("table", "dynamodb", "account"));
+    graph.addEdge({ source: "fn-0", target: "fn-1", metadata: {} });
+    graph.addEdge({
+      name: "reads",
+      source: "fn-0",
+      target: "table",
+      metadata: { roleArn: "role-0" },
+    });
+    reduceGraphWithRules(
+      { lambda: [{ id: "fns", glob: "fn-*", service: "lambda" }] },
+      graph,
+    );
+    tap.same(
+      graph.edges.map((edge) => [edge.id, edge.name, edge.metadata]),
+      [["account-fns-table", "reads", { roleArn: "role-0" }]],
+    );
+    tap.end();
+  },
+);
+
+t.test(
+  "reduceGraphWithRules removes collapsed nodes from their parent's children",
+  (tap) => {
+    const graph = accountWithFunctions(2);
+    reduceGraphWithRules(
+      { lambda: [{ id: "fns", glob: "fn-*", service: "lambda" }] },
+      graph,
+    );
+    tap.same(Object.keys(graph.getNode("account")?.children ?? {}), [
+      "account-fns",
+    ]);
     tap.end();
   },
 );
