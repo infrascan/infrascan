@@ -6,6 +6,7 @@ import {
   applyRule,
   reduceGraphWithRules,
   ReducerRule,
+  sharedLocation,
 } from "./reducer";
 
 t.test("applyRule regex rule with no match", (tap) => {
@@ -394,6 +395,71 @@ t.test(
     tap.same(Object.keys(graph.getNode("account")?.children ?? {}), [
       "account-fns",
     ]);
+    tap.end();
+  },
+);
+
+function locatedNode(location?: { code: string; zone?: string[] }) {
+  return { location } as unknown as Readable<Node>;
+}
+
+t.test("sharedLocation unions the zones of nodes in one region", (tap) => {
+  tap.same(
+    sharedLocation([
+      locatedNode({ code: "us-east-1", zone: ["us-east-1b"] }),
+      locatedNode({ code: "us-east-1", zone: ["us-east-1a", "us-east-1b"] }),
+      locatedNode({ code: "us-east-1" }),
+    ]),
+    { code: "us-east-1", zone: ["us-east-1a", "us-east-1b"] },
+  );
+  tap.same(
+    sharedLocation([
+      locatedNode({ code: "us-east-1" }),
+      locatedNode({ code: "us-east-1" }),
+    ]),
+    { code: "us-east-1" },
+  );
+  tap.end();
+});
+
+t.test(
+  "sharedLocation is undefined unless every node is in the same region",
+  (tap) => {
+    tap.equal(
+      sharedLocation([
+        locatedNode({ code: "us-east-1" }),
+        locatedNode({ code: "eu-west-1" }),
+      ]),
+      undefined,
+    );
+    tap.equal(
+      sharedLocation([locatedNode({ code: "us-east-1" }), locatedNode()]),
+      undefined,
+    );
+    tap.equal(sharedLocation([locatedNode(), locatedNode()]), undefined);
+    tap.end();
+  },
+);
+
+t.test(
+  "reduceGraphWithRules gives the collapsed node its members' location",
+  (tap) => {
+    const graph = Graph();
+    graph.addNode(testNode("account", "account"));
+    ["a", "b"].forEach((zone, i) => {
+      graph.addNode({
+        ...testNode(`fn-${i}`, "lambda", "account"),
+        location: { code: "us-east-1", zone: [`us-east-1${zone}`] },
+      } as unknown as BaseState<unknown>);
+    });
+    reduceGraphWithRules(
+      { lambda: [{ id: "fns", glob: "fn-*", service: "lambda" }] },
+      graph,
+    );
+    tap.same(graph.getNode("account-fns")?.location, {
+      code: "us-east-1",
+      zone: ["us-east-1a", "us-east-1b"],
+    });
     tap.end();
   },
 );
