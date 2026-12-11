@@ -21,6 +21,12 @@ const ECSScanner: ScannerDefinition<"ECS", typeof ECS, ECSFunctions> = {
   getters: [
     {
       fn: "ListClusters",
+      // DescribeClusters takes up to 100 clusters, one page at a time
+      parameters: [{ Key: "maxResults", Value: 100 }],
+      paginationToken: {
+        request: "nextToken",
+        response: "nextToken",
+      },
     },
     {
       fn: "DescribeClusters",
@@ -50,22 +56,29 @@ const ECSScanner: ScannerDefinition<"ECS", typeof ECS, ECSFunctions> = {
           Selector: "ECS|ListClusters|[]._result.clusterArns[]",
         },
         {
+          // DescribeServices takes at most 10 services, and is called once per page
           Key: "maxResults",
-          Value: 100,
+          Value: 10,
         },
       ],
+      paginationToken: {
+        request: "nextToken",
+        response: "nextToken",
+      },
     },
     {
       fn: "DescribeServices",
       parameters: [
         {
+          // Both selectors skip the same empty pages, so each page's services stay paired with its cluster
           Key: "cluster",
-          Selector: "ECS|ListServices|[]._parameters.cluster",
+          Selector:
+            "ECS|ListServices|[?_result.serviceArns]._parameters.cluster",
         },
         {
           Key: "services",
           Selector:
-            "ECS|ListServices|[]._result.serviceArns | [?length(@)>`0`]",
+            "ECS|ListServices|[?_result.serviceArns]._result.serviceArns",
         },
         {
           Key: "include",
@@ -80,18 +93,30 @@ const ECSScanner: ScannerDefinition<"ECS", typeof ECS, ECSFunctions> = {
           Key: "cluster",
           Selector: "ECS|ListClusters|[]._result.clusterArns[]",
         },
+        {
+          // DescribeTasks takes up to 100 tasks, and is called once per page
+          Key: "maxResults",
+          Value: 100,
+        },
       ],
+      paginationToken: {
+        request: "nextToken",
+        response: "nextToken",
+      },
     },
     {
       fn: "DescribeTasks",
       parameters: [
         {
+          // Both selectors skip the same empty pages, so each page's tasks stay paired with its cluster
           Key: "cluster",
-          Selector: "ECS|ListTasks|[]._parameters.cluster",
+          Selector:
+            "ECS|ListTasks|[?_result.taskArns]._parameters.cluster",
         },
         {
           Key: "tasks",
-          Selector: "ECS|ListTasks|[]._result.taskArns | [?length(@)>`0`]",
+          Selector:
+            "ECS|ListTasks|[?_result.taskArns]._result.taskArns",
         },
       ],
     },

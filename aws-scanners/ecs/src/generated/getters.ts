@@ -46,33 +46,64 @@ export async function ListClusters(
   const getterDebug = debug("ecs:ListClusters");
   const state: GenericState[] = [];
   const label = `ecs:ListClusters in ${context.region}`;
-  getterDebug("ListClusters");
-  const preparedParams: ListClustersCommandInput = {};
-  try {
-    const cmd = new ListClustersCommand(preparedParams);
-    const result: ListClustersCommandOutput = await withThrottleRecovery(
-      () => client.send(cmd),
-      { label, logger },
-    );
-    state.push({
-      _metadata: {
-        account: context.account,
-        region: context.region,
-        timestamp: Date.now(),
-      },
-      _parameters: preparedParams,
-      _result: result,
-    });
-  } catch (err: unknown) {
-    if (err instanceof ECSServiceException) {
-      if (err?.$retryable) {
-        logger.warn(`${label} failed even after retrying`, err);
-      } else {
-        logger.warn("Encountered unretryable error", err);
+  getterDebug("Fetching state");
+  const resolvers = [{ Key: "maxResults", Value: 100 }];
+  const parameterQueue = (await resolveFunctionCallParameters(
+    context.account,
+    context.region,
+    resolvers,
+    stateConnector,
+  )) as ListClustersCommandInput[];
+  for (const parameters of parameterQueue) {
+    let pagingToken: string | undefined;
+    let pageCount = 0;
+    do {
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: ListClustersCommandInput =
+        structuredClone(parameters);
+      preparedParams["nextToken"] = pagingToken;
+      try {
+        const cmd = new ListClustersCommand(preparedParams);
+        const result: ListClustersCommandOutput = await withThrottleRecovery(
+          () => client.send(cmd),
+          { label, logger },
+        );
+        pageCount += 1;
+        state.push({
+          _metadata: {
+            account: context.account,
+            region: context.region,
+            timestamp: Date.now(),
+          },
+          _parameters: preparedParams,
+          _result: result,
+        });
+        pagingToken = result["nextToken"];
+        if (pagingToken != null) {
+          getterDebug("Found pagination token in response");
+        } else {
+          getterDebug("No pagination token found in response");
+        }
+      } catch (err: unknown) {
+        if (err instanceof ECSServiceException) {
+          if (err?.$retryable) {
+            logger.warn(`${label} failed even after retrying`, err);
+          } else {
+            logger.warn("Encountered unretryable error", err);
+          }
+        } else {
+          logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
+        }
+        pagingToken = undefined;
       }
-    } else {
-      logger.error("Encountered unexpected error", err);
-    }
+    } while (pagingToken != null);
   }
   getterDebug("Recording state");
   await stateConnector.onServiceScanCompleteCallback(
@@ -153,6 +184,7 @@ export async function DescribeClusters(
     state,
   );
 }
+
 export async function ListServices(
   client: ECSClient,
   stateConnector: Connector,
@@ -165,7 +197,7 @@ export async function ListServices(
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "cluster", Selector: "ECS|ListClusters|[]._result.clusterArns[]" },
-    { Key: "maxResults", Value: 100 },
+    { Key: "maxResults", Value: 10 },
   ];
   const parameterQueue = (await resolveFunctionCallParameters(
     context.account,
@@ -174,33 +206,55 @@ export async function ListServices(
     stateConnector,
   )) as ListServicesCommandInput[];
   for (const parameters of parameterQueue) {
-    const preparedParams: ListServicesCommandInput = parameters;
-    try {
-      const cmd = new ListServicesCommand(preparedParams);
-      const result: ListServicesCommandOutput = await withThrottleRecovery(
-        () => client.send(cmd),
-        { label, logger },
-      );
-      state.push({
-        _metadata: {
-          account: context.account,
-          region: context.region,
-          timestamp: Date.now(),
-        },
-        _parameters: preparedParams,
-        _result: result,
-      });
-    } catch (err: unknown) {
-      if (err instanceof ECSServiceException) {
-        if (err?.$retryable) {
-          logger.warn(`${label} failed even after retrying`, err);
+    let pagingToken: string | undefined;
+    let pageCount = 0;
+    do {
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: ListServicesCommandInput =
+        structuredClone(parameters);
+      preparedParams["nextToken"] = pagingToken;
+      try {
+        const cmd = new ListServicesCommand(preparedParams);
+        const result: ListServicesCommandOutput = await withThrottleRecovery(
+          () => client.send(cmd),
+          { label, logger },
+        );
+        pageCount += 1;
+        state.push({
+          _metadata: {
+            account: context.account,
+            region: context.region,
+            timestamp: Date.now(),
+          },
+          _parameters: preparedParams,
+          _result: result,
+        });
+        pagingToken = result["nextToken"];
+        if (pagingToken != null) {
+          getterDebug("Found pagination token in response");
         } else {
-          logger.warn("Encountered unretryable error", err);
+          getterDebug("No pagination token found in response");
         }
-      } else {
-        logger.error("Encountered unexpected error", err);
+      } catch (err: unknown) {
+        if (err instanceof ECSServiceException) {
+          if (err?.$retryable) {
+            logger.warn(`${label} failed even after retrying`, err);
+          } else {
+            logger.warn("Encountered unretryable error", err);
+          }
+        } else {
+          logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
+        }
+        pagingToken = undefined;
       }
-    }
+    } while (pagingToken != null);
   }
   getterDebug("Recording state");
   await stateConnector.onServiceScanCompleteCallback(
@@ -222,10 +276,13 @@ export async function DescribeServices(
   const label = `ecs:DescribeServices in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
-    { Key: "cluster", Selector: "ECS|ListServices|[]._parameters.cluster" },
+    {
+      Key: "cluster",
+      Selector: "ECS|ListServices|[?_result.serviceArns]._parameters.cluster",
+    },
     {
       Key: "services",
-      Selector: "ECS|ListServices|[]._result.serviceArns | [?length(@)>`0`]",
+      Selector: "ECS|ListServices|[?_result.serviceArns]._result.serviceArns",
     },
     { Key: "include", Value: ["TAGS"] },
   ];
@@ -273,6 +330,7 @@ export async function DescribeServices(
     state,
   );
 }
+
 export async function ListTasks(
   client: ECSClient,
   stateConnector: Connector,
@@ -285,6 +343,7 @@ export async function ListTasks(
   getterDebug("Fetching state");
   const resolvers = [
     { Key: "cluster", Selector: "ECS|ListClusters|[]._result.clusterArns[]" },
+    { Key: "maxResults", Value: 100 },
   ];
   const parameterQueue = (await resolveFunctionCallParameters(
     context.account,
@@ -293,33 +352,54 @@ export async function ListTasks(
     stateConnector,
   )) as ListTasksCommandInput[];
   for (const parameters of parameterQueue) {
-    const preparedParams: ListTasksCommandInput = parameters;
-    try {
-      const cmd = new ListTasksCommand(preparedParams);
-      const result: ListTasksCommandOutput = await withThrottleRecovery(
-        () => client.send(cmd),
-        { label, logger },
-      );
-      state.push({
-        _metadata: {
-          account: context.account,
-          region: context.region,
-          timestamp: Date.now(),
-        },
-        _parameters: preparedParams,
-        _result: result,
-      });
-    } catch (err: unknown) {
-      if (err instanceof ECSServiceException) {
-        if (err?.$retryable) {
-          logger.warn(`${label} failed even after retrying`, err);
+    let pagingToken: string | undefined;
+    let pageCount = 0;
+    do {
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: ListTasksCommandInput = structuredClone(parameters);
+      preparedParams["nextToken"] = pagingToken;
+      try {
+        const cmd = new ListTasksCommand(preparedParams);
+        const result: ListTasksCommandOutput = await withThrottleRecovery(
+          () => client.send(cmd),
+          { label, logger },
+        );
+        pageCount += 1;
+        state.push({
+          _metadata: {
+            account: context.account,
+            region: context.region,
+            timestamp: Date.now(),
+          },
+          _parameters: preparedParams,
+          _result: result,
+        });
+        pagingToken = result["nextToken"];
+        if (pagingToken != null) {
+          getterDebug("Found pagination token in response");
         } else {
-          logger.warn("Encountered unretryable error", err);
+          getterDebug("No pagination token found in response");
         }
-      } else {
-        logger.error("Encountered unexpected error", err);
+      } catch (err: unknown) {
+        if (err instanceof ECSServiceException) {
+          if (err?.$retryable) {
+            logger.warn(`${label} failed even after retrying`, err);
+          } else {
+            logger.warn("Encountered unretryable error", err);
+          }
+        } else {
+          logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
+        }
+        pagingToken = undefined;
       }
-    }
+    } while (pagingToken != null);
   }
   getterDebug("Recording state");
   await stateConnector.onServiceScanCompleteCallback(
@@ -341,10 +421,13 @@ export async function DescribeTasks(
   const label = `ecs:DescribeTasks in ${context.region}`;
   getterDebug("Fetching state");
   const resolvers = [
-    { Key: "cluster", Selector: "ECS|ListTasks|[]._parameters.cluster" },
+    {
+      Key: "cluster",
+      Selector: "ECS|ListTasks|[?_result.taskArns]._parameters.cluster",
+    },
     {
       Key: "tasks",
-      Selector: "ECS|ListTasks|[]._result.taskArns | [?length(@)>`0`]",
+      Selector: "ECS|ListTasks|[?_result.taskArns]._result.taskArns",
     },
   ];
   const parameterQueue = (await resolveFunctionCallParameters(

@@ -19,6 +19,18 @@ const S3Scanner: ScannerDefinition<"S3", typeof S3, S3Functions> = {
   getters: [
     {
       fn: "ListBuckets",
+      parameters: [
+        {
+          // Setting MaxBuckets makes ListBuckets paginated: S3 only serves unpaginated requests for accounts at the default
+          // quota of 10,000 buckets. 10,000 is the most it allows per page.
+          Key: "MaxBuckets",
+          Value: 10000,
+        },
+      ],
+      paginationToken: {
+        request: "ContinuationToken",
+        response: "ContinuationToken",
+      },
     },
     {
       fn: "GetBucketTagging",

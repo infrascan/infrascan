@@ -437,3 +437,89 @@ t.test(
     ]);
   },
 );
+
+t.test(
+  "Hosted zones and record sets are paged on every field of their tokens",
+  async ({ equal, same }) => {
+    const testContext = {
+      region: "us-east-1",
+      account: "3".repeat(8),
+    };
+    const pagedConnector = buildFsConnector(mkdtempSync(baseDirectory));
+    const route53Client = Route53Scanner.getClient(fromProcess(), testContext);
+    const mockedClient = mockClient(route53Client);
+
+    mockedClient
+      .on(ListHostedZonesByNameCommand)
+      .resolvesOnce({
+        HostedZones: [
+          { Id: "/hostedzone/A", Name: "a.com.", CallerReference: "a" },
+        ],
+        IsTruncated: true,
+        MaxItems: 1,
+        NextDNSName: "b.com.",
+        NextHostedZoneId: "/hostedzone/B",
+      })
+      .resolvesOnce({
+        HostedZones: [
+          { Id: "/hostedzone/B", Name: "b.com.", CallerReference: "b" },
+        ],
+        IsTruncated: false,
+        MaxItems: 1,
+      });
+    mockedClient
+      .on(ListResourceRecordSetsCommand, { HostedZoneId: "/hostedzone/A" })
+      .resolvesOnce({
+        ResourceRecordSets: [{ Name: "a.com.", Type: "A" }],
+        IsTruncated: true,
+        MaxItems: 1,
+        NextRecordName: "www.a.com.",
+        NextRecordType: "CNAME",
+        NextRecordIdentifier: "blue",
+      })
+      .resolvesOnce({
+        ResourceRecordSets: [{ Name: "www.a.com.", Type: "CNAME" }],
+        IsTruncated: false,
+        MaxItems: 1,
+      });
+    mockedClient
+      .on(ListResourceRecordSetsCommand, { HostedZoneId: "/hostedzone/B" })
+      .resolves({
+        ResourceRecordSets: [{ Name: "b.com.", Type: "A" }],
+        IsTruncated: false,
+        MaxItems: 1,
+      });
+
+    for (const scannerFn of Route53Scanner.getters) {
+      await scannerFn(route53Client, pagedConnector, testContext);
+    }
+
+    const zoneCalls = mockedClient
+      .commandCalls(ListHostedZonesByNameCommand)
+      .map((call) => call.args[0].input);
+    equal(zoneCalls.length, 2);
+    equal(zoneCalls[1].DNSName, "b.com.");
+    equal(zoneCalls[1].HostedZoneId, "/hostedzone/B");
+
+    const recordCalls = mockedClient
+      .commandCalls(ListResourceRecordSetsCommand)
+      .map((call) => call.args[0].input);
+    equal(recordCalls.length, 3);
+    same(
+      {
+        HostedZoneId: recordCalls[1].HostedZoneId,
+        StartRecordName: recordCalls[1].StartRecordName,
+        StartRecordType: recordCalls[1].StartRecordType,
+        StartRecordIdentifier: recordCalls[1].StartRecordIdentifier,
+      },
+      {
+        HostedZoneId: "/hostedzone/A",
+        StartRecordName: "www.a.com.",
+        StartRecordType: "CNAME",
+        StartRecordIdentifier: "blue",
+      },
+    );
+    equal(recordCalls[2].HostedZoneId, "/hostedzone/B");
+    equal(recordCalls[2].StartRecordName, undefined);
+  },
+);

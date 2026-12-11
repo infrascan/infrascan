@@ -11,6 +11,8 @@ const SFNScanner: ScannerDefinition<"SFN", typeof SFN, SFNFunctions> = {
   getters: [
     {
       fn: "ListStateMachines",
+      // Defaults to 100, allows up to 1,000
+      parameters: [{ Key: "maxResults", Value: 1000 }],
       paginationToken: {
         request: "nextToken",
         response: "nextToken",

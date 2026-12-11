@@ -19,6 +19,8 @@ const AutoscalingScanner: ScannerDefinition<
   getters: [
     {
       fn: "DescribeAutoScalingGroups",
+      // Defaults to 50, allows up to 100
+      parameters: [{ Key: "MaxRecords", Value: 100 }],
       paginationToken: {
         request: "NextToken",
         response: "NextToken",
@@ -32,6 +34,7 @@ const AutoscalingScanner: ScannerDefinition<
           Selector:
             "AutoScaling|DescribeAutoScalingGroups|[]._result.AutoScalingGroups[].AutoScalingGroupName",
         },
+        { Key: "MaxRecords", Value: 100 },
       ],
       paginationToken: {
         request: "NextToken",

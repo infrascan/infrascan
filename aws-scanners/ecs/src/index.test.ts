@@ -345,3 +345,60 @@ t.test("No Tasks found in the cluster", async ({ equal }) => {
   const iamRoles = await ECSScanner.getIamRoles!(connector);
   equal(iamRoles.length, 0);
 });
+
+t.test(
+  "Services are paged 10 at a time and stay paired with their own cluster",
+  async ({ equal, same }) => {
+    const testContext = {
+      region: "eu-west-2",
+      account: "2".repeat(8),
+    };
+    const pagedConnector = buildFsConnector(mkdtempSync(baseDirectory));
+    const ecsClient = ECSScanner.getClient(fromProcess(), testContext);
+    const mockedEcsClient = mockClient(ecsClient);
+
+    const emptyCluster = "arn:aws:ecs:eu-west-2:22222222:cluster/empty";
+    const busyCluster = "arn:aws:ecs:eu-west-2:22222222:cluster/busy";
+    const firstPage = Array.from(
+      { length: 10 },
+      (_, idx) => `arn:aws:ecs:eu-west-2:22222222:service/busy/svc-${idx}`,
+    );
+    const secondPage = ["arn:aws:ecs:eu-west-2:22222222:service/busy/svc-10"];
+
+    mockedEcsClient
+      .on(ListClustersCommand)
+      .resolves({ clusterArns: [emptyCluster, busyCluster] });
+    mockedEcsClient.on(DescribeClustersCommand).resolves({ clusters: [] });
+    mockedEcsClient
+      .on(ListServicesCommand, { cluster: emptyCluster })
+      .resolves({ serviceArns: [] });
+    mockedEcsClient
+      .on(ListServicesCommand, { cluster: busyCluster })
+      .resolvesOnce({ serviceArns: firstPage, nextToken: "page-2" })
+      .resolvesOnce({ serviceArns: secondPage });
+    mockedEcsClient.on(DescribeServicesCommand).resolves({ services: [] });
+    mockedEcsClient.on(ListTasksCommand).resolves({ taskArns: [] });
+
+    for (const scannerFn of ECSScanner.getters) {
+      await scannerFn(ecsClient, pagedConnector, testContext);
+    }
+
+    const listCalls = mockedEcsClient.commandCalls(ListServicesCommand);
+    equal(listCalls.length, 3, "one page for empty, two for busy");
+    for (const call of listCalls) {
+      equal(call.args[0].input.maxResults, 10);
+    }
+    equal(listCalls[2].args[0].input.nextToken, "page-2");
+
+    const describeCalls = mockedEcsClient
+      .commandCalls(DescribeServicesCommand)
+      .map((call) => call.args[0].input);
+    same(
+      describeCalls.map(({ cluster, services }) => ({ cluster, services })),
+      [
+        { cluster: busyCluster, services: firstPage },
+        { cluster: busyCluster, services: secondPage },
+      ],
+    );
+  },
+);

@@ -13,6 +13,8 @@ const KMSScanner: ScannerDefinition<"KMS", typeof KMS, KMSFunctions> = {
   getters: [
     {
       fn: "ListKeys",
+      // Defaults to 100, allows up to 1,000
+      parameters: [{ Key: "Limit", Value: 1000 }],
       paginationToken: {
         request: "Marker",
         response: "NextMarker",
@@ -29,6 +31,8 @@ const KMSScanner: ScannerDefinition<"KMS", typeof KMS, KMSFunctions> = {
     },
     {
       fn: "ListAliases",
+      // Defaults to 50, allows up to 100
+      parameters: [{ Key: "Limit", Value: 100 }],
       paginationToken: {
         request: "Marker",
         response: "NextMarker",

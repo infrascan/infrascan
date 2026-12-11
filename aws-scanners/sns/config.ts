@@ -15,6 +15,10 @@ const SNSScanner: ScannerDefinition<"SNS", typeof SNS, SNSFunctions> = {
   getters: [
     {
       fn: "ListTopics",
+      paginationToken: {
+        request: "NextToken",
+        response: "NextToken",
+      },
     },
     {
       fn: "GetTopicAttributes",
@@ -33,6 +37,10 @@ const SNSScanner: ScannerDefinition<"SNS", typeof SNS, SNSFunctions> = {
           Selector: "SNS|ListTopics|[]._result.Topics[].TopicArn",
         },
       ],
+      paginationToken: {
+        request: "NextToken",
+        response: "NextToken",
+      },
     },
     {
       fn: "ListTagsForResource",

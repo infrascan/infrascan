@@ -10,10 +10,16 @@ export async function <%= getter.id ?? getter.fn %>(
     const label = `<%= service %>:<%= getter.id ?? getter.fn %> in ${context.region}`;
     getterDebug("Fetching state");
     let pagingToken: string | undefined;
+<%_ if(getter.paginationToken.extra != null) { -%>
+    let extraTokens: Record<string, unknown> = {};
+<%_ } -%>
     let pageCount = 0;
     do {
         const preparedParams: <%= getter.fn %>CommandInput = {};
         preparedParams["<%= getter.paginationToken.request %>"] = pagingToken;
+<%_ if(getter.paginationToken.extra != null) { -%>
+        Object.assign(preparedParams, extraTokens);
+<%_ } -%>
         try {
             const cmd = new <%= getter.fn %>Command(preparedParams);
             const result: <%= getter.fn %>CommandOutput = await withThrottleRecovery(() => client.send(cmd), { label, logger });
@@ -24,6 +30,13 @@ export async function <%= getter.id ?? getter.fn %>(
                 _result: result 
             });
             pagingToken = result<%- getter.paginationToken.response.split(".").map((key, index) => `${index === 0 ? "" : "?."}["${key}"]`).join("") %>;
+<%_ if(getter.paginationToken.extra != null) { -%>
+            extraTokens = {
+<%_ getter.paginationToken.extra.forEach((extra) => { -%>
+                "<%= extra.request %>": result<%- extra.response.split(".").map((key, index) => `${index === 0 ? "" : "?."}["${key}"]`).join("") %>,
+<%_ }); -%>
+            };
+<%_ } -%>
             if(pagingToken != null) {
                 getterDebug("Found pagination token in response");
             } else {

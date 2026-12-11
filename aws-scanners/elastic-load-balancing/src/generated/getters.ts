@@ -38,32 +38,50 @@ export async function DescribeLoadBalancers(
   const getterDebug = debug("elastic-load-balancing-v2:DescribeLoadBalancers");
   const state: GenericState[] = [];
   const label = `elastic-load-balancing-v2:DescribeLoadBalancers in ${context.region}`;
-  getterDebug("DescribeLoadBalancers");
-  const preparedParams: DescribeLoadBalancersCommandInput = {};
-  try {
-    const cmd = new DescribeLoadBalancersCommand(preparedParams);
-    const result: DescribeLoadBalancersCommandOutput =
-      await withThrottleRecovery(() => client.send(cmd), { label, logger });
-    state.push({
-      _metadata: {
-        account: context.account,
-        region: context.region,
-        timestamp: Date.now(),
-      },
-      _parameters: preparedParams,
-      _result: result,
-    });
-  } catch (err: unknown) {
-    if (err instanceof ElasticLoadBalancingV2ServiceException) {
-      if (err?.$retryable) {
-        logger.warn(`${label} failed even after retrying`, err);
+  getterDebug("Fetching state");
+  let pagingToken: string | undefined;
+  let pageCount = 0;
+  do {
+    const preparedParams: DescribeLoadBalancersCommandInput = {};
+    preparedParams["Marker"] = pagingToken;
+    try {
+      const cmd = new DescribeLoadBalancersCommand(preparedParams);
+      const result: DescribeLoadBalancersCommandOutput =
+        await withThrottleRecovery(() => client.send(cmd), { label, logger });
+      pageCount += 1;
+      state.push({
+        _metadata: {
+          account: context.account,
+          region: context.region,
+          timestamp: Date.now(),
+        },
+        _parameters: preparedParams,
+        _result: result,
+      });
+      pagingToken = result["NextMarker"];
+      if (pagingToken != null) {
+        getterDebug("Found pagination token in response");
       } else {
-        logger.warn("Encountered unretryable error", err);
+        getterDebug("No pagination token found in response");
       }
-    } else {
-      logger.error("Encountered unexpected error", err);
+    } catch (err: unknown) {
+      if (err instanceof ElasticLoadBalancingV2ServiceException) {
+        if (err?.$retryable) {
+          logger.warn(`${label} failed even after retrying`, err);
+        } else {
+          logger.warn("Encountered unretryable error", err);
+        }
+      } else {
+        logger.error("Encountered unexpected error", err);
+      }
+      if (pageCount > 0) {
+        logger.warn(
+          `Stopped paging ${label} after ${pageCount} page(s), so its results are incomplete.`,
+        );
+      }
+      pagingToken = undefined;
     }
-  }
+  } while (pagingToken != null);
   getterDebug("Recording state");
   await stateConnector.onServiceScanCompleteCallback(
     context.account,
@@ -73,6 +91,7 @@ export async function DescribeLoadBalancers(
     state,
   );
 }
+
 export async function DescribeTargetGroups(
   client: ElasticLoadBalancingV2Client,
   stateConnector: Connector,
@@ -97,31 +116,53 @@ export async function DescribeTargetGroups(
     stateConnector,
   )) as DescribeTargetGroupsCommandInput[];
   for (const parameters of parameterQueue) {
-    const preparedParams: DescribeTargetGroupsCommandInput = parameters;
-    try {
-      const cmd = new DescribeTargetGroupsCommand(preparedParams);
-      const result: DescribeTargetGroupsCommandOutput =
-        await withThrottleRecovery(() => client.send(cmd), { label, logger });
-      state.push({
-        _metadata: {
-          account: context.account,
-          region: context.region,
-          timestamp: Date.now(),
-        },
-        _parameters: preparedParams,
-        _result: result,
-      });
-    } catch (err: unknown) {
-      if (err instanceof ElasticLoadBalancingV2ServiceException) {
-        if (err?.$retryable) {
-          logger.warn(`${label} failed even after retrying`, err);
+    let pagingToken: string | undefined;
+    let pageCount = 0;
+    do {
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeTargetGroupsCommandInput =
+        structuredClone(parameters);
+      preparedParams["Marker"] = pagingToken;
+      try {
+        const cmd = new DescribeTargetGroupsCommand(preparedParams);
+        const result: DescribeTargetGroupsCommandOutput =
+          await withThrottleRecovery(() => client.send(cmd), { label, logger });
+        pageCount += 1;
+        state.push({
+          _metadata: {
+            account: context.account,
+            region: context.region,
+            timestamp: Date.now(),
+          },
+          _parameters: preparedParams,
+          _result: result,
+        });
+        pagingToken = result["NextMarker"];
+        if (pagingToken != null) {
+          getterDebug("Found pagination token in response");
         } else {
-          logger.warn("Encountered unretryable error", err);
+          getterDebug("No pagination token found in response");
         }
-      } else {
-        logger.error("Encountered unexpected error", err);
+      } catch (err: unknown) {
+        if (err instanceof ElasticLoadBalancingV2ServiceException) {
+          if (err?.$retryable) {
+            logger.warn(`${label} failed even after retrying`, err);
+          } else {
+            logger.warn("Encountered unretryable error", err);
+          }
+        } else {
+          logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
+        }
+        pagingToken = undefined;
       }
-    }
+    } while (pagingToken != null);
   }
   getterDebug("Recording state");
   await stateConnector.onServiceScanCompleteCallback(
@@ -132,6 +173,7 @@ export async function DescribeTargetGroups(
     state,
   );
 }
+
 export async function DescribeListeners(
   client: ElasticLoadBalancingV2Client,
   stateConnector: Connector,
@@ -156,33 +198,53 @@ export async function DescribeListeners(
     stateConnector,
   )) as DescribeListenersCommandInput[];
   for (const parameters of parameterQueue) {
-    const preparedParams: DescribeListenersCommandInput = parameters;
-    try {
-      const cmd = new DescribeListenersCommand(preparedParams);
-      const result: DescribeListenersCommandOutput = await withThrottleRecovery(
-        () => client.send(cmd),
-        { label, logger },
-      );
-      state.push({
-        _metadata: {
-          account: context.account,
-          region: context.region,
-          timestamp: Date.now(),
-        },
-        _parameters: preparedParams,
-        _result: result,
-      });
-    } catch (err: unknown) {
-      if (err instanceof ElasticLoadBalancingV2ServiceException) {
-        if (err?.$retryable) {
-          logger.warn(`${label} failed even after retrying`, err);
+    let pagingToken: string | undefined;
+    let pageCount = 0;
+    do {
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeListenersCommandInput =
+        structuredClone(parameters);
+      preparedParams["Marker"] = pagingToken;
+      try {
+        const cmd = new DescribeListenersCommand(preparedParams);
+        const result: DescribeListenersCommandOutput =
+          await withThrottleRecovery(() => client.send(cmd), { label, logger });
+        pageCount += 1;
+        state.push({
+          _metadata: {
+            account: context.account,
+            region: context.region,
+            timestamp: Date.now(),
+          },
+          _parameters: preparedParams,
+          _result: result,
+        });
+        pagingToken = result["NextMarker"];
+        if (pagingToken != null) {
+          getterDebug("Found pagination token in response");
         } else {
-          logger.warn("Encountered unretryable error", err);
+          getterDebug("No pagination token found in response");
         }
-      } else {
-        logger.error("Encountered unexpected error", err);
+      } catch (err: unknown) {
+        if (err instanceof ElasticLoadBalancingV2ServiceException) {
+          if (err?.$retryable) {
+            logger.warn(`${label} failed even after retrying`, err);
+          } else {
+            logger.warn("Encountered unretryable error", err);
+          }
+        } else {
+          logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
+        }
+        pagingToken = undefined;
       }
-    }
+    } while (pagingToken != null);
   }
   getterDebug("Recording state");
   await stateConnector.onServiceScanCompleteCallback(
@@ -193,6 +255,7 @@ export async function DescribeListeners(
     state,
   );
 }
+
 export async function DescribeRules(
   client: ElasticLoadBalancingV2Client,
   stateConnector: Connector,
@@ -217,33 +280,55 @@ export async function DescribeRules(
     stateConnector,
   )) as DescribeRulesCommandInput[];
   for (const parameters of parameterQueue) {
-    const preparedParams: DescribeRulesCommandInput = parameters;
-    try {
-      const cmd = new DescribeRulesCommand(preparedParams);
-      const result: DescribeRulesCommandOutput = await withThrottleRecovery(
-        () => client.send(cmd),
-        { label, logger },
-      );
-      state.push({
-        _metadata: {
-          account: context.account,
-          region: context.region,
-          timestamp: Date.now(),
-        },
-        _parameters: preparedParams,
-        _result: result,
-      });
-    } catch (err: unknown) {
-      if (err instanceof ElasticLoadBalancingV2ServiceException) {
-        if (err?.$retryable) {
-          logger.warn(`${label} failed even after retrying`, err);
+    let pagingToken: string | undefined;
+    let pageCount = 0;
+    do {
+      // Clone the resolved parameters for each page, so the state recorded for earlier pages keeps the token it was requested with
+      const preparedParams: DescribeRulesCommandInput =
+        structuredClone(parameters);
+      preparedParams["Marker"] = pagingToken;
+      try {
+        const cmd = new DescribeRulesCommand(preparedParams);
+        const result: DescribeRulesCommandOutput = await withThrottleRecovery(
+          () => client.send(cmd),
+          { label, logger },
+        );
+        pageCount += 1;
+        state.push({
+          _metadata: {
+            account: context.account,
+            region: context.region,
+            timestamp: Date.now(),
+          },
+          _parameters: preparedParams,
+          _result: result,
+        });
+        pagingToken = result["NextMarker"];
+        if (pagingToken != null) {
+          getterDebug("Found pagination token in response");
         } else {
-          logger.warn("Encountered unretryable error", err);
+          getterDebug("No pagination token found in response");
         }
-      } else {
-        logger.error("Encountered unexpected error", err);
+      } catch (err: unknown) {
+        if (err instanceof ElasticLoadBalancingV2ServiceException) {
+          if (err?.$retryable) {
+            logger.warn(`${label} failed even after retrying`, err);
+          } else {
+            logger.warn("Encountered unretryable error", err);
+          }
+        } else {
+          logger.error("Encountered unexpected error", err);
+        }
+        if (pageCount > 0) {
+          logger.warn(
+            `Stopped paging ${label} for ${JSON.stringify(
+              parameters,
+            )} after ${pageCount} page(s), so its results are incomplete.`,
+          );
+        }
+        pagingToken = undefined;
       }
-    }
+    } while (pagingToken != null);
   }
   getterDebug("Recording state");
   await stateConnector.onServiceScanCompleteCallback(

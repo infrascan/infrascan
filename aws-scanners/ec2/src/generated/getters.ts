@@ -445,7 +445,7 @@ export async function DescribeNetworkInterfaces(
   const state: GenericState[] = [];
   const label = `ec2:DescribeNetworkInterfaces in ${context.region}`;
   getterDebug("Fetching state");
-  const resolvers = [{ Key: "MaxResults", Value: 10 }];
+  const resolvers = [{ Key: "MaxResults", Value: 1000 }];
   const parameterQueue = (await resolveFunctionCallParameters(
     context.account,
     context.region,
@@ -521,7 +521,7 @@ export async function DescribeNatGateways(
   const state: GenericState[] = [];
   const label = `ec2:DescribeNatGateways in ${context.region}`;
   getterDebug("Fetching state");
-  const resolvers = [{ Key: "MaxResults", Value: 10 }];
+  const resolvers = [{ Key: "MaxResults", Value: 1000 }];
   const parameterQueue = (await resolveFunctionCallParameters(
     context.account,
     context.region,

@@ -19,6 +19,11 @@ const Route53Scanner: ScannerDefinition<
   getters: [
     {
       fn: "ListHostedZonesByName",
+      paginationToken: {
+        request: "DNSName",
+        response: "NextDNSName",
+        extra: [{ request: "HostedZoneId", response: "NextHostedZoneId" }],
+      },
     },
     {
       // Only private hosted zones are associated with VPCs, so public zones are skipped
@@ -39,6 +44,14 @@ const Route53Scanner: ScannerDefinition<
           Selector: "Route53|ListHostedZonesByName|[]._result.HostedZones[].Id",
         },
       ],
+      paginationToken: {
+        request: "StartRecordName",
+        response: "NextRecordName",
+        extra: [
+          { request: "StartRecordType", response: "NextRecordType" },
+          { request: "StartRecordIdentifier", response: "NextRecordIdentifier" },
+        ],
+      },
     },
   ],
 };

@@ -20,6 +20,10 @@ const ElasticLoadBalancingScanner: ScannerDefinition<
   getters: [
     {
       fn: "DescribeLoadBalancers",
+      paginationToken: {
+        request: "Marker",
+        response: "NextMarker",
+      },
     },
     {
       fn: "DescribeTargetGroups",
@@ -30,6 +34,10 @@ const ElasticLoadBalancingScanner: ScannerDefinition<
             "ElasticLoadBalancingV2|DescribeLoadBalancers|[]._result.LoadBalancers[].LoadBalancerArn",
         },
       ],
+      paginationToken: {
+        request: "Marker",
+        response: "NextMarker",
+      },
     },
     {
       fn: "DescribeListeners",
@@ -40,6 +48,10 @@ const ElasticLoadBalancingScanner: ScannerDefinition<
             "ElasticLoadBalancingV2|DescribeLoadBalancers|[]._result.LoadBalancers[].LoadBalancerArn",
         },
       ],
+      paginationToken: {
+        request: "Marker",
+        response: "NextMarker",
+      },
     },
     {
       fn: "DescribeRules",
@@ -50,6 +62,10 @@ const ElasticLoadBalancingScanner: ScannerDefinition<
             "ElasticLoadBalancingV2|DescribeListeners|[]._result.Listeners[].ListenerArn",
         },
       ],
+      paginationToken: {
+        request: "Marker",
+        response: "NextMarker",
+      },
     },
     {
       fn: "DescribeSSLPolicies",
