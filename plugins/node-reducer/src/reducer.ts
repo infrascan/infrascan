@@ -7,6 +7,7 @@ import type {
   Readable,
   Writable,
   Edge,
+  Location,
 } from "@infrascan/shared-types";
 
 /**
@@ -68,6 +69,21 @@ export function addEdgeToGraphIfNotExists(
 }
 
 /**
+ * The region every node is in, with every zone any of them is in, so region and zone filters find the collapsed node.
+ * Undefined when the nodes are not all in one region, e.g. global resources whose parent is an account.
+ */
+export function sharedLocation(nodes: Readable<Node>[]): Location | undefined {
+  const code = nodes[0]?.location?.code;
+  if (code == null || nodes.some((node) => node.location?.code !== code)) {
+    return undefined;
+  }
+  const zones = [
+    ...new Set(nodes.flatMap((node) => node.location?.zone ?? [])),
+  ].sort();
+  return zones.length > 0 ? { code, zone: zones } : { code };
+}
+
+/**
  * Collapse nodes matching the given rules.
  * - Create a new Node using naming scheme: `{parent.id}-{rule.id}`, or `{rule.id}` for nodes without a parent
  * - Migrate all matching nodes' edges, with their metadata, to the new Node.
@@ -91,6 +107,7 @@ export function collapseNodes(
       nodeType: nodes[0]?.$graph.nodeType,
     },
     tenant: nodes[0].tenant,
+    location: sharedLocation(nodes),
     $metadata: nodes[0].$metadata,
     resource: {
       category: rule.service,
