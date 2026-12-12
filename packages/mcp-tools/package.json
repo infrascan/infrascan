@@ -44,14 +44,14 @@
     "minimatch": "^10.2.4"
   },
   "peerDependencies": {
-    "@modelcontextprotocol/sdk": "^1.28.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {
     "@infrascan/aws-ec2-scanner": "workspace:^",
     "@infrascan/aws-ecs-scanner": "workspace:^",
     "@infrascan/tsconfig": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.28.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "@types/cidr-matcher": "^2.1.2",
     "@types/node": "catalog:",
     "tap": "^21",
