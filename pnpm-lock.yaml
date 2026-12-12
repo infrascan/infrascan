@@ -1417,7 +1417,7 @@ importers:
         specifier: ^7.10.1
         version: 7.10.1(@types/node@24.19.2)
       '@modelcontextprotocol/sdk':
-        specifier: ^1.28.0
+        specifier: ^1.29.0
         version: 1.32.2(supports-color@8.1.1)(zod@4.6.7)
       '@rushstack/ts-command-line':
         specifier: ^4.15.2
@@ -1580,7 +1580,7 @@ importers:
         specifier: workspace:*
         version: link:../../internal/tsconfig
       '@modelcontextprotocol/sdk':
-        specifier: ^1.28.0
+        specifier: ^1.29.0
         version: 1.32.2(supports-color@8.1.1)(zod@4.6.7)
       '@types/cidr-matcher':
         specifier: ^2.1.2
