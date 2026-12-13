@@ -27,6 +27,14 @@ const text = (description: string) =>
   z.string().min(1).max(256).optional().describe(description);
 
 const filters = {
+  id: z
+    .string()
+    .min(1)
+    .max(2048)
+    .optional()
+    .describe(
+      "The resource id, usually an ARN, e.g. arn:aws:lambda:us-east-1:123456789012:function:orders-api, or a pattern such as arn:aws:lambda:*:*:function:orders-* when match is glob. Matched as set by match. A glob * does not match across a /, so give each /-separated part of an id its own pattern, or use regex.",
+    ),
   name: text(
     "The resource name, e.g. orders-api, or a pattern such as orders-* when match is glob. Matched as set by match.",
   ),
@@ -147,6 +155,12 @@ const matchers: {
     match: SupportedMatchers,
   ) => (node: Node) => boolean;
 } = {
+  // The node reducer plugin's rules match $graph.id the same way, so an id
+  // pattern here finds the nodes such a rule would collapse.
+  id: (id, match) => {
+    const matches = patternMatcher(match, id);
+    return (node) => matches(node.$graph.id);
+  },
   name: (name, match) => {
     const matches = patternMatcher(match, name);
     return (node) => matches(node.resource.name);
@@ -187,13 +201,13 @@ export function registerSearchInfrastructure(
     "search_infrastructure",
     {
       title: "Search infrastructure resources",
-      description: `Searches the user's scanned cloud infrastructure for resources (Lambda functions, EC2 instances, ECS services, load balancers, buckets, subnets, etc.) by name, DNS name, IP address or CIDR block, region, availability zone, account, category, security group, load balancer or subnet. Use it to find what a name, domain or IP address belongs to, or which resources sit in a place or network. Returns summaries (id, name, nodeType, category) in graph order. A node must match every filter given; omit them all to page through every node. Use get_infrastructure_entities for the full detail of the ids you need. ${PAGINATION_DESCRIPTION}`,
+      description: `Searches the user's scanned cloud infrastructure for resources (Lambda functions, EC2 instances, ECS services, load balancers, buckets, subnets, etc.) by id, name, DNS name, IP address or CIDR block, region, availability zone, account, category, security group, load balancer or subnet. Use it to find what a name, domain or IP address belongs to, or which resources sit in a place or network. Returns summaries (id, name, nodeType, category) in graph order. A node must match every filter given; omit them all to page through every node. Use get_infrastructure_entities for the full detail of the ids you need. ${PAGINATION_DESCRIPTION}`,
       inputSchema: {
         ...filters,
         match: supportedMatchersSchema
           .default("exact")
           .describe(
-            "How name, domain and loadBalancer are matched: exact (default), glob (e.g. api-*) or regex.",
+            "How id, name, domain and loadBalancer are matched: exact (default), glob (e.g. api-*) or regex.",
           ),
         ...paginationInput,
         ...graphInput,

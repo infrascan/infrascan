@@ -229,6 +229,63 @@ test("search_infrastructure — matches names exactly, by glob or by regex", asy
   ]);
 });
 
+const arns = [
+  makeNode("arn:aws:lambda:us-east-1:123456789012:function:pr-1-api", "pr-1"),
+  makeNode("arn:aws:lambda:eu-west-1:123456789012:function:pr-2-api", "pr-2"),
+  makeNode("arn:aws:lambda:us-east-1:123456789012:function:orders", "orders"),
+  makeNode(
+    "arn:aws:ecs:us-east-1:123456789012:service/prod/orders",
+    "orders-service",
+  ),
+];
+
+test("search_infrastructure — matches ids exactly, by glob or by regex", async (t) => {
+  const server = makeServer(arns);
+
+  t.same(
+    ids(
+      await search(server, {
+        id: "arn:aws:lambda:us-east-1:123456789012:function:orders",
+      }),
+    ),
+    ["arn:aws:lambda:us-east-1:123456789012:function:orders"],
+  );
+  t.same(
+    ids(
+      await search(server, {
+        id: "arn:aws:lambda:*:*:function:pr-*",
+        match: "glob",
+      }),
+    ),
+    [
+      "arn:aws:lambda:us-east-1:123456789012:function:pr-1-api",
+      "arn:aws:lambda:eu-west-1:123456789012:function:pr-2-api",
+    ],
+  );
+  t.same(
+    ids(await search(server, { id: "^arn:aws:ecs:.*/prod/", match: "regex" })),
+    ["arn:aws:ecs:us-east-1:123456789012:service/prod/orders"],
+  );
+});
+
+test("search_infrastructure — a glob * on an id does not cross a /", async (t) => {
+  const server = makeServer(arns);
+
+  t.match(
+    await search(server, { id: "arn:aws:ecs:*", match: "glob" }),
+    /^No nodes found matching id arn:aws:ecs:\*/,
+  );
+  t.same(
+    ids(
+      await search(server, {
+        id: "arn:aws:ecs:*:*:service/prod/*",
+        match: "glob",
+      }),
+    ),
+    ["arn:aws:ecs:us-east-1:123456789012:service/prod/orders"],
+  );
+});
+
 test("search_infrastructure — matches domains, ignoring a recorded trailing dot", async (t) => {
   const server = makeServer(named);
 
