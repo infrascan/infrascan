@@ -1,5 +1,17 @@
 # @infrascan/mcp-tools
 
+## 0.4.0
+
+### Minor Changes
+
+- [#242](https://github.com/infrascan/infrascan/pull/242) [`b4c4f6f6d58447fdbb3ff6bc64b7b410ed3403a0`](https://github.com/infrascan/infrascan/commit/b4c4f6f6d58447fdbb3ff6bc64b7b410ed3403a0) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Require `@modelcontextprotocol/sdk` 1.29 or later, the version MCP Apps (`@modelcontextprotocol/ext-apps` 1.x) needs, so the tools can offer interactive views of the graph.
+
+  **Breaking (`@infrascan/mcp-tools`):** the `@modelcontextprotocol/sdk` peer dependency is now `^1.29.0`. Servers on SDK 1.28 must upgrade it.
+
+- [#243](https://github.com/infrascan/infrascan/pull/243) [`9a0943b5a44d3b5f161c5587d86e992d787f1cc4`](https://github.com/infrascan/infrascan/commit/9a0943b5a44d3b5f161c5587d86e992d787f1cc4) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Find resources by id with `search_infrastructure`'s new `id` filter, matched exactly, by glob or by regex like `name`.
+
+  It matches the same id as the node reducer plugin's rules, so a pattern shows which nodes a rule would collapse before it is written. A glob `*` does not match across a `/`, so an ARN with slashes needs a pattern for each part, or a regex.
+
 ## 0.3.1
 
 ### Patch Changes
