@@ -1,5 +1,13 @@
 # @infrascan/node-reducer-plugin
 
+## 0.4.4
+
+### Patch Changes
+
+- [#240](https://github.com/infrascan/infrascan/pull/240) [`2dbe78168d57570e4d4ae16e8323ab8601cc8bda`](https://github.com/infrascan/infrascan/commit/2dbe78168d57570e4d4ae16e8323ab8601cc8bda) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Give collapsed nodes a location, so filters on region or availability zone find them.
+
+  When every collapsed node is in the same region, the new node takes that region and every availability zone any of them is in. Nodes in different regions, or without a region, collapse into a node without a location.
+
 ## 0.4.3
 
 ### Patch Changes
