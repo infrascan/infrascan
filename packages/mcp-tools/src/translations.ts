@@ -34,7 +34,7 @@ const ReduceRuleSchema = z
       .max(2048)
       .optional()
       .describe(
-        "Matches node ids, e.g. arn:aws:lambda:*:*:function:pr-*. A * does not match across a /, so give each /-separated part of an ARN its own pattern, or use regex.",
+        "Matches node ids, e.g. arn:aws:lambda:*:*:function:pr-*. A * does not match across a /, so give each /-separated part of an ARN its own pattern, or use regex. Give glob or regex, not both.",
       ),
     regex: z
       .string()
@@ -42,7 +42,7 @@ const ReduceRuleSchema = z
       .max(2048)
       .optional()
       .describe(
-        "Matches node ids anywhere unless anchored, e.g. ^arn:aws:ecs:[^:]+:\\d+:service/prod/.",
+        "Matches node ids anywhere unless anchored, e.g. ^arn:aws:ecs:[^:]+:\\d+:service/prod/. Give regex or glob, not both.",
       ),
   })
   .superRefine((rule, ctx) => {
@@ -62,6 +62,13 @@ const ReduceRuleSchema = z
         path: ["regex"],
       });
     }
+  })
+  // The check above is not part of the JSON Schema that tools publish, so
+  // declare it there too: exactly one of glob and regex is required.
+  .meta({
+    description:
+      "Collapses the nodes of a category whose ids match exactly one of glob or regex.",
+    oneOf: [{ required: ["glob"] }, { required: ["regex"] }],
   });
 
 const ReduceTranslationSchema = z.strictObject({

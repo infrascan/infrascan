@@ -1,4 +1,5 @@
 import { test } from "tap";
+import * as z from "zod";
 import type {
   InformationalGraph,
   Node,
@@ -158,5 +159,21 @@ test("GraphTranslationSchema refuses what applyTranslations cannot apply", async
   t.match(
     problems(reduce({ id: "r", service: "s", glob: "a", flags: "i" })),
     /flags/,
+  );
+});
+
+test("GraphTranslationSchema publishes that a rule needs glob or regex", async (t) => {
+  const schema = z.toJSONSchema(GraphTranslationSchema, {
+    io: "input",
+  }) as unknown as {
+    oneOf: { properties: { rule: Record<string, unknown> } }[];
+  };
+  const { rule } = schema.oneOf[0].properties;
+  t.same(rule.oneOf, [{ required: ["glob"] }, { required: ["regex"] }]);
+  t.match(rule.description, /exactly one of glob or regex/);
+  t.equal(
+    rule.additionalProperties,
+    false,
+    "so a rule with both matches both branches, and fails oneOf",
   );
 });
