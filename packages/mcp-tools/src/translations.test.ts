@@ -37,12 +37,12 @@ function graph(): InformationalGraph {
   };
 }
 
-const collapseFunctions: GraphTranslation = {
-  type: "collapse",
+const reduceFunctions: GraphTranslation = {
+  type: "reduce",
   rule: { id: "functions", service: "lambda", glob: "fn-*" },
 };
-const collapseBuckets: GraphTranslation = {
-  type: "collapse",
+const reduceBuckets: GraphTranslation = {
+  type: "reduce",
   rule: { id: "buckets", service: "s3", regex: /^bucket-/ },
 };
 
@@ -64,7 +64,7 @@ test("applyTranslations collapses the nodes a rule matches, keeping their edges"
   const original = graph();
   const before = structuredClone(original);
 
-  const translated = await applyTranslations(original, [collapseFunctions]);
+  const translated = await applyTranslations(original, [reduceFunctions]);
 
   t.same(nodeIds(translated), [
     "account",
@@ -86,8 +86,8 @@ test("applyTranslations collapses the nodes a rule matches, keeping their edges"
 
 test("applyTranslations applies translations in order, each on the last one's result", async (t) => {
   const translated = await applyTranslations(graph(), [
-    collapseFunctions,
-    collapseBuckets,
+    reduceFunctions,
+    reduceBuckets,
   ]);
 
   t.same(nodeIds(translated), [

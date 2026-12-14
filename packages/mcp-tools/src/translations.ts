@@ -13,8 +13,8 @@ import createNodeReducer, {
  * The rule matches nodes of its service (their category) by id, by glob or by
  * regex, as @infrascan/node-reducer-plugin documents.
  */
-export interface CollapseTranslation {
-  type: "collapse";
+export interface ReduceTranslation {
+  type: "reduce";
   rule: ReducerRule;
 }
 
@@ -28,7 +28,7 @@ export interface CollapseTranslation {
  * Each kind of translation is one member of this union, told apart by `type`.
  * Adding a kind means adding a member and a case in applyTranslations.
  */
-export type GraphTranslation = CollapseTranslation;
+export type GraphTranslation = ReduceTranslation;
 
 /** A core Graph holding the informational graph's nodes and edges. */
 function toGraph(graph: InformationalGraph) {
@@ -54,7 +54,7 @@ export async function applyTranslations(
   const built = toGraph(graph);
   for (const translation of translations) {
     switch (translation.type) {
-      case "collapse":
+      case "reduce":
         // Each translation builds on the graph the ones before it left.
         await createNodeReducer([translation.rule]).handler(built);
         break;

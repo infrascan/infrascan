@@ -15,8 +15,8 @@ export {
 } from "./tools/state";
 export {
   applyTranslations,
-  type CollapseTranslation,
   type GraphTranslation,
+  type ReduceTranslation,
 } from "./translations";
 export type {
   GlobRule,

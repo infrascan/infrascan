@@ -88,14 +88,14 @@ Paged tools take `limit` and `cursor` and respond with `{ items, total, nextCurs
 
 `applyTranslations(graph, translations)` returns a copy of an informational graph with translations applied in order, each to the result of the ones before it. The given graph is left as it is.
 
-There is one kind of translation so far, `collapse`. It collapses the nodes an `@infrascan/node-reducer-plugin` rule matches into one node per parent, which keeps their edges:
+There is one kind of translation so far, `reduce`, named after the node reducer it runs. It collapses the nodes an `@infrascan/node-reducer-plugin` rule matches into one node per parent, which keeps their edges:
 
 ```ts
 import { applyTranslations } from "@infrascan/mcp-tools";
 
 const quieter = await applyTranslations(graph, [
   {
-    type: "collapse",
+    type: "reduce",
     rule: {
       id: "pr-previews",
       service: "lambda",
