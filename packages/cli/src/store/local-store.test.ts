@@ -140,6 +140,40 @@ t.test("environments are created once and checked on read", async (t) => {
   await t.rejects(store.readEnvironment("../etc"), /not a valid environment/);
 });
 
+t.test("views are read from an environment's views.json", async (t) => {
+  const views = [
+    {
+      name: "quiet",
+      translations: [
+        {
+          type: "reduce",
+          rule: { id: "fns", service: "lambda", glob: "fn-*" },
+        },
+      ],
+    },
+  ];
+  const root = t.testdir({
+    "store.json": JSON.stringify({ version: 1 }),
+    prod: { "views.json": JSON.stringify({ views }) },
+    staging: {},
+    broken: { "views.json": "{" },
+    invalid: { "views.json": JSON.stringify({ views: [{ name: "x" }] }) },
+  });
+  const store = new LocalStore(root);
+
+  t.same(await store.readViews("prod"), views);
+  t.same(await store.readViews("staging"), [], "no views.json, no views");
+  await t.rejects(
+    store.readViews("broken"),
+    /Could not read .*broken.views\.json/,
+  );
+  await t.rejects(
+    store.readViews("invalid"),
+    /invalid.views\.json is invalid:\n.*translations/s,
+  );
+  await t.rejects(store.readViews("../etc"), /not a valid environment/);
+});
+
 t.test(
   "an environment.json naming another environment is refused",
   async (t) => {
