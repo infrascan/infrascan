@@ -1560,6 +1560,9 @@ importers:
       '@infrascan/informational-serializer':
         specifier: workspace:^
         version: link:../informational-serializer
+      '@infrascan/node-reducer-plugin':
+        specifier: workspace:^
+        version: link:../../plugins/node-reducer
       '@infrascan/shared-types':
         specifier: workspace:^
         version: link:../shared-types
