@@ -12,6 +12,6 @@ export const graphInput = {
     .max(256)
     .optional()
     .describe(
-      "The id of the graph to query, from list_graphs, e.g. prod-20261205143012. Omit it only when there is a single graph.",
+      "The id of the graph to query, from list_graphs, e.g. prod-20261205143012. Omit it only when there is a single snapshot.",
     ),
 };

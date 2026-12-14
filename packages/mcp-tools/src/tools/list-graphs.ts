@@ -2,13 +2,23 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { GraphRef, GraphStore } from "../store";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 
-/** By environment, then latest first: an environment's latest snapshot has its largest id. */
+const snapshotOf = (ref: GraphRef) => ref.view?.snapshot ?? ref.id;
+
+/**
+ * By environment, then latest snapshot first (an environment's latest
+ * snapshot has its largest id), each followed by its views. A view's id sorts
+ * after its snapshot's, but listing the snapshot first keeps it the default.
+ */
 function byEnvironmentThenLatest(a: GraphRef, b: GraphRef): number {
   if (a.environment !== b.environment) {
     return a.environment < b.environment ? -1 : 1;
   }
+  if (snapshotOf(a) !== snapshotOf(b)) {
+    return snapshotOf(a) < snapshotOf(b) ? 1 : -1;
+  }
+  if ((a.view == null) !== (b.view == null)) return a.view == null ? -1 : 1;
   if (a.id === b.id) return 0;
-  return a.id < b.id ? 1 : -1;
+  return a.id < b.id ? -1 : 1;
 }
 
 /**
@@ -21,7 +31,7 @@ export function registerListGraphs(server: McpServer, store: GraphStore) {
     {
       title: "List infrastructure graphs",
       description:
-        "Lists the scanned graphs of the user's cloud infrastructure. Call it first: every other tool takes one of these ids as its graph argument. Each graph is a point-in-time snapshot of one environment (e.g. prod or staging), with the time its scan started and completed and the accounts and regions it covers. Responds with { graphs }, grouped by environment with the latest snapshot first. Pass the latest id of an environment unless the user asks about an earlier scan; to compare environments or scans, call the same tool with each id.",
+        "Lists the scanned graphs of the user's cloud infrastructure. Call it first: every other tool takes one of these ids as its graph argument. Each graph is a point-in-time snapshot of one environment (e.g. prod or staging), with the time its scan started and completed and the accounts and regions it covers. Responds with { graphs }, grouped by environment with the latest snapshot first. Pass the latest snapshot's id unless the user asks about an earlier scan; to compare environments or scans, call the same tool with each id. A graph with a view field is a view of the snapshot it names: the same scan with translations applied, such as collapsing many similar resources into one node. Use a view when the user asks for it or the snapshot is too noisy; use the snapshot for exact detail on every resource.",
       inputSchema: {},
       annotations: READ_ONLY_ANNOTATIONS,
     },

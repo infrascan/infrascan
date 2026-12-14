@@ -10,6 +10,7 @@ import { createInfrascanMcpServer } from "./server";
 import { SERVER_INSTRUCTIONS } from "./instructions";
 import type { GraphRef, GraphStore } from "./store";
 import { makeNode, makeStore } from "./tools/test-helpers";
+import { withViews } from "./views";
 
 async function connect(store: GraphStore) {
   const [clientTransport, serverTransport] =
@@ -129,6 +130,56 @@ t.test("list_graphs lists by environment, latest first", async (t) => {
     scans,
   });
 });
+
+t.test(
+  "a view is listed after its snapshot and read through the graph argument",
+  async (t) => {
+    const store = withViews(
+      makeStore([
+        {
+          ref: { id: "prod-20261205143012" },
+          graph: graphOf("pr-1-api", "pr-2-api", "orders-api"),
+        },
+      ]),
+      async () => [
+        {
+          name: "no-previews",
+          translations: [
+            {
+              type: "reduce",
+              rule: { id: "previews", service: "compute", glob: "arn:pr-*" },
+            },
+          ],
+        },
+      ],
+    );
+    const client = await connect(store);
+    t.teardown(() => client.close());
+
+    const { graphs } = JSON.parse(text(await call(client, "list_graphs"))) as {
+      graphs: GraphRef[];
+    };
+    t.equal(graphs.length, 2);
+    t.equal(graphs[0].id, "prod-20261205143012", "the snapshot comes first");
+    t.match(graphs[1], {
+      id: /^prod-20261205143012~no-previews-/,
+      view: { name: "no-previews", snapshot: "prod-20261205143012" },
+    });
+
+    const ids = async (args: Record<string, unknown>) =>
+      (
+        JSON.parse(text(await call(client, "search_infrastructure", args))) as {
+          items: { id: string }[];
+        }
+      ).items.map((item) => item.id);
+    t.same(await ids({ graph: graphs[1].id }), ["arn:orders-api", "previews"]);
+    t.same(
+      await ids({}),
+      ["arn:pr-1-api", "arn:pr-2-api", "arn:orders-api"],
+      "with no graph argument, the only snapshot is read",
+    );
+  },
+);
 
 t.test("list_graphs says when there are no graphs", async (t) => {
   const client = await connect(makeStore([]));
