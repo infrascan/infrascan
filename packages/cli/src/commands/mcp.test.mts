@@ -232,12 +232,18 @@ test("mcp serves the views in an environment's views.json", async (t) => {
   t.match(JSON.parse(saved.text), { id: "prod-20261205143012~quiet@v3" });
   t.equal((await viewOf())?.id, "prod-20261205143012~quiet@v3");
   const file = JSON.parse(readFileSync(viewsFile, "utf8")) as {
-    views: { description: string; version: number }[];
+    views: { description: string; version: number; lastRendered?: unknown }[];
   };
   t.match(
     file.views,
-    [{ description: "prod with every service collapsed", version: 3 }],
-    "overwrite_view replaces the view in views.json",
+    [
+      {
+        description: "prod with every service collapsed",
+        version: 3,
+        lastRendered: { version: 3, snapshot: "prod-20261205143012" },
+      },
+    ],
+    "overwrite_view replaces the view in views.json, and records its snapshot",
   );
 
   writeFileSync(viewsFile, JSON.stringify({ views: [{ name: "Bad" }] }));

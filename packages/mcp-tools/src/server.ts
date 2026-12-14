@@ -4,7 +4,7 @@ import { createStateResolver, type GraphStore } from "./store";
 import { registerTools } from "./tools/index";
 import { registerListGraphs } from "./tools/list-graphs";
 import { registerPreviewView, registerSaveViews } from "./tools/view-tools";
-import { withViews, type ViewStore } from "./views";
+import { serialisedUpdates, withViews, type ViewStore } from "./views";
 
 export interface InfrascanMcpServerOptions {
   /**
@@ -58,11 +58,12 @@ export function createInfrascanMcpServer(
     return server;
   }
 
+  const update = serialisedUpdates(options.views);
   const viewed = withViews(store, options.views);
   const resolveState = createStateResolver(viewed);
   registerListGraphs(server, viewed);
   registerTools(server, resolveState);
-  registerPreviewView(server, viewed, resolveState, options.views);
-  registerSaveViews(server, viewed, resolveState, options.views);
+  registerPreviewView(server, viewed, resolveState, options.views, update);
+  registerSaveViews(server, viewed, resolveState, update);
   return server;
 }
