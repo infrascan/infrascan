@@ -195,6 +195,16 @@ test("mcp serves the views in an environment's views.json", async (t) => {
   );
   t.same(await idsIn("prod-20261205143012"), ["arn:api", "arn:worker"]);
 
+  const preview = JSON.parse(
+    (
+      await callText(client, "preview_view", {
+        environment: "prod",
+        view: "quiet",
+      })
+    ).text,
+  ) as { nodes: { before: number; after: number } };
+  t.same(preview.nodes, { before: 2, after: 1 }, "preview_view reads it too");
+
   writeViews(2, "arn:api");
   const changed = await viewOf();
   t.equal(

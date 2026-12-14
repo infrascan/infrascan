@@ -3,7 +3,7 @@ import {
   CommandLineStringParameter,
 } from "@rushstack/ts-command-line";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { createInfrascanMcpServer, withViews } from "@infrascan/mcp-tools";
+import { createInfrascanMcpServer } from "@infrascan/mcp-tools";
 import { DEFAULT_STORE_LABEL } from "../store/local-store";
 import { defineStoreParameter, openStore } from "./store-option";
 
@@ -35,9 +35,9 @@ export default class McpCmd extends CommandLineAction {
     // a message naming it, which the command line parser prints to stderr.
     const store = await openStore(this.#store);
     // stdout carries the protocol from here on: nothing else may print to it.
-    const server = createInfrascanMcpServer(
-      withViews(store, (environment) => store.readViews(environment)),
-    );
+    const server = createInfrascanMcpServer(store, {
+      views: { read: (environment) => store.readViews(environment) },
+    });
     await server.connect(new StdioServerTransport());
   }
 }

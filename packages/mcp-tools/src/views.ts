@@ -30,8 +30,15 @@ export const ViewSchema = z.strictObject({
 
 export type View = z.infer<typeof ViewSchema>;
 
-/** The views of an environment; throws, with a message for the model, when they cannot be read. */
-export type LoadViews = (environment: string) => Promise<View[]>;
+/**
+ * ViewStore
+ *
+ * Where each environment's views are kept.
+ */
+export interface ViewStore {
+  /** The environment's views, none when it has none. Throws, with a message for the model, when they cannot be read. */
+  read(environment: string): Promise<View[]>;
+}
 
 /** Joins a view's snapshot id and name in its graph id. Snapshot ids never contain it. */
 const VIEW_SEPARATOR = "~";
@@ -46,7 +53,7 @@ function viewId(snapshot: string, view: View): string {
 }
 
 /** Each environment's latest snapshot: snapshot ids sort by their scan's start time. */
-function latestOfEachEnvironment(refs: GraphRef[]): GraphRef[] {
+export function latestOfEachEnvironment(refs: GraphRef[]): GraphRef[] {
   const latest = new Map<string, GraphRef>();
   for (const ref of refs) {
     const current = latest.get(ref.environment);
@@ -66,12 +73,12 @@ function latestOfEachEnvironment(refs: GraphRef[]): GraphRef[] {
  * `graph` argument. A view's graph is built when it is first read, by
  * applying its translations to the snapshot's graph.
  */
-export function withViews(store: GraphStore, loadViews: LoadViews): GraphStore {
+export function withViews(store: GraphStore, views: ViewStore): GraphStore {
   async function listViews() {
     const snapshots = await store.list();
-    const views = await Promise.all(
+    const listed = await Promise.all(
       latestOfEachEnvironment(snapshots).map(async (snapshot) => {
-        const environmentViews = await loadViews(snapshot.environment);
+        const environmentViews = await views.read(snapshot.environment);
         return environmentViews.map((view) => ({
           view,
           ref: {
@@ -87,20 +94,19 @@ export function withViews(store: GraphStore, loadViews: LoadViews): GraphStore {
         }));
       }),
     );
-    return { snapshots, views: views.flat() };
+    return { snapshots, views: listed.flat() };
   }
 
   return {
     async list() {
-      const { snapshots, views } = await listViews();
-      return [...snapshots, ...views.map(({ ref }) => ref)];
+      const listed = await listViews();
+      return [...listed.snapshots, ...listed.views.map(({ ref }) => ref)];
     },
 
     async get(id): Promise<InformationalGraph | undefined> {
       const isView = id.includes(VIEW_SEPARATOR);
       if (!isView) return store.get(id);
-      const { views } = await listViews();
-      const found = views.find(({ ref }) => ref.id === id);
+      const found = (await listViews()).views.find(({ ref }) => ref.id === id);
       if (found == null) return undefined;
       const graph = await store.get(found.ref.view.snapshot);
       if (graph == null) return undefined;
