@@ -144,6 +144,8 @@ t.test(
       async () => [
         {
           name: "no-previews",
+          description: "prod without PR previews",
+          version: 1,
           translations: [
             {
               type: "reduce",
@@ -162,8 +164,13 @@ t.test(
     t.equal(graphs.length, 2);
     t.equal(graphs[0].id, "prod-20261205143012", "the snapshot comes first");
     t.match(graphs[1], {
-      id: /^prod-20261205143012~no-previews-/,
-      view: { name: "no-previews", snapshot: "prod-20261205143012" },
+      id: "prod-20261205143012~no-previews@v1",
+      view: {
+        name: "no-previews",
+        version: 1,
+        description: "prod without PR previews",
+        snapshot: "prod-20261205143012",
+      },
     });
 
     const ids = async (args: Record<string, unknown>) =>

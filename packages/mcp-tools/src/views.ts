@@ -1,19 +1,34 @@
-import { createHash } from "node:crypto";
 import type { InformationalGraph } from "@infrascan/informational-serializer";
+import * as z from "zod";
 import type { GraphRef, GraphStore } from "./store";
-import { applyTranslations, type GraphTranslation } from "./translations";
+import {
+  applyTranslations,
+  GraphTranslationSchema,
+  NameSchema,
+} from "./translations";
 
 /**
- * View
+ * ViewSchema
  *
- * A named list of translations, such as collapsing noisy nodes, that an
- * environment's latest snapshot is seen through.
+ * Validates a view as it is stored: a named list of translations, such as
+ * collapsing noisy nodes, that an environment's latest snapshot is seen
+ * through. A view keeps no history: changing it replaces it, or saves the
+ * change as a new view.
  */
-export interface View {
+export const ViewSchema = z.strictObject({
   /** Unique within its environment, and part of the view's graph id, e.g. no-pr-previews. */
-  name: string;
-  translations: GraphTranslation[];
-}
+  name: NameSchema,
+  /** What the view shows, in the user's terms. */
+  description: z.string(),
+  /**
+   * Counts the view's changes, starting at 1, and is part of its graph id,
+   * so a changed view gets a new id. Raise it with every change.
+   */
+  version: z.number().int().min(1),
+  translations: z.array(GraphTranslationSchema),
+});
+
+export type View = z.infer<typeof ViewSchema>;
 
 /** The views of an environment; throws, with a message for the model, when they cannot be read. */
 export type LoadViews = (environment: string) => Promise<View[]>;
@@ -22,16 +37,12 @@ export type LoadViews = (environment: string) => Promise<View[]>;
 const VIEW_SEPARATOR = "~";
 
 /**
- * A view's graph id: `<snapshot id>~<name>-<hash>`. The hash covers the
- * translations, so a changed view gets a new id. Graph ids must name
- * contents that never change, as createStateResolver caches each by id.
+ * A view's graph id: `<snapshot id>~<name>@v<version>`. Graph ids must name
+ * contents that never change, as createStateResolver caches each by id, and
+ * a view's contents change only with its snapshot or its version.
  */
 function viewId(snapshot: string, view: View): string {
-  const hash = createHash("sha256")
-    .update(JSON.stringify(view.translations))
-    .digest("hex")
-    .slice(0, 8);
-  return `${snapshot}${VIEW_SEPARATOR}${view.name}-${hash}`;
+  return `${snapshot}${VIEW_SEPARATOR}${view.name}@v${view.version}`;
 }
 
 /** Each environment's latest snapshot: snapshot ids sort by their scan's start time. */
@@ -51,9 +62,9 @@ function latestOfEachEnvironment(refs: GraphRef[]): GraphRef[] {
  *
  * A GraphStore serving `store`'s snapshots and, for each environment, its
  * views of the latest snapshot. Each view is listed as a graph of its own,
- * with a `view` field naming it and its snapshot, so every tool reads it
- * through its `graph` argument. A view's graph is built when it is first
- * read, by applying its translations to the snapshot's graph.
+ * with a `view` field describing it, so every tool reads it through its
+ * `graph` argument. A view's graph is built when it is first read, by
+ * applying its translations to the snapshot's graph.
  */
 export function withViews(store: GraphStore, loadViews: LoadViews): GraphStore {
   async function listViews() {
@@ -66,7 +77,12 @@ export function withViews(store: GraphStore, loadViews: LoadViews): GraphStore {
           ref: {
             ...snapshot,
             id: viewId(snapshot.id, view),
-            view: { name: view.name, snapshot: snapshot.id },
+            view: {
+              name: view.name,
+              version: view.version,
+              description: view.description,
+              snapshot: snapshot.id,
+            },
           },
         }));
       }),

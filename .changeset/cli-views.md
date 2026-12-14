@@ -9,6 +9,8 @@ Serve views with `infrascan mcp`. A `views.json` in an environment's folder in t
   "views": [
     {
       "name": "no-pr-previews",
+      "description": "prod without per-PR preview stacks",
+      "version": 1,
       "translations": [
         {
           "type": "reduce",

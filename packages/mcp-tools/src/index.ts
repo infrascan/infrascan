@@ -13,7 +13,7 @@ export {
   type ResolveState,
   type ScanState,
 } from "./tools/state";
-export { withViews, type LoadViews, type View } from "./views";
+export { ViewSchema, withViews, type LoadViews, type View } from "./views";
 export {
   applyTranslations,
   GraphTranslationSchema,

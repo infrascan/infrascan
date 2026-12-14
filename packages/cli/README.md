@@ -223,6 +223,8 @@ A view is an environment's latest snapshot with noise removed, such as hundreds 
   "views": [
     {
       "name": "no-pr-previews",
+      "description": "prod without per-PR preview stacks",
+      "version": 1,
       "translations": [
         {
           "type": "reduce",
@@ -238,6 +240,6 @@ A view is an environment's latest snapshot with noise removed, such as hundreds 
 }
 ```
 
-Each `reduce` translation collapses the nodes its rule matches, under each parent, into one node that keeps their edges and counts them. A rule matches nodes whose category is `service` by id, with either a `glob` or a `regex`. A glob `*` does not match across a `/`, so give each `/`-separated part of an ARN its own pattern, or use a regex. View names and rule ids use lowercase letters, digits and hyphens.
+Each `reduce` translation collapses the nodes its rule matches, under each parent, into one node that keeps their edges and counts them. A rule matches nodes whose category is `service` by id, with either a `glob` or a `regex`. A glob `*` does not match across a `/`, so give each `/`-separated part of an ARN its own pattern, or use a regex. View names and rule ids use lowercase letters, digits and hyphens. A view's `version` counts its changes: raise it with each one, as it is part of the view's id.
 
-`list_graphs` lists each view after its snapshot, with a `view` field, and every tool reads it through its `graph` argument. An AI assistant that can edit files, such as Claude Code, can write `views.json` itself: the server reads it on every call, so changes are served without a restart, and an invalid file is reported to the assistant with every problem, so it can fix it. To check what a rule matches before writing it, the assistant can use the `id` filter of `search_infrastructure`.
+`list_graphs` lists each view after its snapshot, with an id such as `prod-20261205143012~no-pr-previews@v1` and a `view` field, and every tool reads it through its `graph` argument. An AI assistant that can edit files, such as Claude Code, can write `views.json` itself: the server reads it on every call, so changes are served without a restart, and an invalid file is reported to the assistant with every problem, so it can fix it. To check what a rule matches before writing it, the assistant can use the `id` filter of `search_infrastructure`.

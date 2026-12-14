@@ -27,7 +27,13 @@ interface GraphRef {
   startedAt: string; // ISO 8601, UTC
   completedAt: string; // ISO 8601, UTC
   scans: ScanMetadata[]; // accounts and regions scanned
-  view?: { name: string; snapshot: string }; // set on views, see below
+  // set on views, see below
+  view?: {
+    name: string;
+    version: number; // counts the view's changes
+    description: string;
+    snapshot: string;
+  };
 }
 ```
 
@@ -43,6 +49,8 @@ import { withViews } from "@infrascan/mcp-tools";
 const viewed = withViews(store, async (environment) => [
   {
     name: "no-pr-previews",
+    description: "prod without per-PR preview stacks",
+    version: 1,
     translations: [
       {
         type: "reduce",
@@ -57,7 +65,7 @@ const viewed = withViews(store, async (environment) => [
 ]);
 ```
 
-Each view is listed after its snapshot as a graph of its own, with the id `<snapshot id>~<name>-<hash>` and a `view` field naming it and its snapshot, so every tool reads it through its `graph` argument. The hash covers the translations, so a changed view gets a new id, and snapshot ids must not contain `~`. With no `graph` argument, tools still read the only snapshot. An error loading views reaches the model as a tool error, so it can fix the views it wrote.
+A view keeps no history: its `version` counts its changes, and is raised with each one. `ViewSchema` (zod) validates a view as it is stored. Each view is listed after its snapshot as a graph of its own, with the id `<snapshot id>~<name>@v<version>`, e.g. `prod-20261205143012~no-pr-previews@v1`, and a `view` field describing it, so every tool reads it through its `graph` argument. A new version or a new snapshot gives the view a new id, as graph ids must name contents that never change, and snapshot ids must not contain `~`. With no `graph` argument, tools still read the only snapshot. An error loading views reaches the model as a tool error, so it can fix the views it wrote.
 
 ## Usage
 
