@@ -1,4 +1,6 @@
 import t from "tap";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type {
   InformationalGraph,
@@ -7,7 +9,7 @@ import type {
 import { createStateResolver } from "../store";
 import { withViews, type View, type ViewStore } from "../views";
 import { callTool, callToolResult, makeStore } from "./test-helpers";
-import { registerPreviewView } from "./view-tools";
+import { registerPreviewView, registerSaveViews } from "./view-tools";
 
 function node(id: string, category: string, parent?: string): Node {
   return {
@@ -38,8 +40,20 @@ const quiet: View = {
   translations: [reduce("previews", "pr-*")],
 };
 
-/** A server with preview_view over prod's two snapshots and staging's one. */
-function server(views: ViewStore = { read: async () => [quiet] }) {
+/** A ViewStore in memory, with prod's views to start with. */
+function memoryViews(...prod: View[]) {
+  const stored = new Map<string, View[]>([["prod", prod]]);
+  return {
+    stored,
+    read: async (environment: string) => stored.get(environment) ?? [],
+    write: async (environment: string, views: View[]) => {
+      stored.set(environment, views);
+    },
+  };
+}
+
+/** A server with the view tools over prod's two snapshots and staging's one. */
+function server(views: ViewStore = memoryViews(quiet)) {
   const store = withViews(
     makeStore([
       { ref: { id: "prod-20261201000000" }, graph: graph("pr-1") },
@@ -52,7 +66,9 @@ function server(views: ViewStore = { read: async () => [quiet] }) {
     views,
   );
   const mcp = new McpServer({ name: "test", version: "1.0.0" });
-  registerPreviewView(mcp, store, createStateResolver(store), views);
+  const resolveState = createStateResolver(store);
+  registerPreviewView(mcp, store, resolveState, views);
+  registerSaveViews(mcp, store, resolveState, views);
   return mcp;
 }
 
@@ -122,10 +138,7 @@ t.test("preview_view tells the model what to fix", async (t) => {
     /prod has no view named loud. Its views are: quiet/,
   );
   t.match(
-    await errorOf(
-      { environment: "prod", view: "loud" },
-      { read: async () => [] },
-    ),
+    await errorOf({ environment: "prod", view: "loud" }, memoryViews()),
     /Its views are: none yet/,
   );
   t.match(
@@ -141,3 +154,105 @@ t.test("preview_view tells the model what to fix", async (t) => {
     "an invalid translation is refused with the schema's message",
   );
 });
+
+t.test(
+  "fork_view saves a new view, leaving the others as they are",
+  async (t) => {
+    const views = memoryViews(quiet);
+    const saved = await callTool(server(views), "fork_view", {
+      environment: "prod",
+      name: "loud",
+      description: "prod with its functions collapsed",
+      translations: [reduce("functions", "*")],
+    });
+    t.match(saved, {
+      id: "prod-20261205000000~loud@v1",
+      version: 1,
+      nodes: { before: 4, after: 2 },
+      rules: [{ rule: "functions", collapsed: 3 }],
+    });
+    t.same(views.stored.get("prod"), [
+      quiet,
+      {
+        name: "loud",
+        description: "prod with its functions collapsed",
+        translations: [reduce("functions", "*")],
+        version: 1,
+      },
+    ]);
+  },
+);
+
+t.test(
+  "overwrite_view replaces a saved view at its next version",
+  async (t) => {
+    const views = memoryViews(quiet);
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await server(views).connect(serverTransport);
+    await client.connect(clientTransport);
+    t.teardown(() => client.close());
+    const overwrite = async (description: string) => {
+      const result = await client.callTool({
+        name: "overwrite_view",
+        arguments: {
+          environment: "prod",
+          name: "quiet",
+          description,
+          translations: [reduce("functions", "*")],
+        },
+      });
+      const [block] = result.content as { text: string }[];
+      return JSON.parse(block.text) as unknown;
+    };
+
+    // Saved at once, neither save loses the other's change.
+    const [second, third] = await Promise.all([
+      overwrite("second"),
+      overwrite("third"),
+    ]);
+    t.match(second, { id: "prod-20261205000000~quiet@v2", version: 2 });
+    t.match(third, { id: "prod-20261205000000~quiet@v3", version: 3 });
+    t.same(views.stored.get("prod"), [
+      {
+        name: "quiet",
+        description: "third",
+        translations: [reduce("functions", "*")],
+        version: 3,
+      },
+    ]);
+  },
+);
+
+t.test(
+  "fork_view and overwrite_view save nothing for the wrong name",
+  async (t) => {
+    const views = memoryViews(quiet);
+    const errorOf = async (tool: string, args: Record<string, unknown>) => {
+      const result = await callToolResult(server(views), tool, {
+        environment: "prod",
+        description: "d",
+        translations: [reduce("functions", "*")],
+        ...args,
+      });
+      t.equal(result.isError, true);
+      return result.content[0].type === "text" ? result.content[0].text : "";
+    };
+
+    t.match(
+      await errorOf("fork_view", { name: "quiet" }),
+      /already a view named quiet. Ask the user whether to replace it \(overwrite_view\) or keep it and save the change under a new name \(fork_view\)/,
+    );
+    t.match(
+      await errorOf("overwrite_view", { name: "loud" }),
+      /no view named loud to overwrite. The views are: quiet. To save a new view, use fork_view/,
+    );
+    t.match(
+      await errorOf("overwrite_view", { environment: "dev", name: "quiet" }),
+      /No environment named dev/,
+    );
+    t.same(views.stored.get("prod"), [quiet]);
+    t.notOk(views.stored.has("dev"));
+  },
+);

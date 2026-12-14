@@ -216,7 +216,7 @@ The server reads the store on every call, so new scans are served without restar
 
 #### Views
 
-A view is an environment's latest snapshot with noise removed, such as hundreds of similar resources collapsed into one node. Views are defined in a `views.json` in the environment's folder in the store, e.g. `~/.infrascan/store/prod/views.json`:
+A view is an environment's latest snapshot with noise removed, such as hundreds of similar resources collapsed into one node. Describe the view you want to your AI assistant, such as which resources are noise, and it writes the view with `infrascan mcp`'s `preview_view`, `fork_view` and `overwrite_view` tools. Views are kept in a `views.json` in the environment's folder in the store, e.g. `~/.infrascan/store/prod/views.json`:
 
 ```json
 {
@@ -242,4 +242,4 @@ A view is an environment's latest snapshot with noise removed, such as hundreds 
 
 Each `reduce` translation collapses the nodes its rule matches, under each parent, into one node that keeps their edges and counts them. A rule matches nodes whose category is `service` by id, with either a `glob` or a `regex`. A glob `*` does not match across a `/`, so give each `/`-separated part of an ARN its own pattern, or use a regex. View names and rule ids use lowercase letters, digits and hyphens. A view's `version` counts its changes: raise it with each one, as it is part of the view's id.
 
-`list_graphs` lists each view after its snapshot, with an id such as `prod-20261205143012~no-pr-previews@v1` and a `view` field, and every tool reads it through its `graph` argument. An AI assistant that can edit files, such as Claude Code, can write `views.json` itself: the server reads it on every call, so changes are served without a restart, and an invalid file is reported to the assistant with every problem, so it can fix it. To check what a rule does before writing it, the assistant can try it with `preview_view`, which reports the nodes each rule collapsed and warns about rules that collapsed nothing, or check what it matches with the `id` filter of `search_infrastructure`.
+`list_graphs` lists each view after its snapshot, with an id such as `prod-20261205143012~no-pr-previews@v1` and a `view` field, and every tool reads it through its `graph` argument. The assistant tries rules with `preview_view`, which reports the nodes each rule collapsed and warns about rules that collapsed nothing, then saves them with `fork_view`. Views keep no history, so when you change a view the assistant asks whether to replace it (`overwrite_view`) or keep it and save the change as a new view beside it (`fork_view`). Saving writes only `views.json`, never your cloud resources. The server reads `views.json` on every call, so you can also edit it by hand without a restart, and an invalid file is reported to the assistant with every problem.

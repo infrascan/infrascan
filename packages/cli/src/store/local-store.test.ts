@@ -176,6 +176,32 @@ t.test("views are read from an environment's views.json", async (t) => {
   await t.rejects(store.readViews("../etc"), /not a valid environment/);
 });
 
+t.test("views are written to an environment's views.json", async (t) => {
+  const root = t.testdir({
+    "store.json": JSON.stringify({ version: 1 }),
+    prod: { "views.json": JSON.stringify({ views: [] }) },
+  });
+  const store = new LocalStore(root);
+  const views = [
+    {
+      name: "quiet",
+      description: "functions collapsed",
+      version: 1,
+      translations: [
+        {
+          type: "reduce" as const,
+          rule: { id: "fns", service: "lambda", glob: "fn-*" },
+        },
+      ],
+    },
+  ];
+
+  await store.writeViews("prod", views);
+  t.same(await store.readViews("prod"), views);
+  t.same(readdirSync(join(root, "prod")), ["views.json"], "no file left over");
+  await t.rejects(store.writeViews("../etc", views), /not a valid environment/);
+});
+
 t.test(
   "an environment.json naming another environment is refused",
   async (t) => {

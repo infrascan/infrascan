@@ -2,7 +2,7 @@ export {
   createInfrascanMcpServer,
   type InfrascanMcpServerOptions,
 } from "./server";
-export { SERVER_INSTRUCTIONS } from "./instructions";
+export { SERVER_INSTRUCTIONS, VIEW_INSTRUCTIONS } from "./instructions";
 export {
   createStateResolver,
   GraphResolutionError,
@@ -11,13 +11,21 @@ export {
 } from "./store";
 export { registerTools } from "./tools/index";
 export { registerListGraphs } from "./tools/list-graphs";
-export { registerPreviewView } from "./tools/view-tools";
+export { registerPreviewView, registerSaveViews } from "./tools/view-tools";
 export {
   buildScanState,
   type ResolveState,
   type ScanState,
 } from "./tools/state";
-export { ViewSchema, withViews, type View, type ViewStore } from "./views";
+export {
+  saveView,
+  ViewSchema,
+  withViews,
+  type SaveMode,
+  type View,
+  type ViewChange,
+  type ViewStore,
+} from "./views";
 export {
   applyTranslations,
   GraphTranslationSchema,

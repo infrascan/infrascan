@@ -1,16 +1,16 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { SERVER_INSTRUCTIONS } from "./instructions";
+import { SERVER_INSTRUCTIONS, VIEW_INSTRUCTIONS } from "./instructions";
 import { createStateResolver, type GraphStore } from "./store";
 import { registerTools } from "./tools/index";
 import { registerListGraphs } from "./tools/list-graphs";
-import { registerPreviewView } from "./tools/view-tools";
+import { registerPreviewView, registerSaveViews } from "./tools/view-tools";
 import { withViews, type ViewStore } from "./views";
 
 export interface InfrascanMcpServerOptions {
   /**
    * Where each environment's views are kept. With it, the server serves the
-   * views of each environment's latest snapshot, and preview_view lets the
-   * model try translations for them.
+   * views of each environment's latest snapshot, and lets the model write
+   * them with preview_view, fork_view and overwrite_view.
    */
   views?: ViewStore;
 }
@@ -29,7 +29,7 @@ export interface InfrascanMcpServerOptions {
  * serve several sessions.
  *
  * With `options.views`, it also serves each environment's views, and lets the
- * model try translations for them with preview_view.
+ * model write them with preview_view, fork_view and overwrite_view.
  *
  * To offer the tools on any other MCP server, under its own name and next to
  * its own tools, call registerTools and registerListGraphs instead.
@@ -44,7 +44,12 @@ export function createInfrascanMcpServer(
       title: "Infrascan",
       version: "1.0.0",
     },
-    { instructions: SERVER_INSTRUCTIONS },
+    {
+      instructions:
+        options.views == null
+          ? SERVER_INSTRUCTIONS
+          : `${SERVER_INSTRUCTIONS}\n\n${VIEW_INSTRUCTIONS}`,
+    },
   );
 
   if (options.views == null) {
@@ -58,5 +63,6 @@ export function createInfrascanMcpServer(
   registerListGraphs(server, viewed);
   registerTools(server, resolveState);
   registerPreviewView(server, viewed, resolveState, options.views);
+  registerSaveViews(server, viewed, resolveState, options.views);
   return server;
 }

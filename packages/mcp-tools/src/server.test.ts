@@ -10,7 +10,7 @@ import {
   createInfrascanMcpServer,
   type InfrascanMcpServerOptions,
 } from "./server";
-import { SERVER_INSTRUCTIONS } from "./instructions";
+import { SERVER_INSTRUCTIONS, VIEW_INSTRUCTIONS } from "./instructions";
 import type { GraphRef, GraphStore } from "./store";
 import type { ViewStore } from "./views";
 import { makeNode, makeStore } from "./tools/test-helpers";
@@ -157,9 +157,33 @@ t.test(
           ],
         },
       ],
+      write: async () => {},
     };
     const client = await connect(store, { views });
     t.teardown(() => client.close());
+
+    t.equal(
+      client.getInstructions(),
+      `${SERVER_INSTRUCTIONS}\n\n${VIEW_INSTRUCTIONS}`,
+      "the instructions say how to write views",
+    );
+    const { tools } = await client.listTools();
+    ["preview_view", "fork_view", "overwrite_view"].forEach((name) => {
+      t.ok(tools.some((tool) => tool.name === name));
+      t.match(VIEW_INSTRUCTIONS, name);
+    });
+    const annotationsOf = (name: string) =>
+      tools.find((tool) => tool.name === name)?.annotations;
+    t.match(
+      annotationsOf("fork_view"),
+      { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      "fork_view only adds a view",
+    );
+    t.match(
+      annotationsOf("overwrite_view"),
+      { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+      "overwrite_view replaces one",
+    );
 
     const { graphs } = JSON.parse(text(await call(client, "list_graphs"))) as {
       graphs: GraphRef[];
