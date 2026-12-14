@@ -142,6 +142,68 @@ test("mcp serves the default store, and scans written after startup", async (t) 
   );
 });
 
+test("mcp serves the views in an environment's views.json", async (t) => {
+  const store = t.testdir(storeFixture);
+  const viewsFile = join(store, "prod", "views.json");
+  const writeViews = (glob: string) =>
+    writeFileSync(
+      viewsFile,
+      JSON.stringify({
+        views: [
+          {
+            name: "quiet",
+            translations: [
+              {
+                type: "reduce",
+                rule: { id: "services", service: "compute", glob },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+  writeViews("arn:*");
+  const client = await serve(t, ["--store", store]);
+
+  const viewOf = async () => {
+    const { graphs } = JSON.parse(
+      (await callText(client, "list_graphs")).text,
+    ) as { graphs: { id: string; view?: { name: string } }[] };
+    return graphs.find((graph) => graph.view != null);
+  };
+  const idsIn = async (graph: string) =>
+    (
+      JSON.parse(
+        (await callText(client, "search_infrastructure", { graph })).text,
+      ) as {
+        items: { id: string }[];
+      }
+    ).items.map((item) => item.id);
+
+  const view = await viewOf();
+  t.match(view, { id: /^prod-20261205143012~quiet-/, view: { name: "quiet" } });
+  t.same(
+    await idsIn(view!.id),
+    ["services"],
+    "the view collapses the snapshot",
+  );
+  t.same(await idsIn("prod-20261205143012"), ["arn:api", "arn:worker"]);
+
+  writeViews("arn:api");
+  const changed = await viewOf();
+  t.not(changed?.id, view?.id, "a changed view is served without a restart");
+  t.same(
+    await idsIn(changed!.id),
+    ["arn:api", "arn:worker"],
+    "a rule matching one node leaves it alone",
+  );
+
+  writeFileSync(viewsFile, JSON.stringify({ views: [{ name: "Bad" }] }));
+  const invalid = await callText(client, "list_graphs");
+  t.equal(invalid.isError, true);
+  t.match(invalid.text, /views\.json is invalid/, "the model sees what to fix");
+});
+
 test("mcp exits with status 1 and a message on stderr for a bad store", async (t) => {
   const dir = t.testdir({
     home: { "notes.txt": "" },

@@ -213,3 +213,31 @@ Or in an MCP client's JSON config:
 To serve a store somewhere else, add `--store` with its absolute path: `mcp --store /srv/infrascan`. A `--store` path that doesn't exist, or a directory that isn't an Infrascan store, stops the server at startup with an error. A missing default store is served as an empty one.
 
 The server reads the store on every call, so new scans are served without restarting it. Its `list_graphs` tool lists each snapshot's id, environment, scan times, and accounts and regions, and every other tool takes a snapshot id as its `graph` argument, which can be left out while the store holds a single snapshot.
+
+#### Views
+
+A view is an environment's latest snapshot with noise removed, such as hundreds of similar resources collapsed into one node. Views are defined in a `views.json` in the environment's folder in the store, e.g. `~/.infrascan/store/prod/views.json`:
+
+```json
+{
+  "views": [
+    {
+      "name": "no-pr-previews",
+      "translations": [
+        {
+          "type": "reduce",
+          "rule": {
+            "id": "pr-previews",
+            "service": "lambda",
+            "glob": "arn:aws:lambda:*:*:function:pr-*"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+Each `reduce` translation collapses the nodes its rule matches, under each parent, into one node that keeps their edges and counts them. A rule matches nodes whose category is `service` by id, with either a `glob` or a `regex`. A glob `*` does not match across a `/`, so give each `/`-separated part of an ARN its own pattern, or use a regex. View names and rule ids use lowercase letters, digits and hyphens.
+
+`list_graphs` lists each view after its snapshot, with a `view` field, and every tool reads it through its `graph` argument. An AI assistant that can edit files, such as Claude Code, can write `views.json` itself: the server reads it on every call, so changes are served without a restart, and an invalid file is reported to the assistant with every problem, so it can fix it. To check what a rule matches before writing it, the assistant can use the `id` filter of `search_infrastructure`.

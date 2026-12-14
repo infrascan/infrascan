@@ -27,10 +27,37 @@ interface GraphRef {
   startedAt: string; // ISO 8601, UTC
   completedAt: string; // ISO 8601, UTC
   scans: ScanMetadata[]; // accounts and regions scanned
+  view?: { name: string; snapshot: string }; // set on views, see below
 }
 ```
 
 A snapshot id must name contents that never change: a new scan makes a new id. The server builds each snapshot's state once and caches it by id, and asks the store on every call, so snapshots stored after the server started are served without restarting it. `get` receives ids from the model, so a store validates an id before building a path or key from it.
+
+### Views
+
+A view is a named list of [translations](#translations) that an environment's latest snapshot is seen through, e.g. with noisy resources collapsed. `withViews` wraps a store to serve them:
+
+```ts
+import { withViews } from "@infrascan/mcp-tools";
+
+const viewed = withViews(store, async (environment) => [
+  {
+    name: "no-pr-previews",
+    translations: [
+      {
+        type: "reduce",
+        rule: {
+          id: "pr-previews",
+          service: "lambda",
+          glob: "arn:aws:lambda:*:*:function:pr-*",
+        },
+      },
+    ],
+  },
+]);
+```
+
+Each view is listed after its snapshot as a graph of its own, with the id `<snapshot id>~<name>-<hash>` and a `view` field naming it and its snapshot, so every tool reads it through its `graph` argument. The hash covers the translations, so a changed view gets a new id, and snapshot ids must not contain `~`. With no `graph` argument, tools still read the only snapshot. An error loading views reaches the model as a tool error, so it can fix the views it wrote.
 
 ## Usage
 

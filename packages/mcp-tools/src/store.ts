@@ -28,6 +28,12 @@ export interface GraphRef {
   completedAt: string;
   /** The accounts and regions scanned. */
   scans: ScanMetadata[];
+  /**
+   * Present when this graph is a view (see withViews): the view's name and
+   * the id of the snapshot it is a view of. Its other fields are the
+   * snapshot's.
+   */
+  view?: { name: string; snapshot: string };
 }
 
 /**
@@ -92,7 +98,8 @@ export function createStateResolver(store: GraphStore): ResolveState {
 
   async function resolveId(graph: string | undefined): Promise<string> {
     if (graph != null) return graph;
-    const refs = await store.list();
+    // A view is a way of seeing a snapshot, not a choice between scans.
+    const refs = (await store.list()).filter((ref) => ref.view == null);
     if (refs.length === 1) return refs[0].id;
     if (refs.length === 0) {
       throw new GraphResolutionError(

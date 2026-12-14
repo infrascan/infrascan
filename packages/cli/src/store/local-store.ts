@@ -8,12 +8,13 @@ import {
 } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import type { GraphRef, GraphStore } from "@infrascan/mcp-tools";
+import type { GraphRef, GraphStore, View } from "@infrascan/mcp-tools";
 import type { InformationalGraph } from "@infrascan/informational-serializer";
 import type { CytoscapeGraph } from "@infrascan/cytoscape-serializer";
 import { type EnvironmentFile, validateEnvironmentFile } from "../config";
 import { GRAPH_FILE, INFORMATIONAL_GRAPH_FILE } from "../state";
 import { EnvironmentExistsError, errorMessage } from "../errors";
+import { validateViewsFile } from "./views";
 import {
   assertEnvironmentName,
   environmentOfSnapshot,
@@ -31,6 +32,7 @@ export const STORE_VERSION = 1;
 
 export const STORE_FILE = "store.json";
 export const ENVIRONMENT_FILE = "environment.json";
+export const VIEWS_FILE = "views.json";
 export const SNAPSHOTS_DIRECTORY = "snapshots";
 export const SNAPSHOT_FILE = "snapshot.json";
 
@@ -93,6 +95,7 @@ function manifestProblem(
  *   store.json                     { "version": 1 }
  *   <environment>/
  *     environment.json             { "name", "accounts" }
+ *     views.json                   optional: { "views" } of the latest snapshot
  *     snapshots/<environment>-YYYYMMDDHHMMSS/
  *       snapshot.json              manifest, written last
  *       graph.json                 cytoscape graph, for render
@@ -235,6 +238,27 @@ export class LocalStore implements GraphStore {
       );
     }
     return file;
+  }
+
+  /**
+   * The views in the environment's views.json, or none when it has none.
+   * Throws an error naming the file and every problem when it is invalid.
+   */
+  async readViews(environment: string): Promise<View[]> {
+    const path = join(this.environmentDirectory(environment), VIEWS_FILE);
+    let file: unknown;
+    try {
+      file = await readJson(path);
+    } catch (err) {
+      const fileMissing = isMissing(err);
+      if (fileMissing) return [];
+      throw new Error(`Could not read ${path}: ${errorMessage(err)}`);
+    }
+    try {
+      return validateViewsFile(file);
+    } catch (err) {
+      throw new Error(`${path} is invalid:\n${errorMessage(err)}`);
+    }
   }
 
   /**
