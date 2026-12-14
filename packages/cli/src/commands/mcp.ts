@@ -3,7 +3,7 @@ import {
   CommandLineStringParameter,
 } from "@rushstack/ts-command-line";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { createInfrascanMcpServer } from "@infrascan/mcp-tools";
+import { createInfrascanMcpServer, withViews } from "@infrascan/mcp-tools";
 import { DEFAULT_STORE_LABEL } from "../store/local-store";
 import { defineStoreParameter, openStore } from "./store-option";
 
@@ -17,6 +17,7 @@ export default class McpCmd extends CommandLineAction {
       documentation: [
         "Start a Model Context Protocol server on stdio. AI assistants use it to list your graphs, find resources, follow their relationships and inspect VPC networking.",
         "Run it from an MCP client's config, not by hand. New scans are served without a restart.",
+        "An environment's views.json, in its folder in the store, adds views of its latest snapshot, such as one with noisy resources collapsed. Changes to it are served without a restart.",
         'Example client config:\n  { "command": "npx", "args": ["-y", "@infrascan/cli", "mcp"] }',
       ].join("\n\n"),
     });
@@ -34,7 +35,9 @@ export default class McpCmd extends CommandLineAction {
     // a message naming it, which the command line parser prints to stderr.
     const store = await openStore(this.#store);
     // stdout carries the protocol from here on: nothing else may print to it.
-    const server = createInfrascanMcpServer(store);
+    const server = createInfrascanMcpServer(
+      withViews(store, (environment) => store.readViews(environment)),
+    );
     await server.connect(new StdioServerTransport());
   }
 }
