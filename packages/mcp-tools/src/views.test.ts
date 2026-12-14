@@ -93,7 +93,7 @@ test("withViews gives a view a new id when its translations change", async (t) =
     await idFor({
       name: "quiet",
       translations: [
-        { type: "reduce", rule: { id: "f", service: "lambda", regex: /^fn-/ } },
+        { type: "reduce", rule: { id: "f", service: "lambda", regex: "^fn-" } },
       ],
     }),
     await idFor({
@@ -101,7 +101,7 @@ test("withViews gives a view a new id when its translations change", async (t) =
       translations: [
         {
           type: "reduce",
-          rule: { id: "f", service: "lambda", regex: /^fn-1/ },
+          rule: { id: "f", service: "lambda", regex: "^fn-1" },
         },
       ],
     }),
