@@ -84,6 +84,29 @@ Every tool but `list_graphs` takes an optional `graph` argument: a snapshot id f
 
 Paged tools take `limit` and `cursor` and respond with `{ items, total, nextCursor }`; call again with `nextCursor` until it is absent.
 
+## Translations
+
+`applyTranslations(graph, translations)` returns a copy of an informational graph with translations applied in order, each to the result of the ones before it. The given graph is left as it is.
+
+There is one kind of translation so far, `reduce`, named after the node reducer it runs. It collapses the nodes an `@infrascan/node-reducer-plugin` rule matches into one node per parent, which keeps their edges:
+
+```ts
+import { applyTranslations } from "@infrascan/mcp-tools";
+
+const quieter = await applyTranslations(graph, [
+  {
+    type: "reduce",
+    rule: {
+      id: "pr-previews",
+      service: "lambda",
+      glob: "arn:aws:lambda:*:*:function:pr-*",
+    },
+  },
+]);
+```
+
+A rule matches nodes of its `service` (their category) by id, by glob or by regex. A glob `*` does not match across a `/`, so give each `/`-separated part of an ARN its own pattern, or use a regex. The `id` filter on `search_infrastructure` matches ids the same way, so it shows which nodes a rule would collapse.
+
 ## License
 
 [MPL-2.0](./LICENSE)

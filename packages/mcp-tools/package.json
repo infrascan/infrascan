@@ -39,6 +39,7 @@
   "dependencies": {
     "@infrascan/core": "workspace:^",
     "@infrascan/informational-serializer": "workspace:^",
+    "@infrascan/node-reducer-plugin": "workspace:^",
     "@infrascan/shared-types": "workspace:^",
     "cidr-matcher": "^2.1.1",
     "minimatch": "^10.2.4"

@@ -13,3 +13,13 @@ export {
   type ResolveState,
   type ScanState,
 } from "./tools/state";
+export {
+  applyTranslations,
+  type GraphTranslation,
+  type ReduceTranslation,
+} from "./translations";
+export type {
+  GlobRule,
+  ReducerRule,
+  RegexRule,
+} from "@infrascan/node-reducer-plugin";
