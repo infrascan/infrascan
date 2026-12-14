@@ -1,9 +1,14 @@
 import { test } from "tap";
+import * as z from "zod";
 import type {
   InformationalGraph,
   Node,
 } from "@infrascan/informational-serializer";
-import { applyTranslations, type GraphTranslation } from "./translations";
+import {
+  applyTranslations,
+  GraphTranslationSchema,
+  type GraphTranslation,
+} from "./translations";
 import { buildScanState } from "./tools/state";
 
 function node(id: string, category: string, parent?: string): Node {
@@ -43,7 +48,7 @@ const reduceFunctions: GraphTranslation = {
 };
 const reduceBuckets: GraphTranslation = {
   type: "reduce",
-  rule: { id: "buckets", service: "s3", regex: /^bucket-/ },
+  rule: { id: "buckets", service: "s3", regex: "^bucket-" },
 };
 
 const nodeIds = (translated: InformationalGraph) =>
@@ -113,5 +118,62 @@ test("applyTranslations rejects a translation of an unknown type", async (t) => 
       { type: "isolate" } as unknown as GraphTranslation,
     ]),
     { message: 'Unknown graph translation "isolate"' },
+  );
+});
+
+test("GraphTranslationSchema accepts a reduce rule with a glob or a regex", async (t) => {
+  for (const rule of [
+    { id: "previews", service: "lambda", glob: "arn:*:function:pr-*" },
+    { id: "tasks", service: "ecs", regex: "^arn:aws:ecs:.*:task/" },
+  ]) {
+    t.ok(GraphTranslationSchema.safeParse({ type: "reduce", rule }).success);
+  }
+});
+
+test("GraphTranslationSchema refuses what applyTranslations cannot apply", async (t) => {
+  const problems = (value: unknown) => {
+    const result = GraphTranslationSchema.safeParse(value);
+    return result.success
+      ? ""
+      : result.error.issues.map((i) => i.message).join("; ");
+  };
+  const reduce = (rule: Record<string, unknown>) => ({ type: "reduce", rule });
+
+  t.match(problems({ type: "isolate" }), /reduce/);
+  t.match(
+    problems(reduce({ id: "r", service: "s" })),
+    /either "glob" or "regex"/,
+  );
+  t.match(
+    problems(reduce({ id: "r", service: "s", glob: "a", regex: "b" })),
+    /either "glob" or "regex"/,
+  );
+  t.match(
+    problems(reduce({ id: "r", service: "s", regex: "(" })),
+    /Invalid regex/,
+  );
+  t.match(
+    problems(reduce({ id: "R s", service: "s", glob: "a" })),
+    /lowercase letters/,
+  );
+  t.match(
+    problems(reduce({ id: "r", service: "s", glob: "a", flags: "i" })),
+    /flags/,
+  );
+});
+
+test("GraphTranslationSchema publishes that a rule needs glob or regex", async (t) => {
+  const schema = z.toJSONSchema(GraphTranslationSchema, {
+    io: "input",
+  }) as unknown as {
+    oneOf: { properties: { rule: Record<string, unknown> } }[];
+  };
+  const { rule } = schema.oneOf[0].properties;
+  t.same(rule.oneOf, [{ required: ["glob"] }, { required: ["regex"] }]);
+  t.match(rule.description, /exactly one of glob or regex/);
+  t.equal(
+    rule.additionalProperties,
+    false,
+    "so a rule with both matches both branches, and fails oneOf",
   );
 });

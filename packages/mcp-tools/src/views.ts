@@ -27,12 +27,8 @@ const VIEW_SEPARATOR = "~";
  * contents that never change, as createStateResolver caches each by id.
  */
 function viewId(snapshot: string, view: View): string {
-  // JSON.stringify writes a RegExp as {}, which would hide a changed regex.
-  const translations = JSON.stringify(view.translations, (_, value) =>
-    value instanceof RegExp ? String(value) : value,
-  );
   const hash = createHash("sha256")
-    .update(translations)
+    .update(JSON.stringify(view.translations))
     .digest("hex")
     .slice(0, 8);
   return `${snapshot}${VIEW_SEPARATOR}${view.name}-${hash}`;

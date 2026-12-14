@@ -18,12 +18,11 @@ t.test("validateViewsFile reads glob and regex rules", async (t) => {
     type: "reduce",
     rule: { id: "previews", service: "lambda", glob: "arn:*:pr-*" },
   });
-  const { rule } = quiet.translations[1];
-  t.ok(
-    "regex" in rule && rule.regex instanceof RegExp,
-    "a regex becomes a RegExp",
+  t.same(
+    quiet.translations[1].rule.regex,
+    "^arn:aws:ecs:.*:task/",
+    "a regex is kept as its source text",
   );
-  t.ok("regex" in rule && rule.regex.test("arn:aws:ecs:us-east-1:1:task/c/1"));
 });
 
 t.test("validateViewsFile accepts no views", async (t) => {
