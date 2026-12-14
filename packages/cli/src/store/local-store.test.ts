@@ -144,6 +144,8 @@ t.test("views are read from an environment's views.json", async (t) => {
   const views = [
     {
       name: "quiet",
+      description: "functions collapsed",
+      version: 1,
       translations: [
         {
           type: "reduce",

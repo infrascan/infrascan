@@ -5,7 +5,7 @@ import type {
 } from "@infrascan/informational-serializer";
 import { createStateResolver } from "./store";
 import { makeStore } from "./tools/test-helpers";
-import { withViews, type View } from "./views";
+import { ViewSchema, withViews, type View } from "./views";
 
 function node(id: string, category: string, parent?: string): Node {
   return {
@@ -29,9 +29,12 @@ function graph(functions: string[]): InformationalGraph {
 const nodeIds = (g: InformationalGraph | undefined) =>
   g?.nodes.map((n) => n.$graph.id).sort();
 
-function quiet(glob = "fn-*"): View {
+/** The view quiet at a version, collapsing the functions its glob matches. */
+function quiet(version = 1, glob = "fn-*"): View {
   return {
     name: "quiet",
+    description: "prod with its functions collapsed",
+    version,
     translations: [
       { type: "reduce", rule: { id: "functions", service: "lambda", glob } },
     ],
@@ -64,9 +67,14 @@ test("withViews lists each view once, on its environment's latest snapshot", asy
   );
   t.equal(views.length, 1);
   t.match(views[0], {
-    id: /^prod-20261205000000~quiet-[0-9a-f]{8}$/,
+    id: "prod-20261205000000~quiet@v1",
     environment: "prod",
-    view: { name: "quiet", snapshot: "prod-20261205000000" },
+    view: {
+      name: "quiet",
+      version: 1,
+      description: "prod with its functions collapsed",
+      snapshot: "prod-20261205000000",
+    },
   });
 });
 
@@ -82,37 +90,27 @@ test("withViews builds a view by applying its translations to the snapshot", asy
   );
 });
 
-test("withViews gives a view a new id when its translations change", async (t) => {
-  const idFor = async (view: View) =>
-    (await withViews(store(), async () => [view]).list()).find(
-      (ref) => ref.view != null,
-    )?.id;
+test("withViews names a view's version in its id", async (t) => {
+  const viewed = withViews(store(), async () => [quiet(2, "nothing-*")]);
+  const [view] = (await viewed.list()).filter((ref) => ref.view != null);
 
-  t.not(await idFor(quiet("fn-*")), await idFor(quiet("fn-1*")));
-  t.not(
-    await idFor({
-      name: "quiet",
-      translations: [
-        { type: "reduce", rule: { id: "f", service: "lambda", regex: "^fn-" } },
-      ],
-    }),
-    await idFor({
-      name: "quiet",
-      translations: [
-        {
-          type: "reduce",
-          rule: { id: "f", service: "lambda", regex: "^fn-1" },
-        },
-      ],
-    }),
-    "a changed regex changes the id too",
+  t.equal(view.id, "prod-20261205000000~quiet@v2");
+  t.same(
+    nodeIds(await viewed.get(view.id)),
+    ["account", "fn-0", "fn-1", "fn-2"],
+    "its translations are applied",
+  );
+  t.equal(
+    await viewed.get("prod-20261205000000~quiet@v1"),
+    undefined,
+    "another version's id is not served",
   );
 });
 
 test("withViews returns undefined for a view id it does not list", async (t) => {
   const viewed = withViews(store(), prodViews);
-  t.equal(await viewed.get("prod-20261205000000~quiet-00000000"), undefined);
-  t.equal(await viewed.get("prod-20261201000000~quiet-00000000"), undefined);
+  t.equal(await viewed.get("prod-20261205000000~quiet@v9"), undefined);
+  t.equal(await viewed.get("prod-20261201000000~quiet@v1"), undefined);
 });
 
 test("withViews passes on an error loading views, so the model sees it", async (t) => {
@@ -128,4 +126,11 @@ test("a view does not stop the resolver defaulting to the only snapshot", async 
   ]);
   const resolve = createStateResolver(withViews(single, prodViews));
   t.same(nodeIds((await resolve()).graph), ["account", "fn-0", "fn-1"]);
+});
+
+test("ViewSchema refuses a view without a description or a version", async (t) => {
+  t.ok(ViewSchema.safeParse(quiet()).success);
+  t.notOk(ViewSchema.safeParse({ ...quiet(), version: 0 }).success);
+  const { description, ...undescribed } = quiet();
+  t.notOk(ViewSchema.safeParse(undescribed).success);
 });

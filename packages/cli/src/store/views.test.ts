@@ -2,7 +2,14 @@ import t from "tap";
 import { validateViewsFile } from "./views";
 
 const view = (translations: unknown[], name = "quiet") => ({
-  views: [{ name, translations }],
+  views: [
+    {
+      name,
+      description: "a view",
+      version: 1,
+      translations,
+    },
+  ],
 });
 const reduce = (rule: Record<string, unknown>) => ({ type: "reduce", rule });
 

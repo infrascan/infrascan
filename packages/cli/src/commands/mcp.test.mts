@@ -145,13 +145,16 @@ test("mcp serves the default store, and scans written after startup", async (t) 
 test("mcp serves the views in an environment's views.json", async (t) => {
   const store = t.testdir(storeFixture);
   const viewsFile = join(store, "prod", "views.json");
-  const writeViews = (glob: string) =>
+  /** Writes the view quiet, at a version, collapsing what its glob matches. */
+  const writeViews = (version: number, glob: string) =>
     writeFileSync(
       viewsFile,
       JSON.stringify({
         views: [
           {
             name: "quiet",
+            description: "prod with its services collapsed",
+            version,
             translations: [
               {
                 type: "reduce",
@@ -162,7 +165,7 @@ test("mcp serves the views in an environment's views.json", async (t) => {
         ],
       }),
     );
-  writeViews("arn:*");
+  writeViews(1, "arn:*");
   const client = await serve(t, ["--store", store]);
 
   const viewOf = async () => {
@@ -181,7 +184,10 @@ test("mcp serves the views in an environment's views.json", async (t) => {
     ).items.map((item) => item.id);
 
   const view = await viewOf();
-  t.match(view, { id: /^prod-20261205143012~quiet-/, view: { name: "quiet" } });
+  t.match(view, {
+    id: "prod-20261205143012~quiet@v1",
+    view: { name: "quiet", version: 1 },
+  });
   t.same(
     await idsIn(view!.id),
     ["services"],
@@ -189,9 +195,13 @@ test("mcp serves the views in an environment's views.json", async (t) => {
   );
   t.same(await idsIn("prod-20261205143012"), ["arn:api", "arn:worker"]);
 
-  writeViews("arn:api");
+  writeViews(2, "arn:api");
   const changed = await viewOf();
-  t.not(changed?.id, view?.id, "a changed view is served without a restart");
+  t.equal(
+    changed?.id,
+    "prod-20261205143012~quiet@v2",
+    "a new version is served without a restart",
+  );
   t.same(
     await idsIn(changed!.id),
     ["arn:api", "arn:worker"],

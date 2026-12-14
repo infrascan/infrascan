@@ -29,11 +29,18 @@ export interface GraphRef {
   /** The accounts and regions scanned. */
   scans: ScanMetadata[];
   /**
-   * Present when this graph is a view (see withViews): the view's name and
-   * the id of the snapshot it is a view of. Its other fields are the
-   * snapshot's.
+   * Present when this graph is a view (see withViews). Its other fields are
+   * the snapshot's.
    */
-  view?: { name: string; snapshot: string };
+  view?: {
+    name: string;
+    /** The view's current version, which its id ends with. */
+    version: number;
+    /** What the view shows, in the user's terms. */
+    description: string;
+    /** The id of the snapshot it is a view of. */
+    snapshot: string;
+  };
 }
 
 /**
