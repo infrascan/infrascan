@@ -112,18 +112,39 @@ t.test("buildModel drops what cannot be drawn", (t) => {
     (model.parent[b] === -1) !== (model.parent[c] === -1),
     "a loop of parents is cut in one place",
   );
+  t.equal(model.edges.length, 2, "only the edges between known nodes are kept");
   t.equal(
-    model.edges.length,
-    1,
-    "only the edge between two different known nodes is kept",
+    model.edgeSource[0],
+    model.edgeTarget[0],
+    "an edge from a node to itself is kept",
   );
   t.equal(model.depth[model.index.get("e") as number], 1);
   t.same(
     Array.from(
       model.incident.slice(model.incidentStart[0], model.incidentStart[1]),
     ),
-    [0],
+    [0, 1],
+    "an edge from a node to itself touches it once",
   );
+  t.end();
+});
+
+t.test("layoutGraph is not moved by an edge from a node to itself", (t) => {
+  const nodes = ["a", "b", "c"].map((id) => ({ id }));
+  const edges = [{ source: "a", target: "b" }];
+  const plain = buildModel({ nodes, edges });
+  layoutGraph(plain);
+  const looped = buildModel({
+    nodes,
+    edges: [
+      ...edges,
+      { source: "c", target: "c" },
+      { source: "a", target: "a" },
+    ],
+  });
+  layoutGraph(looped);
+  t.same(Array.from(looped.x), Array.from(plain.x));
+  t.same(Array.from(looped.y), Array.from(plain.y));
   t.end();
 });
 

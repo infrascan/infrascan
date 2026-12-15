@@ -131,6 +131,15 @@ const DRAG_THRESHOLD = 4;
  */
 const CULL_SLACK = 12;
 
+/** How far from its corner a self-loop leaves and returns, as a share of the node's smaller side. */
+const SELF_LOOP_SPAN = 0.36;
+
+/** The most that distance can be, so a loop on a large box stays a loop and not an arc across it. */
+const SELF_LOOP_MOST = 22;
+
+/** How far a self-loop swings out, in lengths of the line between its two ends. */
+const SELF_LOOP_BEND = 2.1;
+
 /** Border colours for nodes with no icon, so that types can still be told apart. */
 const TYPE_COLORS = [
   "#5b9dff",
@@ -556,7 +565,11 @@ export class GraphRenderer {
       const key = a * count + b;
       const repeat = seen.get(key) ?? 0;
       seen.set(key, repeat + 1);
-      this.edgeCurve[e] = this.theme.edgeCurvature + repeat * 0.09;
+      // An edge from a node to itself leaves and returns at one corner, and each further one loops wider.
+      this.edgeCurve[e] =
+        a === b
+          ? -(SELF_LOOP_BEND + repeat * 0.9)
+          : this.theme.edgeCurvature + repeat * 0.09;
     }
     this.labels.reset();
     this.updateStates();
@@ -1393,8 +1406,22 @@ export class GraphRenderer {
         // eslint-disable-next-line no-continue -- an edge is hidden with either of its ends
         continue;
       }
-      this.anchor(source, model.x[target], model.y[target], from);
-      this.anchor(target, model.x[source], model.y[source], to);
+      if (source === target) {
+        // A loop out of the top edge and back into the right edge, round the top right corner.
+        const reach = Math.min(
+          Math.min(model.w[source], model.h[source]) * SELF_LOOP_SPAN,
+          SELF_LOOP_MOST,
+        );
+        const right = model.x[source] + model.w[source] / 2;
+        const top = model.y[source] - model.h[source] / 2;
+        from[0] = right - reach;
+        from[1] = top;
+        to[0] = right;
+        to[1] = top + reach;
+      } else {
+        this.anchor(source, model.x[target], model.y[target], from);
+        this.anchor(target, model.x[source], model.y[source], to);
+      }
       const at = row * (EDGE_STRIDE / 4);
       /* eslint-disable prefer-destructuring -- plain copies between arrays, in the hottest loop there is */
       floats[at] = from[0];

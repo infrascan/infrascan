@@ -28,7 +28,10 @@ export interface GraphModel {
    * layout and of everything drawn, as are the edges that touch them.
    */
   hidden: Uint8Array;
-  /** For node `i`, `incident[incidentStart[i] .. incidentStart[i + 1]]` are the edges that touch it. */
+  /**
+   * For node `i`, `incident[incidentStart[i] .. incidentStart[i + 1]]` are the edges that touch it. An edge from a
+   * node to itself is listed once.
+   */
   incidentStart: Int32Array;
   incident: Int32Array;
 }
@@ -132,7 +135,7 @@ export function hiddenFrom(
 
 /**
  * Builds the model of a graph. Input that cannot be drawn is dropped rather than refused: a node whose id repeats an
- * earlier one, an edge with an end that is not in the graph, an edge from a node to itself, and a `parent` that is
+ * earlier one, an edge with an end that is not in the graph, and a `parent` that is
  * missing or would make a node its own ancestor.
  */
 export function buildModel(data: GraphData): GraphModel {
@@ -210,7 +213,7 @@ export function buildModel(data: GraphData): GraphModel {
     }
     const source = index.get(edge.source);
     const target = index.get(edge.target);
-    if (source == null || target == null || source === target) {
+    if (source == null || target == null) {
       return;
     }
     edges.push(edge);
@@ -223,7 +226,10 @@ export function buildModel(data: GraphData): GraphModel {
   const incidentStart = new Int32Array(count + 1);
   for (let e = 0; e < edges.length; e += 1) {
     incidentStart[edgeSource[e] + 1] += 1;
-    incidentStart[edgeTarget[e] + 1] += 1;
+    // An edge from a node to itself touches it once.
+    if (edgeTarget[e] !== edgeSource[e]) {
+      incidentStart[edgeTarget[e] + 1] += 1;
+    }
   }
   for (let i = 0; i < count; i += 1) {
     incidentStart[i + 1] += incidentStart[i];
@@ -233,8 +239,10 @@ export function buildModel(data: GraphData): GraphModel {
   for (let e = 0; e < edges.length; e += 1) {
     incident[cursor[edgeSource[e]]] = e;
     cursor[edgeSource[e]] += 1;
-    incident[cursor[edgeTarget[e]]] = e;
-    cursor[edgeTarget[e]] += 1;
+    if (edgeTarget[e] !== edgeSource[e]) {
+      incident[cursor[edgeTarget[e]]] = e;
+      cursor[edgeTarget[e]] += 1;
+    }
   }
 
   return {

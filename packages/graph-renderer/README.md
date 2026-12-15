@@ -92,4 +92,3 @@ Rules apply in order, and a later rule overrides an earlier one. `type` matches 
 
 - WebGL 2 is required.
 - An edge is a single curve between its two nodes. It is not routed around what lies between them.
-- Edges from a node to itself are not drawn.
