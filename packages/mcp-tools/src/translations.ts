@@ -4,9 +4,9 @@ import type {
   Node,
   Readable,
 } from "@infrascan/shared-types";
-import {
-  serializeGraph,
-  type InformationalGraph,
+import type {
+  InformationalGraph,
+  Node as InformationalNode,
 } from "@infrascan/informational-serializer";
 import createNodeReducer, {
   type ReducerRule,
@@ -185,27 +185,40 @@ function toReducerRule({ id, service, glob, regex }: ReduceRule): ReducerRule {
   throw new Error(`Rule ${id} has neither a glob nor a regex`);
 }
 
-function isIsolated(node: Readable<Node>): boolean {
+function hasEdges(node: Readable<Node>): boolean {
   return (
-    Object.keys(node.incomingEdges).length === 0 &&
-    Object.keys(node.outgoingEdges).length === 0 &&
-    Object.keys(node.children ?? {}).length === 0
+    Object.keys(node.incomingEdges).length > 0 ||
+    Object.keys(node.outgoingEdges).length > 0
   );
 }
 
 /**
- * Removes every isolated node, then each parent that becomes isolated once
- * its last child is gone, up to the root. Every edge counts, including those
- * to informational nodes such as security groups.
+ * Removes every isolated node (no edges and no children), then each parent
+ * that becomes isolated once its last child is gone, up to the root. Every
+ * edge counts, including those to informational nodes such as security
+ * groups.
+ *
+ * Children are counted once, then counted down as they are removed: listing
+ * a parent's children after each removal would cost the size of the parent,
+ * such as a whole region, for every node removed from it.
  */
 function hideIsolated(graph: CoreGraph) {
-  const queue = graph.nodes.filter(isIsolated);
+  const { nodes } = graph;
+  const children = new Map<Readable<Node>, number>();
+  for (const { parent } of nodes) {
+    if (parent != null) children.set(parent, (children.get(parent) ?? 0) + 1);
+  }
+  const queue = nodes.filter((node) => !children.has(node) && !hasEdges(node));
   while (queue.length > 0) {
     const node = queue.pop() as Readable<Node>;
     const { parent } = node;
     graph.removeNode(node.$graph.id);
-    // A parent joins the queue once, when its last child is removed.
-    if (parent != null && isIsolated(parent)) queue.push(parent);
+    if (parent != null) {
+      const left = (children.get(parent) ?? 1) - 1;
+      children.set(parent, left);
+      // A parent joins the queue once, when its last child is removed.
+      if (left === 0 && !hasEdges(parent)) queue.push(parent);
+    }
   }
 }
 
@@ -264,9 +277,10 @@ function removeNodes(
   fates: Map<string, Fate>,
   index: number,
 ) {
+  const listed = new Set(ids);
   const found = new Map(
     graph.nodes
-      .filter((node) => ids.includes(node.resource.id))
+      .filter((node) => listed.has(node.resource.id))
       .map((node) => [node.resource.id, node]),
   );
   const missing = ids.filter((id) => !found.has(id));
@@ -290,36 +304,81 @@ function removeNodes(
   }
 }
 
-/** A core Graph holding the informational graph's nodes and edges. */
+/**
+ * A core Graph over the informational graph's nodes and edges, and the
+ * informational node each of its nodes was built from.
+ *
+ * The graph does not clone its nodes: translating copies no node state, so
+ * its cost follows the number of nodes, not their size. No translation
+ * changes a node in place. They only add and remove nodes and edges.
+ */
 function toGraph(graph: InformationalGraph) {
-  const built = Graph();
-  graph.nodes.forEach((node) => built.addNode(node));
+  const built = Graph({ cloneNodes: false });
+  const sources = new WeakMap<Readable<Node>, InformationalNode>();
+  graph.nodes.forEach((node) => {
+    built.addNode(node);
+    sources.set(built.getNode(node.$graph.id) as Readable<Node>, node);
+  });
   graph.edges.forEach((edge) => built.addEdge(edge));
-  return built;
+  return { built, sources };
+}
+
+/** A node a translation added, without the core Graph's references. */
+function withoutReferences(node: Readable<Node>): InformationalNode {
+  const copy: Partial<Readable<Node>> = { ...node };
+  delete copy.incomingEdges;
+  delete copy.outgoingEdges;
+  delete copy.children;
+  delete copy.parent;
+  return copy as InformationalNode;
 }
 
 /**
- * applyTranslations
- *
- * Applies translations to a graph in order and returns the translated graph.
- * Pure: the given graph is left as it is. With no translations it is returned
- * unchanged.
+ * What one translation did to the graph the translations before it left.
  */
-export async function applyTranslations(
+export interface TranslationStep {
+  translation: GraphTranslation;
+  /** The nodes it took out, in graph order. */
+  removed: InformationalNode[];
+  /** The nodes it added, in graph order: the nodes a reduce collapsed into. */
+  added: InformationalNode[];
+}
+
+/** A translated graph, and what each translation did on the way to it. */
+export interface Translated {
+  graph: InformationalGraph;
+  /** One step per translation, in order. */
+  steps: TranslationStep[];
+}
+
+/**
+ * translate
+ *
+ * Applies translations to a graph in order, each to the graph the ones
+ * before it left, and reports what each did. The graph is built once and
+ * every translation changes that one build, so the report costs no further
+ * copies of the graph.
+ *
+ * The given graph is left as it is. The translated graph holds the same node
+ * objects for the nodes no translation took out, so treat both as read-only.
+ * Throws, with a message for the model, when a translation cannot be applied.
+ */
+export async function translate(
   graph: InformationalGraph,
   translations: GraphTranslation[],
-): Promise<InformationalGraph> {
-  if (translations.length === 0) return graph;
+): Promise<Translated> {
+  if (translations.length === 0) return { graph, steps: [] };
 
-  const built = toGraph(graph);
+  const { built, sources } = toGraph(graph);
+  const informational = (node: Readable<Node>) =>
+    sources.get(node) ?? withoutReferences(node);
   const fates = new Map<string, Fate>();
+  const steps: TranslationStep[] = [];
+  let { nodes } = built;
   for (const [index, translation] of translations.entries()) {
-    const parents = new Map(
-      built.nodes.map((node) => [node.$graph.id, node.parent?.$graph.id]),
-    );
+    const before = nodes;
     switch (translation.type) {
       case "reduce":
-        // Each translation builds on the graph the ones before it left.
         await createNodeReducer([toReducerRule(translation.rule)]).handler(
           built,
         );
@@ -337,10 +396,17 @@ export async function applyTranslations(
           )}`,
         );
     }
+    ({ nodes } = built);
+    const removed = before.filter(
+      (node) => built.getNode(node.$graph.id) !== node,
+    );
+    // Only a reduce adds nodes.
+    const known = translation.type === "reduce" ? new Set(before) : undefined;
+    const added = known == null ? [] : nodes.filter((node) => !known.has(node));
     // Record what took each node out, for remove's errors.
-    const remaining = new Set(built.nodes.map((node) => node.$graph.id));
-    for (const [id, parent] of parents) {
-      if (!remaining.has(id) && !fates.has(id)) {
+    for (const node of removed) {
+      const { id, parent } = node.$graph;
+      if (!fates.has(id)) {
         fates.set(id, {
           index,
           translation,
@@ -356,6 +422,39 @@ export async function applyTranslations(
         });
       }
     }
+    steps.push({
+      translation,
+      removed: removed.map(informational),
+      added: added.map(informational),
+    });
   }
-  return serializeGraph(built);
+  return {
+    graph: {
+      nodes: nodes.map(informational),
+      edges: built.edges.map((edge) => ({
+        id: edge.id,
+        name: edge.name,
+        source: edge.source.resource.id,
+        target: edge.target.resource.id,
+        metadata: edge.metadata,
+      })),
+    },
+    steps,
+  };
+}
+
+/**
+ * applyTranslations
+ *
+ * Applies translations to a graph in order and returns the translated graph.
+ * The given graph is left as it is. With no translations it is returned
+ * unchanged; otherwise the translated graph holds the same node objects for
+ * the nodes no translation took out, so treat both as read-only.
+ */
+export async function applyTranslations(
+  graph: InformationalGraph,
+  translations: GraphTranslation[],
+): Promise<InformationalGraph> {
+  const translated = await translate(graph, translations);
+  return translated.graph;
 }
