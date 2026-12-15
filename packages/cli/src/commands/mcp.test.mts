@@ -100,13 +100,13 @@ test("mcp serves the store given with --store", async (t) => {
   t.same(graphs[0].scans, scans);
 
   const prod = await callText(client, "search_infrastructure", {
-    graph: "prod-20261205143012",
+    graph: { type: "snapshot", id: "prod-20261205143012" },
     name: "worker",
   });
   t.match(prod.text, /arn:worker/);
   const unnamed = await callText(client, "search_infrastructure");
-  t.ok(unnamed.isError, "two graphs: the model must name one");
-  t.match(unnamed.text, /pass one as graph/);
+  t.ok(unnamed.isError, "the model must name a graph");
+  t.match(unnamed.text, /Input validation error.*graph/);
 });
 
 test("mcp serves the default store, and scans written after startup", async (t) => {
@@ -134,12 +134,10 @@ test("mcp serves the default store, and scans written after startup", async (t) 
 
   const written = await callText(client, "list_graphs");
   t.match(written.text, /prod-20261205143012/);
-  const searched = await callText(client, "search_infrastructure");
-  t.match(
-    searched.text,
-    /arn:queue/,
-    "the only graph is used when none is named",
-  );
+  const searched = await callText(client, "search_infrastructure", {
+    graph: { type: "snapshot", id: "prod-20261205143012" },
+  });
+  t.match(searched.text, /arn:queue/, "a scan written after startup is served");
 });
 
 test("mcp serves the views in an environment's views.json", async (t) => {
@@ -174,7 +172,7 @@ test("mcp serves the views in an environment's views.json", async (t) => {
     ) as { graphs: { id: string; view?: { name: string } }[] };
     return graphs.find((graph) => graph.view != null);
   };
-  const idsIn = async (graph: string) =>
+  const idsIn = async (graph: Record<string, string>) =>
     (
       JSON.parse(
         (await callText(client, "search_infrastructure", { graph })).text,
@@ -188,12 +186,13 @@ test("mcp serves the views in an environment's views.json", async (t) => {
     id: "prod-20261205143012~quiet@v1",
     view: { name: "quiet", version: 1 },
   });
-  t.same(
-    await idsIn(view!.id),
-    ["services"],
-    "the view collapses the snapshot",
-  );
-  t.same(await idsIn("prod-20261205143012"), ["arn:api", "arn:worker"]);
+  const quiet = { type: "view", environment: "prod", name: "quiet" };
+  t.same(await idsIn(quiet), ["services"], "the view collapses the snapshot");
+  t.same(await idsIn({ type: "pinned_view", id: view!.id }), ["services"]);
+  t.same(await idsIn({ type: "snapshot", id: "prod-20261205143012" }), [
+    "arn:api",
+    "arn:worker",
+  ]);
 
   const preview = JSON.parse(
     (
@@ -213,9 +212,9 @@ test("mcp serves the views in an environment's views.json", async (t) => {
     "a new version is served without a restart",
   );
   t.same(
-    await idsIn(changed!.id),
+    await idsIn(quiet),
     ["arn:api", "arn:worker"],
-    "a rule matching one node leaves it alone",
+    "read by name, the view follows its new version",
   );
 
   const saved = await callText(client, "overwrite_view", {

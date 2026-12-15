@@ -126,12 +126,61 @@ test("withViews passes on an error loading views, so the model sees it", async (
   await t.rejects(viewed.list(), { message: "views.json is invalid" });
 });
 
-test("a view does not stop the resolver defaulting to the only snapshot", async (t) => {
-  const single = makeStore([
-    { ref: { id: "prod-20261205000000" }, graph: graph(["fn-0", "fn-1"]) },
+test("a view read by name follows its latest version", async (t) => {
+  // The view is overwritten between calls, as overwrite_view would.
+  let saved = quiet(1, "fn-0");
+  const resolve = createStateResolver(
+    withViews(store(), {
+      read: async (environment) => (environment === "prod" ? [saved] : []),
+    }),
+  );
+  const byName = { type: "view", environment: "prod", name: "quiet" } as const;
+  t.same(nodeIds((await resolve(byName)).graph), [
+    "account",
+    "fn-0",
+    "fn-1",
+    "fn-2",
   ]);
-  const resolve = createStateResolver(withViews(single, prodViews));
-  t.same(nodeIds((await resolve()).graph), ["account", "fn-0", "fn-1"]);
+
+  saved = quiet(2, "fn-*");
+  t.same(nodeIds((await resolve(byName)).graph), [
+    "account",
+    "account-functions",
+  ]);
+
+  // A pinned build is cached by its id, which always names that build, but
+  // once it is no longer listed a resolver that has not built it refuses it.
+  const fresh = createStateResolver(
+    withViews(store(), { read: async () => [saved] }),
+  );
+  await t.rejects(
+    fresh({ type: "pinned_view", id: "prod-20261205000000~quiet@v1" }),
+    { message: /No view with id .*@v1: the view has changed.*"type": "view"/ },
+  );
+  t.same(
+    nodeIds(
+      (await fresh({ type: "pinned_view", id: "prod-20261205000000~quiet@v2" }))
+        .graph,
+    ),
+    ["account", "account-functions"],
+  );
+});
+
+test("the resolver names what it could not find", async (t) => {
+  const resolve = createStateResolver(withViews(store(), prodViews));
+  await t.rejects(
+    resolve({ type: "view", environment: "prod", name: "loud" }),
+    {
+      message: /prod has no view named loud. Its views are: quiet/,
+    },
+  );
+  await t.rejects(
+    resolve({ type: "view", environment: "staging", name: "quiet" }),
+    { message: /staging has no view named quiet. Its views are: none/ },
+  );
+  await t.rejects(resolve({ type: "snapshot", id: "prod-20990101000000" }), {
+    message: /No snapshot with id prod-20990101000000/,
+  });
 });
 
 test("ViewSchema refuses a view without a description or a version", async (t) => {

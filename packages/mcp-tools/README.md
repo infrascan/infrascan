@@ -71,7 +71,7 @@ const views: ViewStore = {
 const server = createInfrascanMcpServer(store, { views });
 ```
 
-A view keeps no history: its `version` counts its changes, and is raised with each one. `ViewSchema` (zod) validates a view as it is stored. Each view is listed after its snapshot as a graph of its own, with the id `<snapshot id>~<name>@v<version>`, e.g. `prod-20261205143012~no-pr-previews@v1`, and a `view` field describing it, so every tool reads it through its `graph` argument. A new version or a new snapshot gives the view a new id, as graph ids must name contents that never change, and snapshot ids must not contain `~`. With no `graph` argument, tools still read the only snapshot. An error loading views reaches the model as a tool error, so it can fix the views it wrote.
+A view keeps no history: its `version` counts its changes, and is raised with each one. `ViewSchema` (zod) validates a view as it is stored. Each view is listed after its snapshot as a graph of its own, with the id `<snapshot id>~<name>@v<version>`, e.g. `prod-20261205143012~no-pr-previews@v1`, and a `view` field describing it. A new version or a new snapshot gives the view a new id, as graph ids must name contents that never change, and snapshot ids must not contain `~`. Tools read a view by name, `{ type: "view", environment, name }`, which follows it to its latest id, or pin one build by its id (see [the graph argument](#the-graph-argument)). An error loading views reaches the model as a tool error, so it can fix the views it wrote.
 
 With views, the server also offers `preview_view`, which tries translations on the latest snapshot of the environment it is given without saving them, or shows a saved view's translations. It reports node and edge counts before and after, the nodes each rule collapsed into, and a warning for each rule that collapsed nothing, so the model can iterate on a view the user describes. To serve views on your own `McpServer`, wrap the store with `withViews(store, views)` and call `registerPreviewView(server, viewed, createStateResolver(viewed), views)`.
 
@@ -114,7 +114,7 @@ registerListGraphs(server, store);
 registerTools(server, createStateResolver(store));
 ```
 
-The query tools never see the store: `registerTools` takes a `ResolveState`, `(graph?: string) => Promise<ScanState>`, and `createStateResolver` builds the caching one for a store. Tools carry no server instructions, so pass `SERVER_INSTRUCTIONS` in your server's own instructions, joined with any of your own.
+The query tools never see the store: `registerTools` takes a `ResolveState`, `(graph: GraphSelector) => Promise<ScanState>`, and `createStateResolver` builds the caching one for a store. Tools carry no server instructions, so pass `SERVER_INSTRUCTIONS` in your server's own instructions, joined with any of your own.
 
 `@modelcontextprotocol/sdk` and `zod` are peer dependencies, so the server you create and the tools share one copy of each.
 
@@ -132,7 +132,17 @@ The query tools never see the store: `registerTools` takes a `ResolveState`, `(g
 | `fork_view`                   | With [views](#views) only: saves a new view of an environment's latest snapshot, changing no saved view, and returns its graph id. Writes only view metadata.                                                                                                                                        |
 | `overwrite_view`              | With [views](#views) only: replaces a saved view, at its next version, and returns its new graph id. Writes only view metadata.                                                                                                                                                                      |
 
-Every query tool takes an optional `graph` argument: a snapshot id from `list_graphs`. It may be omitted only when the store holds a single snapshot; otherwise the tool returns an error listing the ids, rather than guess between environments. To compare two snapshots, call the same tool with each id. The view tools instead take a required `environment`, one of those `list_graphs` returns, and use its latest snapshot, so the model always says which environment a view is for.
+### The graph argument
+
+Every query tool takes a required `graph` argument, whose `type` says what kind of graph it names, so the server never works it out from an id:
+
+| `graph`                                                                | Reads                                                                                                                              |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `{ type: "snapshot", id: "prod-20261205143012" }`                      | One scan. It never changes.                                                                                                        |
+| `{ type: "view", environment: "prod", name: "no-pr-previews" }`        | A saved view at its latest version over the environment's latest snapshot, so it keeps working as the view and scans change.       |
+| `{ type: "pinned_view", id: "prod-20261205143012~no-pr-previews@v2" }` | One build of a view. It always shows that build, but can stop resolving once the view changes or the environment is scanned again. |
+
+The values come from `list_graphs`, and a mismatched type, such as a view's id passed as a snapshot, is refused. To compare two graphs, call the same tool with each. `GraphSelectorSchema` (zod) validates the argument. The view tools instead take a required `environment`, one of those `list_graphs` returns, and use its latest snapshot, so the model always says which environment a view is for.
 
 Paged tools take `limit` and `cursor` and respond with `{ items, total, nextCursor }`; call again with `nextCursor` until it is absent.
 

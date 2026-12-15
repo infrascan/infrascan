@@ -1,5 +1,6 @@
 import type { InformationalGraph } from "@infrascan/informational-serializer";
 import type { ScanMetadata } from "@infrascan/shared-types";
+import type { GraphSelector } from "./tools/graph-input";
 import {
   buildScanState,
   type ResolveState,
@@ -61,17 +62,6 @@ export interface GraphStore {
   get(id: string): Promise<InformationalGraph | undefined>;
 }
 
-/** The most snapshot ids named in an error message. */
-const MAX_LISTED_IDS = 10;
-
-function describeIds(refs: GraphRef[]): string {
-  const ids = refs.map((ref) => ref.id).sort();
-  const shown = ids.slice(0, MAX_LISTED_IDS).join(", ");
-  return ids.length > MAX_LISTED_IDS
-    ? `${shown} and ${ids.length - MAX_LISTED_IDS} more`
-    : shown;
-}
-
 /**
  * Thrown when a tool call's graph cannot be resolved. Tool handlers let it
  * propagate: the MCP server returns its message to the model as a tool error.
@@ -83,48 +73,46 @@ export class GraphResolutionError extends Error {
 /**
  * createStateResolver
  *
- * The glue between a GraphStore and the query tools: resolves a snapshot id
- * to a ScanState, building each snapshot's ScanState once. Snapshots are
- * immutable, so caching by id is always correct.
- *
- * With no id, it uses the only snapshot when the store holds exactly one,
- * and otherwise throws rather than guess which environment was meant.
+ * The glue between a GraphStore and the query tools: resolves the graph a
+ * tool call names to its ScanState, building each graph's ScanState once.
+ * A snapshot or pinned view is named by its id. A view named by environment
+ * and name resolves, on every call, to the id list_graphs gives it now. Ids
+ * name immutable contents, so caching by id is always correct.
  */
 export function createStateResolver(store: GraphStore): ResolveState {
   const cache = new Map<string, Promise<ScanState>>();
 
-  async function load(id: string): Promise<ScanState> {
-    const graph = await store.get(id);
-    if (graph == null) {
-      throw new GraphResolutionError(
-        `No graph with id ${id}. Call list_graphs for the available ids.`,
-      );
-    }
-    return buildScanState(graph);
+  async function load(graph: GraphSelector, id: string): Promise<ScanState> {
+    const found = await store.get(id);
+    if (found != null) return buildScanState(found);
+    throw new GraphResolutionError(
+      graph.type === "pinned_view"
+        ? `No view with id ${id}: the view has changed, or the environment was scanned again, since that id was listed. To follow the view's latest version, pass { "type": "view", "environment": ..., "name": ... }, or call list_graphs for the current ids.`
+        : `No snapshot with id ${id}. Call list_graphs for the available ids.`,
+    );
   }
 
-  async function resolveId(graph: string | undefined): Promise<string> {
-    if (graph != null) return graph;
-    // A view is a way of seeing a snapshot, not a choice between scans.
-    const refs = (await store.list()).filter((ref) => ref.view == null);
-    if (refs.length === 1) return refs[0].id;
-    if (refs.length === 0) {
-      throw new GraphResolutionError(
-        "There are no graphs yet: scan the infrastructure first.",
-      );
-    }
+  async function idOf(graph: GraphSelector): Promise<string> {
+    if (graph.type !== "view") return graph.id;
+    const refs = await store.list();
+    const views = refs.filter(
+      (ref) => ref.environment === graph.environment && ref.view != null,
+    );
+    const found = views.find((ref) => ref.view?.name === graph.name);
+    if (found != null) return found.id;
+    const names = views.map((ref) => ref.view?.name).sort();
     throw new GraphResolutionError(
-      `There are ${refs.length} graphs, so pass one as graph: ${describeIds(
-        refs,
-      )}. Call list_graphs to see each graph's environment, scan time and scope.`,
+      `${graph.environment} has no view named ${graph.name}. Its views are: ${
+        names.length > 0 ? names.join(", ") : "none"
+      }. Call list_graphs for the environments and their views.`,
     );
   }
 
   return async (graph) => {
-    const id = await resolveId(graph);
+    const id = await idOf(graph);
     let state = cache.get(id);
     if (state == null) {
-      state = load(id);
+      state = load(graph, id);
       cache.set(id, state);
       // A failed load is not cached, so a later call can try again.
       state.catch(() => cache.delete(id));

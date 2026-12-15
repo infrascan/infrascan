@@ -2,7 +2,13 @@ import { test } from "tap";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Node } from "@infrascan/informational-serializer";
 import { registerSearchInfrastructure } from "./search";
-import { makeNode, makeState, resolveTo, callTool } from "./test-helpers";
+import {
+  makeNode,
+  makeState,
+  resolveTo,
+  callTool,
+  TEST_GRAPH,
+} from "./test-helpers";
 
 function makeServer(nodes: Node[]) {
   const server = new McpServer({ name: "test", version: "1.0.0" });
@@ -17,9 +23,10 @@ interface Page {
 }
 
 async function search(server: McpServer, input: Record<string, unknown>) {
-  return (await callTool(server, "search_infrastructure", input)) as
-    | Page
-    | string;
+  return (await callTool(server, "search_infrastructure", {
+    graph: TEST_GRAPH,
+    ...input,
+  })) as Page | string;
 }
 
 const ids = (page: Page | string) =>
