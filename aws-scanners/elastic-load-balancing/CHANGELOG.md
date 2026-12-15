@@ -1,5 +1,12 @@
 # @infrascan/aws-elastic-load-balancing-scanner
 
+## 0.9.2
+
+### Patch Changes
+
+- Updated dependencies [[`ef757bbbf5e39dec3063a292072768b40b7ea63b`](https://github.com/infrascan/infrascan/commit/ef757bbbf5e39dec3063a292072768b40b7ea63b)]:
+  - @infrascan/core@0.9.0
+
 ## 0.9.1
 
 ### Patch Changes
