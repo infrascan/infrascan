@@ -1,7 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
-import type { Node } from "@infrascan/informational-serializer";
-import type { ResolveState } from "./state";
+import type { ResolveState, ScanState } from "./state";
 import { graphInput } from "./graph-input";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import { VPC_NODE_TYPES } from "./vpc";
@@ -10,15 +9,39 @@ import { VPC_NODE_TYPES } from "./vpc";
 export const MAX_IDS = 20;
 
 /**
- * The ids a node can be requested by: its resource id (usually an ARN), and
- * for VPC resources the short AWS id in its label (e.g. `subnet-…`), which is
- * what list_vpc_resources returns. Other nodes' labels are names, so they are
- * not matched; that is a search, not a lookup.
+ * Where in graph order the nodes requestable by each id are. A node can be
+ * requested by its resource id (usually an ARN), and for VPC resources the
+ * short AWS id in its label (e.g. `subnet-…`), which is what
+ * list_vpc_resources returns. Other nodes' labels are names, so they are not
+ * matched; that is a search, not a lookup.
  */
-function requestableIds(node: Node): string[] {
-  return VPC_NODE_TYPES.has(node.$graph.nodeType)
-    ? [node.resource.id, node.$graph.label]
-    : [node.resource.id];
+function indexRequestableIds(state: ScanState): Map<string, number[]> {
+  const positions = new Map<string, number[]>();
+  const add = (id: string, position: number) => {
+    const known = positions.get(id);
+    if (known == null) positions.set(id, [position]);
+    else known.push(position);
+  };
+  state.graph.nodes.forEach((node, position) => {
+    add(node.resource.id, position);
+    const { nodeType, label } = node.$graph;
+    if (VPC_NODE_TYPES.has(nodeType) && label !== node.resource.id) {
+      add(label, position);
+    }
+  });
+  return positions;
+}
+
+/** Each graph's index, built by the first call that reads the graph. */
+const requestableIds = new WeakMap<ScanState, Map<string, number[]>>();
+
+function requestableIdsOf(state: ScanState): Map<string, number[]> {
+  let positions = requestableIds.get(state);
+  if (positions == null) {
+    positions = indexRequestableIds(state);
+    requestableIds.set(state, positions);
+  }
+  return positions;
 }
 
 function textResult(text: string) {
@@ -53,13 +76,18 @@ export function registerGetInfrastructureEntities(
     async ({ ids, graph }) => {
       const state = await resolveState(graph);
       const requested = [...new Set(ids.map((id) => id.trim()))];
-      const wanted = new Set(requested);
-      const found = new Set<string>();
-      const nodes = state.graph.nodes.filter((node) => {
-        const matches = requestableIds(node).filter((id) => wanted.has(id));
-        matches.forEach((id) => found.add(id));
-        return matches.length > 0;
-      });
+      const positions = requestableIdsOf(state);
+      const found = new Set<number>();
+      const notFound: string[] = [];
+      for (const id of requested) {
+        const at = positions.get(id);
+        if (at == null) notFound.push(id);
+        else at.forEach((position) => found.add(position));
+      }
+      // In graph order, whatever order the ids were given in.
+      const nodes = [...found]
+        .sort((a, b) => a - b)
+        .map((position) => state.graph.nodes[position]);
 
       if (nodes.length === 0) {
         return textResult(
@@ -68,7 +96,6 @@ export function registerGetInfrastructureEntities(
           )}. Ids are exact: pass a resource id (usually an ARN) or a VPC resource's short id from list_vpc_resources.`,
         );
       }
-      const notFound = requested.filter((id) => !found.has(id));
       return textResult(
         JSON.stringify(notFound.length > 0 ? { nodes, notFound } : { nodes }),
       );

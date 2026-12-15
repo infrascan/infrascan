@@ -44,27 +44,81 @@ function directlyInVpc(node: Node, vpcId: string): boolean {
   return node.network?.vpc?.id === vpcId || node.$graph.parent === vpcId;
 }
 
-function nodesOfType(state: ScanState, nodeType: string): Node[] {
-  return state.graph.nodes.filter((node) => node.$graph.nodeType === nodeType);
+const directly = (node: Node, { vpcId }: VpcScope) =>
+  directlyInVpc(node, vpcId);
+
+function nodesOfType(state: ScanState, nodeType: string): readonly Node[] {
+  return state.nodesByType.get(nodeType) ?? [];
 }
 
 /**
- * Ids of the subnets (`subnet-…`, the node label) and network interfaces in
- * the VPC. Flow logs and Elastic IPs reference these rather than the VPC.
+ * One VPC of one graph, as a list_vpc_resources call sees it. Some kinds are
+ * in the VPC through other resources, such as a flow log through the subnet
+ * it logs. What those kinds look up is worked out once per call, when first
+ * asked for, not once for every node tested.
  */
-function idsInVpc(state: ScanState, vpcId: string): Set<string> {
-  const ids = new Set<string>([vpcId]);
-  for (const node of state.graph.nodes) {
-    const { nodeType, label } = node.$graph;
-    const isSubnetOrInterface =
-      nodeType === "ec2-subnet" || nodeType === "ec2-network-interface";
-    const isInVpc = directlyInVpc(node, vpcId);
-    if (isSubnetOrInterface && isInVpc) {
-      ids.add(label);
-      ids.add(node.resource.id);
-    }
-  }
-  return ids;
+interface VpcScope {
+  vpcId: string;
+  state: ScanState;
+  /**
+   * Ids of the VPC, and of its subnets (`subnet-…`, the node label) and
+   * network interfaces. Flow logs and Elastic IPs reference these rather
+   * than the VPC.
+   */
+  memberIds: () => ReadonlySet<string>;
+  /** Ids of the transit gateways with an attachment to the VPC. */
+  transitGatewayIds: () => ReadonlySet<string>;
+  /** Ids of the prefix lists the VPC's route tables route to. */
+  routedPrefixListIds: () => ReadonlySet<string>;
+}
+
+function once<T>(compute: () => T): () => T {
+  let computed: { value: T } | undefined;
+  return () => {
+    computed ??= { value: compute() };
+    return computed.value;
+  };
+}
+
+function vpcScope(state: ScanState, vpcId: string): VpcScope {
+  const inThisVpc = (nodeType: string) =>
+    nodesOfType(state, nodeType).filter((node) => directlyInVpc(node, vpcId));
+  return {
+    vpcId,
+    state,
+    memberIds: once(() => {
+      const ids = new Set<string>([vpcId]);
+      for (const nodeType of ["ec2-subnet", "ec2-network-interface"]) {
+        for (const node of inThisVpc(nodeType)) {
+          ids.add(node.$graph.label);
+          ids.add(node.resource.id);
+        }
+      }
+      return ids;
+    }),
+    transitGatewayIds: once(() => {
+      const ids = new Set<string>();
+      for (const attachment of inThisVpc("ec2-transit-gateway-attachment")) {
+        const id = (attachment as Component<TransitGatewayAttachmentState>)
+          .transitGatewayAttachment?.transitGatewayId;
+        if (id != null) ids.add(id);
+      }
+      return ids;
+    }),
+    routedPrefixListIds: once(() => {
+      const ids = new Set<string>();
+      for (const table of inThisVpc("ec2-route-table")) {
+        (table as Component<RouteTableState>).routeTable?.routes?.forEach(
+          (route) => {
+            if (route.destinationPrefixListId != null) {
+              ids.add(route.destinationPrefixListId);
+            }
+          },
+        );
+      }
+      return ids;
+    }),
+  };
 }
 
 interface VpcResourceKind {
@@ -73,7 +127,7 @@ interface VpcResourceKind {
   nodeType: string;
   /** What the resource tells the model, included in the tool descriptions. */
   summary: string;
-  inVpc: (node: Node, vpcId: string, state: ScanState) => boolean;
+  inVpc: (node: Node, scope: VpcScope) => boolean;
 }
 
 function attachedToVpc(
@@ -89,55 +143,55 @@ export const VPC_RESOURCE_KINDS: VpcResourceKind[] = [
     nodeType: "ec2-subnet",
     summary:
       "Subnets carry their CIDR blocks, availability zone and public IP on launch settings.",
-    inVpc: directlyInVpc,
+    inVpc: directly,
   },
   {
     type: "security_groups",
     nodeType: "ec2-security-group",
     summary:
       "Security groups carry their inbound (network.rules) and outbound (network.egressRules) rules.",
-    inVpc: directlyInVpc,
+    inVpc: directly,
   },
   {
     type: "route_tables",
     nodeType: "ec2-route-table",
     summary:
       "Route tables carry their routes with AWS target fields, subnet associations and whether they are the main table (used by subnets without an explicit association).",
-    inVpc: directlyInVpc,
+    inVpc: directly,
   },
   {
     type: "network_acls",
     nodeType: "ec2-network-acl",
     summary:
       "Network ACLs carry their numbered allow/deny entries for inbound and outbound traffic, and the subnets they apply to.",
-    inVpc: directlyInVpc,
+    inVpc: directly,
   },
   {
     type: "network_interfaces",
     nodeType: "ec2-network-interface",
     summary:
       "Network interfaces carry their type, owner/requester, attachment, subnet, addresses and Elastic IP.",
-    inVpc: directlyInVpc,
+    inVpc: directly,
   },
   {
     type: "nat_gateways",
     nodeType: "ec2-nat-gateway",
     summary:
       "NAT gateways carry their connectivity type (public/private), subnet and addresses.",
-    inVpc: directlyInVpc,
+    inVpc: directly,
   },
   {
     type: "vpc_endpoints",
     nodeType: "ec2-vpc-endpoint",
     summary:
       "VPC endpoints carry their type, service name, route tables, subnets, interfaces and DNS entries; the endpoint policy is in resource.policy.",
-    inVpc: directlyInVpc,
+    inVpc: directly,
   },
   {
     type: "internet_gateways",
     nodeType: "ec2-internet-gateway",
     summary: "Internet gateways carry their VPC attachments.",
-    inVpc: (node, vpcId) =>
+    inVpc: (node, { vpcId }) =>
       attachedToVpc(
         (node as Component<InternetGatewayState>).internetGateway?.attachments,
         vpcId,
@@ -148,7 +202,7 @@ export const VPC_RESOURCE_KINDS: VpcResourceKind[] = [
     nodeType: "ec2-egress-only-internet-gateway",
     summary:
       "Egress-only internet gateways (IPv6 outbound only) carry their VPC attachments.",
-    inVpc: (node, vpcId) =>
+    inVpc: (node, { vpcId }) =>
       attachedToVpc(
         (node as Component<EgressOnlyInternetGatewayState>)
           .egressOnlyInternetGateway?.attachments,
@@ -160,7 +214,7 @@ export const VPC_RESOURCE_KINDS: VpcResourceKind[] = [
     nodeType: "ec2-vpn-gateway",
     summary:
       "Virtual private gateways carry their type, Amazon side ASN and VPC attachments.",
-    inVpc: (node, vpcId) =>
+    inVpc: (node, { vpcId }) =>
       attachedToVpc(
         (node as Component<VpnGatewayState>).vpnGateway?.attachments,
         vpcId,
@@ -171,7 +225,7 @@ export const VPC_RESOURCE_KINDS: VpcResourceKind[] = [
     nodeType: "ec2-vpc-peering-connection",
     summary:
       "VPC peering connections carry their status and the requester and accepter VPCs (account, region, CIDRs). Matches the VPC on either side.",
-    inVpc: (node, vpcId) => {
+    inVpc: (node, { vpcId }) => {
       const peering = (node as Component<VpcPeeringConnectionState>)
         .vpcPeeringConnection;
       return (
@@ -185,41 +239,28 @@ export const VPC_RESOURCE_KINDS: VpcResourceKind[] = [
     nodeType: "ec2-transit-gateway-attachment",
     summary:
       "Transit gateway attachments carry the transit gateway, the attached resource and the associated transit gateway route table.",
-    inVpc: directlyInVpc,
+    inVpc: directly,
   },
   {
     type: "transit_gateways",
     nodeType: "ec2-transit-gateway",
     summary:
       "Transit gateways carry their options, default route tables and CIDRs. Listed for a VPC when one of their attachments is to that VPC.",
-    inVpc: (node, vpcId, state) =>
-      nodesOfType(state, "ec2-transit-gateway-attachment").some(
-        (attachment) =>
-          directlyInVpc(attachment, vpcId) &&
-          (attachment as Component<TransitGatewayAttachmentState>)
-            .transitGatewayAttachment?.transitGatewayId === node.resource.id,
-      ),
+    inVpc: (node, scope) => scope.transitGatewayIds().has(node.resource.id),
   },
   {
     type: "managed_prefix_lists",
     nodeType: "ec2-managed-prefix-list",
     summary:
       "Managed prefix lists carry their name, owner and (for customer managed lists) CIDR entries. Listed for a VPC when one of its route tables routes to them.",
-    inVpc: (node, vpcId, state) =>
-      nodesOfType(state, "ec2-route-table").some(
-        (table) =>
-          directlyInVpc(table, vpcId) &&
-          (table as Component<RouteTableState>).routeTable?.routes?.some(
-            (route) => route.destinationPrefixListId === node.resource.id,
-          ),
-      ),
+    inVpc: (node, scope) => scope.routedPrefixListIds().has(node.resource.id),
   },
   {
     type: "dhcp_options",
     nodeType: "ec2-dhcp-options",
     summary:
       "DHCP option sets carry their configurations (domain name, name servers, NTP servers). Listed for the VPC they are associated with.",
-    inVpc: (node, vpcId, state) => {
+    inVpc: (node, { vpcId, state }) => {
       const vpc = state.nodeMap[vpcId] as Component<VpcState> | undefined;
       const dhcpOptionsId =
         vpc?.vpc?.dhcpOptionsId ?? vpc?.network?.vpc?.dhcpOptionsId;
@@ -231,9 +272,9 @@ export const VPC_RESOURCE_KINDS: VpcResourceKind[] = [
     nodeType: "ec2-flow-log",
     summary:
       "Flow logs carry the logged resource, traffic type and destination. Listed for a VPC when they log the VPC itself or one of its subnets or network interfaces.",
-    inVpc: (node, vpcId, state) => {
+    inVpc: (node, scope) => {
       const resourceId = (node as Component<FlowLogState>).flowLog?.resourceId;
-      return resourceId != null && idsInVpc(state, vpcId).has(resourceId);
+      return resourceId != null && scope.memberIds().has(resourceId);
     },
   },
   {
@@ -241,10 +282,10 @@ export const VPC_RESOURCE_KINDS: VpcResourceKind[] = [
     nodeType: "ec2-elastic-ip",
     summary:
       "Elastic IPs carry their public IP and the network interface or instance they are associated with. Listed for a VPC when associated with one of its network interfaces.",
-    inVpc: (node, vpcId, state) => {
+    inVpc: (node, scope) => {
       const interfaceId = (node as Component<ElasticIpState>).elasticIp
         ?.networkInterfaceId;
-      return interfaceId != null && idsInVpc(state, vpcId).has(interfaceId);
+      return interfaceId != null && scope.memberIds().has(interfaceId);
     },
   },
 ];
@@ -294,16 +335,18 @@ function registerListVpcResources(
         types == null || types.length === 0
           ? VPC_RESOURCE_KINDS
           : VPC_RESOURCE_KINDS.filter((kind) => types.includes(kind.type));
+      const scope = vpcScope(state, vpcId);
       const items: { id: string; type: string }[] = [];
       const counts: Record<string, number> = {};
       for (const kind of kinds) {
-        const ids = nodesOfType(state, kind.nodeType)
-          .filter((node) => kind.inVpc(node, vpcId, state))
-          .map((node) => node.$graph.label);
-        if (ids.length > 0) {
-          counts[kind.type] = ids.length;
-          items.push(...ids.map((id) => ({ id, type: kind.type })));
+        let count = 0;
+        for (const node of nodesOfType(state, kind.nodeType)) {
+          if (kind.inVpc(node, scope)) {
+            count += 1;
+            items.push({ id: node.$graph.label, type: kind.type });
+          }
         }
+        if (count > 0) counts[kind.type] = count;
       }
       if (items.length === 0) {
         return textResult(

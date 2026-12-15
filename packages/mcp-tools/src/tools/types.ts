@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { minimatch } from "minimatch";
+import { Minimatch } from "minimatch";
 import type { TaskGraphState } from "@infrascan/aws-ecs-scanner";
 import type { BaseState } from "@infrascan/shared-types";
 
@@ -30,7 +30,9 @@ export function buildFlexibleMatcher(
     return (val: string) => val === name;
   }
   if (type === "glob") {
-    return (val: string) => minimatch(val, name);
+    // Parsed once, not for every value it is tested against.
+    const glob = new Minimatch(name);
+    return (val: string) => glob.match(val);
   }
   if (type === "regex") {
     const regex = new RegExp(name);
