@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as z from "zod";
-import { Node, Readable } from "@infrascan/shared-types";
 import type { ResolveState } from "./state";
 import { graphInput } from "./graph-input";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
@@ -37,8 +36,7 @@ function registerGetNeighbouringNodes(
     },
     async ({ id, depth, graph }) => {
       const state = await resolveState(graph);
-      const requestedNode = state.deserializedGraph.getNode(id);
-      if (requestedNode == null) {
+      if (!state.neighbours.has(id)) {
         return {
           content: [
             { type: "text", text: "No nodes found with the given id." },
@@ -50,19 +48,15 @@ function registerGetNeighbouringNodes(
       // most once: following every edge again from nodes already reached
       // (including back along the edge just walked) grows as
       // degree^depth, which is millions of visits at depth 5 on a busy node.
-      const reached = new Set<string>([requestedNode.$graph.id]);
-      let frontier: Readable<Node>[] = [requestedNode];
+      const reached = new Set<string>([id]);
+      let frontier = [id];
       for (let level = 0; level < depth && frontier.length > 0; level += 1) {
-        const next: Readable<Node>[] = [];
+        const next: string[] = [];
         for (const node of frontier) {
-          const neighbours = [
-            ...Object.values(node.outgoingEdges ?? {}).map((e) => e.target),
-            ...Object.values(node.incomingEdges ?? {}).map((e) => e.source),
-          ];
-          for (const neighbour of neighbours) {
-            const alreadyReached = reached.has(neighbour.$graph.id);
+          for (const neighbour of state.neighbours.get(node) ?? []) {
+            const alreadyReached = reached.has(neighbour);
             if (!alreadyReached) {
-              reached.add(neighbour.$graph.id);
+              reached.add(neighbour);
               next.push(neighbour);
             }
           }

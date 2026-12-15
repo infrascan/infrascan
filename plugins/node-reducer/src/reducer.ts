@@ -1,5 +1,5 @@
 import { EdgeConflictError } from "@infrascan/core";
-import { minimatch } from "minimatch";
+import { Minimatch } from "minimatch";
 
 import type {
   Graph,
@@ -42,16 +42,25 @@ function isRegexRule(rule: ReducerRule): rule is RegexRule {
   return "regex" in rule;
 }
 
-export function applyRule(rule: ReducerRule, node: Readable<Node>): boolean {
+/**
+ * The rule as a test of node ids. A glob is parsed once here, rather than
+ * for every node it is tested against.
+ */
+export function ruleMatcher(rule: ReducerRule): (id: string) => boolean {
   if (isGlobRule(rule)) {
-    return minimatch(node.$graph.id, rule.glob);
+    const glob = new Minimatch(rule.glob);
+    return (id) => glob.match(id);
   }
   if (isRegexRule(rule)) {
     // Not regex.test: with a global or sticky regex, test carries lastIndex
     // over from the previous call, which skips nodes. search ignores lastIndex.
-    return node.$graph.id.search(rule.regex) !== -1;
+    return (id) => id.search(rule.regex) !== -1;
   }
-  return false;
+  return () => false;
+}
+
+export function applyRule(rule: ReducerRule, node: Readable<Node>): boolean {
+  return ruleMatcher(rule)(node.$graph.id);
 }
 
 export function addEdgeToGraphIfNotExists(
@@ -128,31 +137,41 @@ export function collapseNodes(
   graph.addNode(newNode);
 
   const collapsedIds = new Set(nodes.map((node) => node.$graph.id));
+  // The new node's edges so far, so that an edge many of the nodes share is
+  // added once, rather than added again and refused for each of them.
+  const targets = new Set<string>();
+  const sources = new Set<string>();
   for (const node of nodes) {
     Object.values(node.outgoingEdges).forEach((outgoing) => {
-      if (collapsedIds.has(outgoing.target.$graph.id)) {
+      const target = outgoing.target.$graph.id;
+      if (collapsedIds.has(target)) {
         return;
       }
-      const edgeToInsert = {
-        name: outgoing.name,
-        source: newNode.$graph.id,
-        target: outgoing.target.$graph.id,
-        metadata: outgoing.metadata,
-      };
-      addEdgeToGraphIfNotExists(graph, edgeToInsert);
+      if (!targets.has(target)) {
+        targets.add(target);
+        addEdgeToGraphIfNotExists(graph, {
+          name: outgoing.name,
+          source: newNode.$graph.id,
+          target,
+          metadata: outgoing.metadata,
+        });
+      }
       graph.removeEdge(outgoing.id);
     });
     Object.values(node.incomingEdges).forEach((incoming) => {
-      if (collapsedIds.has(incoming.source.$graph.id)) {
+      const source = incoming.source.$graph.id;
+      if (collapsedIds.has(source)) {
         return;
       }
-      const edgeToInsert = {
-        name: incoming.name,
-        source: incoming.source.$graph.id,
-        target: newNode.$graph.id,
-        metadata: incoming.metadata,
-      };
-      addEdgeToGraphIfNotExists(graph, edgeToInsert);
+      if (!sources.has(source)) {
+        sources.add(source);
+        addEdgeToGraphIfNotExists(graph, {
+          name: incoming.name,
+          source,
+          target: newNode.$graph.id,
+          metadata: incoming.metadata,
+        });
+      }
       graph.removeEdge(incoming.id);
     });
   }
@@ -168,11 +187,12 @@ export function reduceGraphWithRules(
     for (const rule of serviceRules) {
       // Read the graph again for each rule, as an earlier rule may have removed nodes this one matches.
       // Unclear how collapsing a node with children would work, ignore all non-leaf nodes.
+      const matches = ruleMatcher(rule);
       const nodesToCollapse = graph.nodes.filter(
         (node) =>
           node.resource.category === service &&
           Object.keys(node.children ?? {}).length === 0 &&
-          applyRule(rule, node),
+          matches(node.$graph.id),
       );
 
       const nodesByParent = new Map<string | undefined, Readable<Node>[]>();

@@ -1,5 +1,6 @@
 import type { InformationalGraph } from "@infrascan/informational-serializer";
 import * as z from "zod";
+import { recent } from "./cache";
 import type { GraphRef, GraphStore } from "./store";
 import {
   applyTranslations,
@@ -175,6 +176,13 @@ export function latestOfEachEnvironment(refs: GraphRef[]): GraphRef[] {
 }
 
 /**
+ * How many snapshots' graphs withViews keeps to build views over. Views are
+ * only ever of an environment's latest snapshot, so a few cover the
+ * environments in use.
+ */
+const MAX_SNAPSHOT_GRAPHS = 4;
+
+/**
  * withViews
  *
  * A GraphStore serving `store`'s snapshots and, for each environment, its
@@ -182,19 +190,25 @@ export function latestOfEachEnvironment(refs: GraphRef[]): GraphRef[] {
  * with a `view` field describing it, so every tool reads it through its
  * `graph` argument. A view's graph is built when it is first read, by
  * applying its translations to the snapshot's graph.
+ *
+ * It keeps the graphs of the snapshots last read, so that building a view,
+ * or its next version, does not read and parse its snapshot again. A
+ * snapshot and the views built over it share that one graph.
  */
 export function withViews(
   store: GraphStore,
   views: Pick<ViewStore, "read">,
 ): GraphStore {
-  async function listViews() {
-    const snapshots = await store.list();
-    const listed = await Promise.all(
-      latestOfEachEnvironment(snapshots).map(async (snapshot) => {
-        const environmentViews = await views.read(snapshot.environment);
-        return environmentViews.map((view) => ({
-          view,
-          ref: {
+  const remember = recent<InformationalGraph | undefined>(MAX_SNAPSHOT_GRAPHS);
+  const snapshotGraph = (id: string) => remember(id, () => store.get(id));
+
+  return {
+    async list() {
+      const snapshots = await store.list();
+      const listed = await Promise.all(
+        latestOfEachEnvironment(snapshots).map(async (snapshot) => {
+          const environmentViews = await views.read(snapshot.environment);
+          return environmentViews.map((view) => ({
             ...snapshot,
             id: viewId(snapshot.id, view),
             view: {
@@ -203,34 +217,36 @@ export function withViews(
               description: view.description,
               snapshot: snapshot.id,
             },
-          },
-        }));
-      }),
-    );
-    return { snapshots, views: listed.flat() };
-  }
-
-  return {
-    async list() {
-      const listed = await listViews();
-      return [...listed.snapshots, ...listed.views.map(({ ref }) => ref)];
+          }));
+        }),
+      );
+      return [...snapshots, ...listed.flat()];
     },
 
     async get(id): Promise<InformationalGraph | undefined> {
-      const isView = id.includes(VIEW_SEPARATOR);
-      if (!isView) return store.get(id);
-      const found = (await listViews()).views.find(({ ref }) => ref.id === id);
-      if (found == null) return undefined;
-      const { view } = found.ref;
-      const graph = await store.get(view.snapshot);
+      const [snapshotId] = id.split(VIEW_SEPARATOR);
+      if (snapshotId === id) return snapshotGraph(id);
+      // A view is of its environment's latest snapshot, so only that
+      // environment's views are read.
+      const snapshots = await store.list();
+      const snapshot = latestOfEachEnvironment(snapshots).find(
+        (ref) => ref.id === snapshotId,
+      );
+      if (snapshot == null) return undefined;
+      const environmentViews = await views.read(snapshot.environment);
+      const view = environmentViews.find(
+        (candidate) => viewId(snapshot.id, candidate) === id,
+      );
+      if (view == null) return undefined;
+      const graph = await snapshotGraph(snapshot.id);
       if (graph == null) return undefined;
       try {
-        return await applyTranslations(graph, found.view.translations);
+        return await applyTranslations(graph, view.translations);
       } catch (err) {
-        const last = found.view.lastRendered;
+        const last = view.lastRendered;
         throw new Error(
           `View ${view.name} v${view.version} could not be built over ${
-            view.snapshot
+            snapshot.id
           }: ${(err as Error).message}. ${
             last == null
               ? "It has never been built."

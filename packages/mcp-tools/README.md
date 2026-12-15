@@ -37,7 +37,7 @@ interface GraphRef {
 }
 ```
 
-A snapshot id must name contents that never change: a new scan makes a new id. The server builds each snapshot's state once and caches it by id, and asks the store on every call, so snapshots stored after the server started are served without restarting it. `get` receives ids from the model, so a store validates an id before building a path or key from it.
+A snapshot id must name contents that never change: a new scan makes a new id. The server asks the store on every call, so snapshots stored after the server started are served without restarting it. It builds each graph's state once and keeps it by id while the graph is among the 16 last read (`createStateResolver(store, { maxStates })` sets the number), so a server that runs for days does not keep every snapshot and view it ever read. A state indexes the graph `get` returned and copies none of it, so treat that graph as read-only. `get` receives ids from the model, so a store validates an id before building a path or key from it.
 
 ### Views
 
@@ -75,7 +75,7 @@ A view keeps no history: its `version` counts its changes, and is raised with ea
 
 With views, the server also offers `preview_view`, which tries translations on the latest snapshot of the environment it is given without saving them, or shows a saved view's translations. It reports node and edge counts before and after, the nodes each rule collapsed into, and a warning for each rule that collapsed nothing, so the model can iterate on a view the user describes. To serve views on your own `McpServer`, wrap the store with `withViews(store, views)` and call `registerPreviewView(server, viewed, createStateResolver(viewed), views)`.
 
-Two tools then save it, so that the user decides whether a change keeps the old view: views keep no history. `fork_view` saves a new view, under a name no view has yet, and changes no saved view: use it for a brand-new view, or to keep a view and save a change beside it. `overwrite_view` replaces the saved view with that name, at its next version: what it replaced is gone. Both build the view over the latest snapshot before saving, so a view that cannot be built is not saved, and save one view at a time, so two saves at once do not lose either's change. Both respond with `graph`, `{ type: "view", environment, name }`, which reads the view by name and stays the same as it changes, and `pinned`, `{ type: "pinned_view", id }`, which reads only the build just saved. They write only the view's definition, never cloud resources, so they are low risk: their titles and descriptions say so, both are annotated as reaching no outside system (`openWorldHint: false`), and only `overwrite_view` as destructive (`destructiveHint: true`). The server's instructions gain `VIEW_INSTRUCTIONS`, which tell the model to write a view when the user describes how they want to see their infrastructure, and to ask whether to replace or keep a view when changing it.
+Two tools then save it, so that the user decides whether a change keeps the old view: views keep no history. `fork_view` saves a new view, under a name no view has yet, and changes no saved view: use it for a brand-new view, or to keep a view and save a change beside it. `overwrite_view` replaces the saved view with that name, at its next version: what it replaced is gone. Both refuse a name that does not suit them before building anything, then build the view over the latest snapshot before saving, so a view that cannot be built is not saved, and save one view at a time, so two saves at once do not lose either's change. Both respond with `graph`, `{ type: "view", environment, name }`, which reads the view by name and stays the same as it changes, and `pinned`, `{ type: "pinned_view", id }`, which reads only the build just saved. They write only the view's definition, never cloud resources, so they are low risk: their titles and descriptions say so, both are annotated as reaching no outside system (`openWorldHint: false`), and only `overwrite_view` as destructive (`destructiveHint: true`). The server's instructions gain `VIEW_INSTRUCTIONS`, which tell the model to write a view when the user describes how they want to see their infrastructure, and to ask whether to replace or keep a view when changing it.
 
 A view records the last snapshot it was built over without an error, and at which version, in its `lastRendered`: `fork_view` and `overwrite_view` record it, and so does `preview_view` when it previews a saved view as it is. If a view cannot be built over a new snapshot, the error says when it last was, so the model can fix it. Reading a view through the query tools writes nothing, so they stay read-only. `preview_view` is annotated as writing (`readOnlyHint: false`), but only `lastRendered`: not destructive, idempotent and reaching no outside system. Their titles and descriptions say they write view metadata only. The server's instructions gain `VIEW_INSTRUCTIONS`, which tell the model to write a view when the user describes how they want to see their infrastructure, and to ask whether to fork or overwrite when changing one.
 
@@ -114,7 +114,7 @@ registerListGraphs(server, store);
 registerTools(server, createStateResolver(store));
 ```
 
-The query tools never see the store: `registerTools` takes a `ResolveState`, `(graph: GraphSelector) => Promise<ScanState>`, and `createStateResolver` builds the caching one for a store. Tools carry no server instructions, so pass `SERVER_INSTRUCTIONS` in your server's own instructions, joined with any of your own.
+The query tools never see the store: `registerTools` takes a `ResolveState`, `(graph: GraphSelector) => Promise<ScanState>`, and `createStateResolver` builds the caching one for a store. A `ScanState` is the graph with its indexes: `nodeMap` by resource id, `nodesByType`, and `neighbours`, the ids each node shares an edge with. Tools carry no server instructions, so pass `SERVER_INSTRUCTIONS` in your server's own instructions, joined with any of your own.
 
 `@modelcontextprotocol/sdk` and `zod` are peer dependencies, so the server you create and the tools share one copy of each.
 
@@ -148,7 +148,7 @@ Paged tools take `limit` and `cursor` and respond with `{ items, total, nextCurs
 
 ## Translations
 
-`applyTranslations(graph, translations)` returns a copy of an informational graph with translations applied in order, each to the result of the ones before it. The given graph is left as it is.
+`applyTranslations(graph, translations)` returns an informational graph with translations applied in order, each to the result of the ones before it. The given graph is left as it is. No node is copied: the graph returned holds the same node objects for the nodes no translation took out, so a view costs little memory beside its snapshot. Treat both graphs as read-only.
 
 There is one kind of translation so far, `reduce`, named after the node reducer it runs. It collapses the nodes an `@infrascan/node-reducer-plugin` rule matches into one node per parent, which keeps their edges:
 

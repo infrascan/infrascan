@@ -1,5 +1,6 @@
 import type { InformationalGraph } from "@infrascan/informational-serializer";
 import type { ScanMetadata } from "@infrascan/shared-types";
+import { recent } from "./cache";
 import type { GraphSelector } from "./tools/graph-input";
 import {
   buildScanState,
@@ -71,16 +72,36 @@ export class GraphResolutionError extends Error {
 }
 
 /**
+ * How many graphs' ScanStates a resolver keeps unless told otherwise. A view
+ * gets a new id with every change and every scan, so a server that runs for
+ * days would otherwise keep every build of every view it ever read.
+ */
+export const DEFAULT_MAX_STATES = 16;
+
+export interface StateResolverOptions {
+  /**
+   * The most graphs whose ScanState is kept at once. Past it, the graph read
+   * longest ago is dropped, and built again if it is read again.
+   */
+  maxStates?: number;
+}
+
+/**
  * createStateResolver
  *
  * The glue between a GraphStore and the query tools: resolves the graph a
- * tool call names to its ScanState, building each graph's ScanState once.
+ * tool call names to its ScanState, building each graph's ScanState once
+ * while it is among the `maxStates` last read.
  * A snapshot or pinned view is named by its id. A view named by environment
  * and name resolves, on every call, to the id list_graphs gives it now. Ids
  * name immutable contents, so caching by id is always correct.
  */
-export function createStateResolver(store: GraphStore): ResolveState {
-  const cache = new Map<string, Promise<ScanState>>();
+export function createStateResolver(
+  store: GraphStore,
+  { maxStates = DEFAULT_MAX_STATES }: StateResolverOptions = {},
+): ResolveState {
+  // A failed load is not kept, so a later call can try again.
+  const remember = recent<ScanState>(maxStates);
 
   async function load(graph: GraphSelector, id: string): Promise<ScanState> {
     const found = await store.get(id);
@@ -110,13 +131,6 @@ export function createStateResolver(store: GraphStore): ResolveState {
 
   return async (graph) => {
     const id = await idOf(graph);
-    let state = cache.get(id);
-    if (state == null) {
-      state = load(graph, id);
-      cache.set(id, state);
-      // A failed load is not cached, so a later call can try again.
-      state.catch(() => cache.delete(id));
-    }
-    return state;
+    return remember(id, () => load(graph, id));
   };
 }

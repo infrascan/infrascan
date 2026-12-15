@@ -7,6 +7,7 @@ import type {
 import {
   applyTranslations,
   GraphTranslationSchema,
+  translate,
   type GraphTranslation,
 } from "./translations";
 import { buildScanState } from "./tools/state";
@@ -110,6 +111,87 @@ test("applyTranslations applies translations in order, each on the last one's re
     { source: "account-functions", target: "account-buckets", metadata: {} },
   ]);
   t.ok(buildScanState(translated), "the query tools can load the result");
+});
+
+test("applyTranslations copies no node: the nodes left are the graph's own", async (t) => {
+  const original = graph();
+  const before = structuredClone(original);
+  const translated = await applyTranslations(original, [reduceFunctions]);
+
+  const table = original.nodes.find((n) => n.$graph.id === "table");
+  t.equal(
+    translated.nodes.find((n) => n.$graph.id === "table"),
+    table,
+    "a node left as it was is the same object",
+  );
+  const collapsed = translated.nodes.find(
+    (n) => n.$graph.id === "account-functions",
+  );
+  t.same(Object.keys(collapsed ?? {}).sort(), [
+    "$graph",
+    "$metadata",
+    "location",
+    "resource",
+    "tags",
+    "tenant",
+  ]);
+  t.same(original, before, "the given graph is left as it is");
+});
+
+test("a collapsed node can take the id of a node removed before it", async (t) => {
+  const original = graph();
+  original.nodes.push(node("account-functions", "s3", "account"));
+  const translated = await applyTranslations(original, [
+    { type: "remove", nodes: ["account-functions"] },
+    reduceFunctions,
+  ]);
+
+  const collapsed = translated.nodes.find(
+    (n) => n.$graph.id === "account-functions",
+  );
+  t.equal(collapsed?.resource.category, "lambda");
+  t.same(collapsed?.tags, [{ key: "functions::count", value: "2" }]);
+});
+
+test("translate reports what each translation took out and added", async (t) => {
+  const original = graph();
+  const { graph: translated, steps } = await translate(original, [
+    reduceFunctions,
+    { type: "remove", nodes: ["account-functions"] },
+    { type: "hide-isolated" },
+  ]);
+  const ids = (nodes: Node[]) => nodes.map((n) => n.$graph.id);
+
+  t.same(
+    steps.map(({ translation, removed, added }) => ({
+      type: translation.type,
+      removed: ids(removed),
+      added: ids(added),
+    })),
+    [
+      {
+        type: "reduce",
+        removed: ["fn-0", "fn-1"],
+        added: ["account-functions"],
+      },
+      { type: "remove", removed: ["account-functions"], added: [] },
+      {
+        type: "hide-isolated",
+        removed: ["account", "bucket-0", "bucket-1", "table"],
+        added: [],
+      },
+    ],
+  );
+  t.equal(steps[0].removed[0], original.nodes[1], "as the graph held them");
+  t.same(steps[1].removed[0].tags, [{ key: "functions::count", value: "2" }]);
+  t.same(translated, { nodes: [], edges: [] });
+});
+
+test("translate returns the graph and no steps when there are no translations", async (t) => {
+  const original = graph();
+  const translated = await translate(original, []);
+  t.equal(translated.graph, original);
+  t.same(translated.steps, []);
 });
 
 test("applyTranslations rejects a translation of an unknown type", async (t) => {

@@ -13,6 +13,20 @@ import {
   EdgeNotFoundError,
 } from "./errors";
 
+export interface GraphOptions {
+  /**
+   * Whether addNode deep clones the node it is given, so the graph owns its
+   * nodes' state. Defaults to true.
+   *
+   * With false, each node is a shallow copy: its components are the objects
+   * given to addNode. Use it to build a graph over a large input that is only
+   * read, where cloning every node costs more than the work done on the
+   * graph. Neither the input nor the graph's nodes may then be changed in
+   * place.
+   */
+  cloneNodes?: boolean;
+}
+
 /**
  * In memory graph model used by the Infrascan SDK.
  * The graph is built using object references to support recursive lookups (e.g. `node.edges.outgoing["edge-1"].target.edges.incoming["edge-1"].source` and so on.)
@@ -21,9 +35,10 @@ import {
  * useful for graphs which need to translate a node or set of nodes under a new parent, while maintaining their edges.
  * Specifically for infrascan, this is used to allow the basic system diagram translate nodes that exist under network primitives like VPCs without
  * removing their existing edges.
+ * @param {GraphOptions} options
  * @returns {_Graph}
  */
-export function Graph(): _Graph {
+export function Graph({ cloneNodes = true }: GraphOptions = {}): _Graph {
   const nodes: Record<string, Readable<Node>> = {};
   const edges: Record<string, Readable<Edge>> = {};
 
@@ -54,7 +69,7 @@ export function Graph(): _Graph {
     }
     try {
       const completedNode: Readable<Node> = {
-        ...structuredClone(node),
+        ...(cloneNodes ? structuredClone(node) : node),
         incomingEdges: {},
         outgoingEdges: {},
         children: undefined,

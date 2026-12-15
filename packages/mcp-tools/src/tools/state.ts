@@ -1,4 +1,4 @@
-import { Graph } from "@infrascan/core";
+import { NodeConflictError, NodeNotFoundError } from "@infrascan/core";
 import type {
   Node,
   InformationalGraph,
@@ -12,6 +12,10 @@ import type { GraphSelector } from "./graph-input";
  * Built once per snapshot and cached by its id: a snapshot never changes, so
  * neither does its ScanState.
  *
+ * It indexes the graph's own nodes and copies none of them, so a ScanState
+ * costs little more memory than the graph it was built from. Treat it, and
+ * the graph, as read-only.
+ *
  * Keeping this as a plain data object (no I/O) makes it straightforward to
  * construct hand-crafted instances in unit tests.
  */
@@ -20,8 +24,14 @@ export interface ScanState {
   graph: InformationalGraph;
   /** Node lookup by resource ID — O(1) access for graph traversal. */
   nodeMap: Record<string, Node>;
-  /** Live @infrascan/core Graph instance for edge/neighbour traversal. */
-  deserializedGraph: ReturnType<typeof Graph>;
+  /** The nodes of each `$graph.nodeType`, in graph order. */
+  nodesByType: ReadonlyMap<string, readonly Node[]>;
+  /**
+   * The ids of the nodes each node shares an edge with, by `$graph.id`: the
+   * targets of its outgoing edges, then the sources of its incoming ones.
+   * Every node has an entry, empty when it has no edges.
+   */
+  neighbours: ReadonlyMap<string, readonly string[]>;
 }
 
 /**
@@ -30,24 +40,40 @@ export interface ScanState {
  * Converts a parsed InformationalGraph into a ScanState.  Pure function —
  * no I/O, so the graph can come from a file, object storage or a
  * hand-crafted test fixture.
+ *
+ * Throws for a graph that does not hold together: two nodes with one id, a
+ * node listed before its parent, or an edge to a node the graph lacks.
  */
 export function buildScanState(graph: InformationalGraph): ScanState {
   const nodeMap: Record<string, Node> = {};
-  const deserializedGraph = Graph();
+  const nodesByType = new Map<string, Node[]>();
+  const neighbours = new Map<string, string[]>();
 
   graph.nodes.forEach((node) => {
-    nodeMap[node.resource.id] = node;
-    deserializedGraph.addNode(node);
-    if (node.$graph.parent != null) {
-      deserializedGraph.addChild(node.$graph.parent, node.resource.id);
+    const { id, parent, nodeType } = node.$graph;
+    if (neighbours.has(id)) throw new NodeConflictError(id);
+    if (parent != null && !neighbours.has(parent)) {
+      throw new NodeNotFoundError(parent);
     }
+    neighbours.set(id, []);
+    nodeMap[node.resource.id] = node;
+    const sameType = nodesByType.get(nodeType);
+    if (sameType == null) nodesByType.set(nodeType, [node]);
+    else sameType.push(node);
   });
 
-  graph.edges.forEach((edge) => {
-    deserializedGraph.addEdge({ ...edge, metadata: {} });
+  // Two passes, so each node's outgoing neighbours come before its incoming.
+  graph.edges.forEach(({ source, target }) => {
+    const ofSource = neighbours.get(source);
+    if (ofSource == null) throw new NodeNotFoundError(source);
+    if (!neighbours.has(target)) throw new NodeNotFoundError(target);
+    ofSource.push(target);
+  });
+  graph.edges.forEach(({ source, target }) => {
+    neighbours.get(target)?.push(source);
   });
 
-  return { graph, nodeMap, deserializedGraph };
+  return { graph, nodeMap, nodesByType, neighbours };
 }
 
 /**

@@ -236,16 +236,14 @@ export function registerSearchInfrastructure(
         throw err;
       }
 
-      const summaries = state.graph.nodes
-        .filter((node) => tests.every((matches) => matches(node)))
-        .map((node) => ({
-          id: node.resource.id,
-          name: node.resource.name,
-          nodeType: node.$graph.nodeType,
-          category: node.resource.category,
-        }));
+      const found =
+        tests.length === 0
+          ? state.graph.nodes
+          : state.graph.nodes.filter((node) =>
+              tests.every((matches) => matches(node)),
+            );
 
-      if (summaries.length === 0) {
+      if (found.length === 0) {
         const described = active
           .map(({ key, value }) => `${key} ${String(value)}`)
           .join(", ");
@@ -253,7 +251,19 @@ export function registerSearchInfrastructure(
           `No nodes found matching ${described}. Drop a filter to widen the search.`,
         );
       }
-      return textResult(JSON.stringify(paginate(summaries, { limit, cursor })));
+      // Summarise only the page returned, not every node found.
+      const page = paginate(found, { limit, cursor });
+      return textResult(
+        JSON.stringify({
+          ...page,
+          items: page.items.map((node) => ({
+            id: node.resource.id,
+            name: node.resource.name,
+            nodeType: node.$graph.nodeType,
+            category: node.resource.category,
+          })),
+        }),
+      );
     },
   );
 }
