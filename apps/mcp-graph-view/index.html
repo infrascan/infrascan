@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Infrascan graph</title>
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <div class="heading">
+          <h1 id="title">Infrascan graph</h1>
+          <p id="counts"></p>
+        </div>
+        <button id="fit" type="button" disabled>Fit</button>
+        <button id="fullscreen" type="button" hidden>Full screen</button>
+      </header>
+      <main>
+        <div id="graph-canvas" aria-label="Infrastructure graph"></div>
+        <aside id="details" hidden>
+          <h2 id="details-title"></h2>
+          <dl id="details-rows"></dl>
+        </aside>
+        <p id="status" role="status">Waiting for the graph…</p>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

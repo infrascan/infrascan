@@ -1,0 +1,173 @@
+/*
+ * The host's theme, from the variables MCP Apps hosts pass in, with
+ * defaults for hosts that pass none.
+ */
+:root {
+  color-scheme: light dark;
+  --graph-text: var(--color-text-primary, light-dark(#1f2328, #e6edf3));
+  --graph-muted: var(--color-text-secondary, light-dark(#59636e, #9198a1));
+  --graph-line: var(--color-text-tertiary, light-dark(#818b98, #6e7681));
+  --graph-accent: var(--color-text-info, light-dark(#0969da, #4493f8));
+  --graph-danger: var(--color-text-danger, light-dark(#d1242f, #f85149));
+  --graph-background: var(
+    --color-background-primary,
+    light-dark(#ffffff, #0d1117)
+  );
+  --graph-panel: var(--color-background-secondary, light-dark(#f6f8fa, #151b23));
+  --graph-border: var(--color-border-primary, light-dark(#d1d9e0, #3d444d));
+  --graph-radius: var(--border-radius-md, 6px);
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: var(--font-text-sm-size, 14px);
+  color: var(--graph-text);
+  background: var(--graph-background);
+}
+
+/* The host's theme, not the operating system's, picks the defaults. */
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Hidden even where a rule below sets display. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 540px;
+}
+
+[data-display-mode="fullscreen"] .app {
+  height: 100vh;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--graph-border);
+}
+
+.heading {
+  flex: 1;
+  min-width: 0;
+}
+
+h1 {
+  margin: 0;
+  font-size: var(--font-heading-sm-size, 15px);
+  font-weight: var(--font-weight-semibold, 600);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#counts {
+  margin: 0;
+  color: var(--graph-muted);
+  font-size: var(--font-text-xs-size, 12px);
+}
+
+button {
+  font: inherit;
+  font-size: var(--font-text-xs-size, 12px);
+  color: var(--graph-text);
+  background: var(--graph-panel);
+  border: 1px solid var(--graph-border);
+  border-radius: var(--graph-radius);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+#graph-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+#status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  color: var(--graph-muted);
+}
+
+#status[data-kind="error"] {
+  color: var(--graph-danger);
+}
+
+#status[data-kind="notice"] {
+  inset: auto 0 0 0;
+  display: block;
+  padding: 6px 12px;
+  font-size: var(--font-text-xs-size, 12px);
+  background: var(--graph-panel);
+  border-top: 1px solid var(--graph-border);
+}
+
+#details {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: min(320px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  padding: 10px 12px;
+  background: var(--graph-panel);
+  border: 1px solid var(--graph-border);
+  border-radius: var(--graph-radius);
+  box-shadow: var(--shadow-md, 0 4px 12px rgb(0 0 0 / 0.15));
+}
+
+#details h2 {
+  margin: 0 0 6px;
+  font-size: var(--font-text-md-size, 14px);
+  overflow-wrap: anywhere;
+}
+
+#details dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: var(--font-text-xs-size, 12px);
+}
+
+#details dt {
+  color: var(--graph-muted);
+}
+
+#details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono, ui-monospace, monospace);
+}

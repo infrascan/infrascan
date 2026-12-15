@@ -1,0 +1,32 @@
+{
+  "name": "@infrascan/mcp-graph-view",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The MCP App page that draws an Infrascan graph inline in an AI assistant",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "test": "tap --allow-incomplete-coverage",
+    "test:browser": "tap --allow-incomplete-coverage --timeout=120 browser-test/graph-view.ts",
+    "lint": "tsc --noEmit && prettier \"src/**/*.ts\" \"browser-test/**/*.ts\" vite.config.ts -c && eslint .",
+    "lint:fix": "prettier \"src/**/*.ts\" \"browser-test/**/*.ts\" vite.config.ts -w ; eslint . --fix",
+    "clean": "rm -rf dist node_modules .tap"
+  },
+  "devDependencies": {
+    "@infrascan/cytoscape-serializer": "workspace:^",
+    "@infrascan/informational-serializer": "workspace:^",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/core": "^2.4.0",
+    "@modelcontextprotocol/ext-apps": "^2.1.0",
+    "@types/cytoscape": "3.21.9",
+    "@types/node": "catalog:",
+    "cytoscape": "3.30.2",
+    "esbuild": "^0.28.2",
+    "playwright": "1.63.0",
+    "tap": "^21",
+    "typescript": "5.8.3",
+    "vite": "^7.0.0",
+    "vite-plugin-singlefile": "^2.3.4",
+    "zod": "^4.6.7"
+  }
+}
