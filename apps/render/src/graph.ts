@@ -1,129 +1,77 @@
-import type {
-  CytoscapeNode as Node,
-  CytoscapeEdge as Edge,
-} from "@infrascan/cytoscape-serializer";
-import type { Core, CytoscapeOptions } from "cytoscape";
+import {
+  createViewer,
+  type GraphElement,
+  type GraphStyle,
+  type SpritesheetData,
+  type Viewer,
+} from "@infrascan/graph-renderer";
+import awsStyle from "@infrascan/graph-renderer/presets/aws/style.json";
+import awsIcons from "@infrascan/graph-renderer/presets/aws/icons.json";
+import awsIconsImage from "@infrascan/graph-renderer/presets/aws/icons.png";
 
-type GraphElement = Node | Edge;
+const ACCOUNT = "123456789012";
+const REGION = `${ACCOUNT}-eu-west-1`;
 
-function buildNode(id: string): Node {
-  return {
-    group: "nodes",
-    data: {
-      id,
-      $metadata: {
-        version: "0.0.0",
-        timestamp: Date.now(),
-      },
-      $graph: {
-        id,
-        label: id,
-        nodeClass: "visual",
-        nodeType: "generic",
-      },
-      tenant: {
-        provider: "aws",
-        tenantId: "123456789012",
-      },
-      resource: {
-        category: "generic",
-        id,
-        name: id,
-      },
-    },
-  };
+function buildNode(
+  id: string,
+  type: string,
+  parent?: string,
+  name: string = id,
+): GraphElement {
+  return { group: "nodes", data: { id, type, parent, name } };
 }
 
-function buildEdge(id: string, source: string, target: string): Edge {
+function buildEdge(source: string, target: string, name: string): GraphElement {
   return {
     group: "edges",
-    data: { id, name: id, source, target },
+    data: { id: `${source}-${name}-${target}`, name, source, target },
   };
 }
 
 export const DEFAULT_GRAPH_CONTENT: GraphElement[] = [
-  buildNode("node-1"),
-  buildNode("node-2"),
-  buildNode("node-3"),
-  buildEdge("edge-1", "node-1", "node-2"),
-  buildEdge("edge-2", "node-2", "node-3"),
-  buildEdge("edge-3", "node-3", "node-1"),
+  buildNode(ACCOUNT, "AWS-Account", undefined, `Account ${ACCOUNT}`),
+  buildNode(REGION, "AWS-Region", ACCOUNT, "eu-west-1"),
+  buildNode("api", "api-gateway", REGION, "orders-api"),
+  buildNode("handler", "lambda-function", REGION, "orders-handler"),
+  buildNode("table", "dynamodb-table", REGION, "orders"),
+  buildNode("queue", "sqs-queue", REGION, "order-events"),
+  buildNode("worker", "lambda-function", REGION, "fulfilment-worker"),
+  buildNode("bucket", "s3-bucket", REGION, "invoices"),
+  buildEdge("api", "handler", "invokes"),
+  buildEdge("handler", "table", "writes"),
+  buildEdge("handler", "queue", "sends"),
+  buildEdge("queue", "worker", "triggers"),
+  buildEdge("worker", "bucket", "writes"),
+  buildEdge("worker", "table", "reads"),
 ];
 
-type GraphCache = {
-  checksum: string;
-  graphData: GraphElement[];
-};
-
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
-async function getChecksum(content: string): Promise<string> {
-  const bufferedGraphContent = encoder.encode(content);
-  const graphHashBuffer = await window.crypto.subtle.digest(
-    "SHA-256",
-    bufferedGraphContent,
-  );
-  return decoder.decode(graphHashBuffer);
-}
-
-type CytoscapeGraphBuilder = (opts: CytoscapeOptions) => Core;
 export type RenderWindow = Window & {
-  cytoscape?: CytoscapeGraphBuilder;
-  graph?: Core;
+  graph?: Viewer;
 };
-let stylesheet = [
-  {
-    selector: "edge",
-    style: {
-      width: "1px",
-      "background-color": "#000",
-      "curve-style": "bezier",
-      "target-arrow-shape": "triangle",
-    },
-  },
-];
-function updateRenderedGraph(graphContent: GraphElement[]) {
-  const _window = window as RenderWindow;
-  if (_window.cytoscape != null) {
-    _window.graph = _window.cytoscape({
-      container: document.getElementById("graph-canvas") as HTMLDivElement,
-      elements: graphContent,
-      style: stylesheet,
-    });
-  }
-}
 
-export async function setupGraphEntryListener(textArea: HTMLTextAreaElement) {
-  let graphContent: GraphCache = {
-    checksum: await getChecksum(JSON.stringify(DEFAULT_GRAPH_CONTENT)),
-    graphData: DEFAULT_GRAPH_CONTENT,
-  };
+/**
+ * Draws the graph typed into the text area, redrawing whenever its contents change to a different, valid graph.
+ */
+export function setupGraphEntryListener(
+  textArea: HTMLTextAreaElement,
+  canvas: HTMLElement,
+) {
+  const viewer = createViewer(canvas, {
+    graph: DEFAULT_GRAPH_CONTENT,
+    style: awsStyle as GraphStyle,
+    spritesheets: [{ data: awsIcons as SpritesheetData, image: awsIconsImage }],
+    theme: "dark",
+  });
+  (window as RenderWindow).graph = viewer;
 
-  fetch("https://d3flxncytuj99u.cloudfront.net/graph-styles/default.json")
-    .then((response) => response.json())
-    .then((stylesheetPayload) => {
-      stylesheet = stylesheetPayload;
-    })
-    .catch((err) => {
-      console.error("Failed to load stylesheet", err.message);
-    });
-
-  // seed graph
-  updateRenderedGraph(graphContent.graphData);
-
-  textArea.addEventListener("input", async () => {
-    const currentContent = textArea.value.trim();
+  let shown = JSON.stringify(DEFAULT_GRAPH_CONTENT);
+  textArea.addEventListener("input", () => {
     try {
-      const parsedGraphData = JSON.parse(currentContent);
-      const newGraphChecksum = await getChecksum(
-        JSON.stringify(parsedGraphData),
-      );
-      if (graphContent.checksum !== newGraphChecksum) {
-        graphContent = {
-          checksum: newGraphChecksum,
-          graphData: parsedGraphData,
-        };
-        updateRenderedGraph(graphContent.graphData);
+      const parsed = JSON.parse(textArea.value.trim());
+      const serialized = JSON.stringify(parsed);
+      if (serialized !== shown) {
+        shown = serialized;
+        viewer.setGraph(parsed);
       }
     } catch (err) {
       console.error("Failed to parse input as JSON: ", (err as Error).message);

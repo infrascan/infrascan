@@ -9,9 +9,7 @@
     "preview": "vite preview"
   },
   "devDependencies": {
-    "@infrascan/cytoscape-serializer": "workspace:^",
-    "@infrascan/shared-types": "workspace:^",
-    "cytoscape": "^3.31.0",
+    "@infrascan/graph-renderer": "workspace:^",
     "typescript": "5.8.3",
     "vite": "^7.0.0"
   }
