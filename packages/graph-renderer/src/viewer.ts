@@ -1,5 +1,9 @@
 import type { SpritesheetSource } from "./atlas";
-import { GraphRenderer, type NodeConnection } from "./renderer";
+import {
+  GraphRenderer,
+  type NodeConnection,
+  type NodeDetails,
+} from "./renderer";
 import type {
   GraphData,
   GraphElement,
@@ -15,11 +19,27 @@ export interface ViewerOptions {
   /** `auto` follows the system's setting. Default: `auto`. */
   theme?: "dark" | "light" | "auto";
   layout?: LayoutOptions;
+  /**
+   * The buttons shown for the selected node, in place of the viewer's own Hide button. Called each time the panel
+   * is drawn, so the buttons can depend on the node.
+   */
+  actions?: (details: NodeDetails) => ViewerAction[];
+}
+
+export interface ViewerAction {
+  label: string;
+  /** Said by screen readers and shown on hover. Default: the label. */
+  title?: string;
+  run: () => void;
 }
 
 export interface Viewer {
   renderer: GraphRenderer;
+  /** The element the viewer built inside the container. Its `--isg-*` custom properties carry the theme. */
+  root: HTMLElement;
   setGraph: (graph: GraphData | GraphElement[]) => void;
+  setTheme: (theme: "dark" | "light") => void;
+  getTheme: () => "dark" | "light";
   destroy: () => void;
 }
 
@@ -57,6 +77,8 @@ const CSS = `
   color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .isg-button:hover { background: var(--isg-hover); }
 .isg-button:focus-visible, .isg-result:focus-visible, .isg-link:focus-visible { outline: 2px solid var(--isg-accent); }
+.isg-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; }
+.isg-actions .isg-button { border: 1px solid var(--isg-border); }
 .isg-stats { position: absolute; left: 12px; bottom: 12px; padding: 4px 10px; color: var(--isg-muted);
   font-size: 12px; pointer-events: none; }
 .isg-panel { position: absolute; top: 12px; right: 12px; bottom: 12px; width: 340px; max-width: calc(100% - 24px);
@@ -175,11 +197,14 @@ export function createViewer(
   button("+", "Zoom in", () => renderer.zoomBy(1.5));
   button("−", "Zoom out", () => renderer.zoomBy(1 / 1.5));
   button("Fit", "Fit the graph in view", () => renderer.fit());
-  button("Theme", "Switch between light and dark", () => {
-    theme = theme === "dark" ? "light" : "dark";
+  const setTheme = (next: "dark" | "light") => {
+    theme = next;
     root.dataset.theme = theme;
     renderer.setTheme(theme);
-  });
+  };
+  button("Theme", "Switch between light and dark", () =>
+    setTheme(theme === "dark" ? "light" : "dark"),
+  );
   const showAll = button("", "Show the hidden nodes again", () =>
     renderer.show(),
   );
@@ -250,14 +275,29 @@ export function createViewer(
     close.type = "button";
     close.setAttribute("aria-label", "Close");
     close.addEventListener("click", () => renderer.select(null));
-    const hide = element("button", "isg-button", "Hide");
-    hide.type = "button";
-    hide.setAttribute("aria-label", "Hide this node and its connections");
-    hide.addEventListener("click", () => renderer.hide(node.id));
-    header.append(heading, hide, close);
+    header.append(heading, close);
+    const actions = options.actions?.(details) ?? [
+      {
+        label: "Hide",
+        title: "Hide this node and its connections",
+        run: () => renderer.hide(node.id),
+      },
+    ];
+    const actionRow = element("div", "isg-actions");
+    actions.forEach((action) => {
+      const created = element("button", "isg-button", action.label);
+      created.type = "button";
+      created.title = action.title ?? action.label;
+      created.setAttribute("aria-label", action.title ?? action.label);
+      created.addEventListener("click", action.run);
+      actionRow.append(created);
+    });
 
     const body = element("div", "isg-body");
     body.append(element("div", "isg-id", node.id));
+    if (actions.length > 0) {
+      body.append(actionRow);
+    }
     if (details.ancestors.length > 0) {
       body.append(element("h3", undefined, "Inside"));
       const path = element("div", "isg-path");
@@ -419,7 +459,10 @@ export function createViewer(
 
   return {
     renderer,
+    root,
     setGraph,
+    setTheme,
+    getTheme: () => theme,
     destroy: () => {
       document.removeEventListener("keydown", onKey);
       renderer.destroy();

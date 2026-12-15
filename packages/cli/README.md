@@ -214,6 +214,10 @@ To serve a store somewhere else, add `--store` with its absolute path: `mcp --st
 
 The server lists the store on every call, so new scans are served without restarting it. A committed snapshot never changes, so its manifest is read once, and its graph is kept while it is among those last read. Its `list_graphs` tool lists the environments with their latest snapshots, and each snapshot's id, environment, scan times, and accounts and regions, and every other tool names the graph it reads in its `graph` argument: a snapshot by id, or a view by environment and name.
 
+#### Seeing a graph in the conversation
+
+In a client that supports [MCP Apps](https://github.com/modelcontextprotocol/ext-apps), ask the assistant to show you an environment or a view and it draws the graph in the conversation, with the `show_view` tool. There you can search, select a resource to see what it connects to, and shape a [view](#views) by clicking: remove a resource, collapse the resources like it into one node, expand a collapsed node, hide the resources connected to nothing, undo, and save what you see as a view. You can also ask for a change in words, in the box under the graph or in the conversation, and the assistant draws the changed graph. Nothing is saved until you save it. In other clients, `show_view` describes the same graph in text.
+
 #### Views
 
 A view is an environment's latest snapshot with noise removed, such as hundreds of similar resources collapsed into one node. Describe the view you want to your AI assistant, such as which resources are noise, and it writes the view with `infrascan mcp`'s `preview_view`, `fork_view` and `overwrite_view` tools. Views are kept in a `views.json` in the environment's folder in the store, e.g. `~/.infrascan/store/prod/views.json`:

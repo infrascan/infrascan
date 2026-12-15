@@ -8,7 +8,7 @@ export type {
   RendererOptions,
 } from "./renderer";
 export { createViewer } from "./viewer";
-export type { Viewer, ViewerOptions } from "./viewer";
+export type { Viewer, ViewerAction, ViewerOptions } from "./viewer";
 export type { IconLocation, SpritesheetSource } from "./atlas";
 export { buildModel, hiddenFrom, fromElements, toGraphData } from "./model";
 export type { GraphModel } from "./model";

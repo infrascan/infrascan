@@ -254,6 +254,41 @@ test("mcp serves the views in an environment's views.json", async (t) => {
   t.match(invalid.text, /views\.json is invalid/, "the model sees what to fix");
 });
 
+test("mcp draws graphs in the conversation with the view app", async (t) => {
+  const store = t.testdir(storeFixture);
+  const client = await serve(t, ["--store", store]);
+
+  const { tools } = await client.listTools();
+  const show = tools.find((tool) => tool.name === "show_view");
+  const uri = (show?._meta as { ui?: { resourceUri?: string } } | undefined)?.ui
+    ?.resourceUri;
+  t.equal(uri, "ui://infrascan/view.html");
+
+  const { contents } = await client.readResource({ uri: uri as string });
+  const page = contents[0] as { mimeType?: string; text?: string };
+  t.equal(page.mimeType, "text/html;profile=mcp-app");
+  t.match(page.text, /^<!doctype html>/, "the built page is served");
+  t.notMatch(
+    page.text,
+    /<script[^>]+src=|<link[^>]+href=/,
+    "the page loads nothing else",
+  );
+
+  const shown = await callText(client, "show_view", { environment: "prod" });
+  t.match(JSON.parse(shown.text), {
+    snapshot: "prod-20261205143012",
+    nodes: { before: 2, after: 2 },
+  });
+  const loaded = await callText(client, "load_view_graph", {
+    environment: "prod",
+    translations: [{ type: "remove", nodes: ["arn:api"] }],
+  });
+  t.same(
+    JSON.parse(loaded.text).graph.nodes.map(({ id }: { id: string }) => id),
+    ["arn:worker"],
+  );
+});
+
 test("mcp exits with status 1 and a message on stderr for a bad store", async (t) => {
   const dir = t.testdir({
     home: { "notes.txt": "" },
