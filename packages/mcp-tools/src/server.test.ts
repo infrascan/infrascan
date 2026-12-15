@@ -6,17 +6,20 @@ import {
   type CallToolResult,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { InformationalGraph } from "@infrascan/informational-serializer";
-import { createInfrascanMcpServer } from "./server";
+import {
+  createInfrascanMcpServer,
+  type InfrascanMcpServerOptions,
+} from "./server";
 import { SERVER_INSTRUCTIONS } from "./instructions";
 import type { GraphRef, GraphStore } from "./store";
+import type { ViewStore } from "./views";
 import { makeNode, makeStore } from "./tools/test-helpers";
-import { withViews } from "./views";
 
-async function connect(store: GraphStore) {
+async function connect(store: GraphStore, options?: InfrascanMcpServerOptions) {
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "1.0.0" });
-  await createInfrascanMcpServer(store).connect(serverTransport);
+  await createInfrascanMcpServer(store, options).connect(serverTransport);
   await client.connect(clientTransport);
   return client;
 }
@@ -134,14 +137,14 @@ t.test("list_graphs lists by environment, latest first", async (t) => {
 t.test(
   "a view is listed after its snapshot and read through the graph argument",
   async (t) => {
-    const store = withViews(
-      makeStore([
-        {
-          ref: { id: "prod-20261205143012" },
-          graph: graphOf("pr-1-api", "pr-2-api", "orders-api"),
-        },
-      ]),
-      async () => [
+    const store = makeStore([
+      {
+        ref: { id: "prod-20261205143012" },
+        graph: graphOf("pr-1-api", "pr-2-api", "orders-api"),
+      },
+    ]);
+    const views: ViewStore = {
+      read: async () => [
         {
           name: "no-previews",
           description: "prod without PR previews",
@@ -154,8 +157,8 @@ t.test(
           ],
         },
       ],
-    );
-    const client = await connect(store);
+    };
+    const client = await connect(store, { views });
     t.teardown(() => client.close());
 
     const { graphs } = JSON.parse(text(await call(client, "list_graphs"))) as {

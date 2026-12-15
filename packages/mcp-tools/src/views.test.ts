@@ -53,8 +53,10 @@ function store() {
   ]);
 }
 
-const prodViews = async (environment: string) =>
-  environment === "prod" ? [quiet()] : [];
+const prodViews = {
+  read: async (environment: string) =>
+    environment === "prod" ? [quiet()] : [],
+};
 
 test("withViews lists each view once, on its environment's latest snapshot", async (t) => {
   const refs = await withViews(store(), prodViews).list();
@@ -91,7 +93,9 @@ test("withViews builds a view by applying its translations to the snapshot", asy
 });
 
 test("withViews names a view's version in its id", async (t) => {
-  const viewed = withViews(store(), async () => [quiet(2, "nothing-*")]);
+  const viewed = withViews(store(), {
+    read: async () => [quiet(2, "nothing-*")],
+  });
   const [view] = (await viewed.list()).filter((ref) => ref.view != null);
 
   t.equal(view.id, "prod-20261205000000~quiet@v2");
@@ -114,8 +118,10 @@ test("withViews returns undefined for a view id it does not list", async (t) => 
 });
 
 test("withViews passes on an error loading views, so the model sees it", async (t) => {
-  const viewed = withViews(store(), async () => {
-    throw new Error("views.json is invalid");
+  const viewed = withViews(store(), {
+    read: async () => {
+      throw new Error("views.json is invalid");
+    },
   });
   await t.rejects(viewed.list(), { message: "views.json is invalid" });
 });

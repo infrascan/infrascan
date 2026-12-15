@@ -41,31 +41,36 @@ A snapshot id must name contents that never change: a new scan makes a new id. T
 
 ### Views
 
-A view is a named list of [translations](#translations) that an environment's latest snapshot is seen through, e.g. with noisy resources collapsed. `withViews` wraps a store to serve them:
+A view is a named list of [translations](#translations) that an environment's latest snapshot is seen through, e.g. with noisy resources collapsed. Give the server a `ViewStore`, whose `read(environment)` returns the environment's views, to serve them:
 
 ```ts
-import { withViews } from "@infrascan/mcp-tools";
+import { createInfrascanMcpServer, type ViewStore } from "@infrascan/mcp-tools";
 
-const viewed = withViews(store, async (environment) => [
-  {
-    name: "no-pr-previews",
-    description: "prod without per-PR preview stacks",
-    version: 1,
-    translations: [
-      {
-        type: "reduce",
-        rule: {
-          id: "pr-previews",
-          service: "lambda",
-          glob: "arn:aws:lambda:*:*:function:pr-*",
+const views: ViewStore = {
+  read: async (environment) => [
+    {
+      name: "no-pr-previews",
+      description: "prod without per-PR preview stacks",
+      version: 1,
+      translations: [
+        {
+          type: "reduce",
+          rule: {
+            id: "pr-previews",
+            service: "lambda",
+            glob: "arn:aws:lambda:*:*:function:pr-*",
+          },
         },
-      },
-    ],
-  },
-]);
+      ],
+    },
+  ],
+};
+const server = createInfrascanMcpServer(store, { views });
 ```
 
 A view keeps no history: its `version` counts its changes, and is raised with each one. `ViewSchema` (zod) validates a view as it is stored. Each view is listed after its snapshot as a graph of its own, with the id `<snapshot id>~<name>@v<version>`, e.g. `prod-20261205143012~no-pr-previews@v1`, and a `view` field describing it, so every tool reads it through its `graph` argument. A new version or a new snapshot gives the view a new id, as graph ids must name contents that never change, and snapshot ids must not contain `~`. With no `graph` argument, tools still read the only snapshot. An error loading views reaches the model as a tool error, so it can fix the views it wrote.
+
+With views, the server also offers `preview_view`, which tries translations on an environment's latest snapshot without saving them, or shows a saved view's translations. It reports node and edge counts before and after, the nodes each rule collapsed into, and a warning for each rule that collapsed nothing, so the model can iterate on a view the user describes. To serve views on your own `McpServer`, wrap the store with `withViews(store, views)` and call `registerPreviewView(server, viewed, createStateResolver(viewed), views)`.
 
 ## Usage
 
@@ -114,6 +119,7 @@ The query tools never see the store: `registerTools` takes a `ResolveState`, `(g
 | `get_available_categories`    | The categories present in the graph.                                                                                                                                                                                                                                                                 |
 | `get_neighbouring_node_ids`   | Ids of nodes related to a node, up to depth 5, across permission, network and structural edges.                                                                                                                                                                                                      |
 | `list_vpc_resources`          | Paged ids of the networking resources in a VPC, by kind, with per-kind counts.                                                                                                                                                                                                                       |
+| `preview_view`                | With [views](#views) only: the effect of translations on an environment's latest snapshot, or a saved view's translations, saving nothing.                                                                                                                                                           |
 
 Every tool but `list_graphs` takes an optional `graph` argument: a snapshot id from `list_graphs`. It may be omitted only when the store holds a single snapshot; otherwise the tool returns an error listing the ids, rather than guess between environments. To compare two snapshots, call the same tool with each id.
 

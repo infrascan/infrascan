@@ -3,6 +3,17 @@ import { SERVER_INSTRUCTIONS } from "./instructions";
 import { createStateResolver, type GraphStore } from "./store";
 import { registerTools } from "./tools/index";
 import { registerListGraphs } from "./tools/list-graphs";
+import { registerPreviewView } from "./tools/view-tools";
+import { withViews, type ViewStore } from "./views";
+
+export interface InfrascanMcpServerOptions {
+  /**
+   * Where each environment's views are kept. With it, the server serves the
+   * views of each environment's latest snapshot, and preview_view lets the
+   * model try translations for them.
+   */
+  views?: ViewStore;
+}
 
 /**
  * createInfrascanMcpServer
@@ -17,10 +28,16 @@ import { registerListGraphs } from "./tools/list-graphs";
  * cached by its id. The server keeps no session state, so one server can
  * serve several sessions.
  *
+ * With `options.views`, it also serves each environment's views, and lets the
+ * model try translations for them with preview_view.
+ *
  * To offer the tools on any other MCP server, under its own name and next to
  * its own tools, call registerTools and registerListGraphs instead.
  */
-export function createInfrascanMcpServer(store: GraphStore): McpServer {
+export function createInfrascanMcpServer(
+  store: GraphStore,
+  options: InfrascanMcpServerOptions = {},
+): McpServer {
   const server = new McpServer(
     {
       name: "infrascan-mcp-server",
@@ -30,8 +47,16 @@ export function createInfrascanMcpServer(store: GraphStore): McpServer {
     { instructions: SERVER_INSTRUCTIONS },
   );
 
-  registerListGraphs(server, store);
-  registerTools(server, createStateResolver(store));
+  if (options.views == null) {
+    registerListGraphs(server, store);
+    registerTools(server, createStateResolver(store));
+    return server;
+  }
 
+  const viewed = withViews(store, options.views);
+  const resolveState = createStateResolver(viewed);
+  registerListGraphs(server, viewed);
+  registerTools(server, resolveState);
+  registerPreviewView(server, viewed, resolveState, options.views);
   return server;
 }
