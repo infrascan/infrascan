@@ -118,6 +118,28 @@ The query tools never see the store: `registerTools` takes a `ResolveState`, `(g
 
 `@modelcontextprotocol/sdk` and `zod` are peer dependencies, so the server you create and the tools share one copy of each.
 
+### The view app
+
+Give the server the page of an [MCP App](https://github.com/modelcontextprotocol/ext-apps) as well as a `ViewStore`, and it offers `show_view`, which draws a graph in the conversation in clients that support MCP Apps. [`@infrascan/mcp-view-app`](../mcp-view-app) builds the page:
+
+```ts
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const server = createInfrascanMcpServer(store, {
+  views,
+  app: {
+    html: () =>
+      readFile(require.resolve("@infrascan/mcp-view-app/app.html"), "utf8"),
+  },
+});
+```
+
+In the drawn graph the user clicks a node to remove it, collapse the nodes like it or expand a collapsed node, hides resources connected to nothing, undoes changes, and saves the result with `fork_view` or `overwrite_view`. The app tells the model the translations the user has arrived at and the node they have selected, so a request in words ("collapse the queues too") is answered by calling `show_view` again with the changed translations. In a client without MCP Apps, `show_view` responds with the same report as `preview_view`.
+
+`registerViewApp` registers the app on your own server, and `VIEW_APP_INSTRUCTIONS` is the text to add to its instructions.
+
 ## Tools
 
 | Tool                          | Returns                                                                                                                                                                                                                                                                                              |
@@ -131,6 +153,8 @@ The query tools never see the store: `registerTools` takes a `ResolveState`, `(g
 | `preview_view`                | With [views](#views) only: the effect of translations on an environment's latest snapshot, or a saved view's translations, saving nothing.                                                                                                                                                           |
 | `fork_view`                   | With [views](#views) only: saves a new view of an environment's latest snapshot, changing no saved view, and returns the `graph` argument that reads it. Writes only view metadata.                                                                                                                  |
 | `overwrite_view`              | With [views](#views) only: replaces a saved view, at its next version, and returns the `graph` argument that reads it. Writes only view metadata.                                                                                                                                                    |
+| `show_view`                   | With [the view app](#the-view-app) only: draws an environment's latest snapshot in the conversation, whole, through a saved view or through translations, and returns the same report as `preview_view`.                                                                                             |
+| `load_view_graph`             | With [the view app](#the-view-app) only, and for the app, not the model: the nodes and edges `show_view` draws for the same arguments.                                                                                                                                                               |
 
 ### The graph argument
 

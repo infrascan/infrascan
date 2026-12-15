@@ -3,6 +3,11 @@ import { SERVER_INSTRUCTIONS, VIEW_INSTRUCTIONS } from "./instructions";
 import { createStateResolver, type GraphStore } from "./store";
 import { registerTools } from "./tools/index";
 import { registerListGraphs } from "./tools/list-graphs";
+import {
+  registerViewApp,
+  VIEW_APP_INSTRUCTIONS,
+  type ViewApp,
+} from "./tools/view-app";
 import { registerPreviewView, registerSaveViews } from "./tools/view-tools";
 import { serialisedUpdates, withViews, type ViewStore } from "./views";
 
@@ -13,6 +18,12 @@ export interface InfrascanMcpServerOptions {
    * them with preview_view, fork_view and overwrite_view.
    */
   views?: ViewStore;
+  /**
+   * The page of the view app. With it and `views`, the server offers
+   * show_view, which draws a graph in the conversation where the client
+   * supports MCP Apps, and lets the user shape and save a view by clicking.
+   */
+  app?: ViewApp;
 }
 
 /**
@@ -29,7 +40,8 @@ export interface InfrascanMcpServerOptions {
  * serve several sessions.
  *
  * With `options.views`, it also serves each environment's views, and lets the
- * model write them with preview_view, fork_view and overwrite_view.
+ * model write them with preview_view, fork_view and overwrite_view. With
+ * `options.app` as well, it shows them in the conversation with show_view.
  *
  * To offer the tools on any other MCP server, under its own name and next to
  * its own tools, call registerTools and registerListGraphs instead.
@@ -45,10 +57,13 @@ export function createInfrascanMcpServer(
       version: "1.0.0",
     },
     {
-      instructions:
-        options.views == null
-          ? SERVER_INSTRUCTIONS
-          : `${SERVER_INSTRUCTIONS}\n\n${VIEW_INSTRUCTIONS}`,
+      instructions: [
+        SERVER_INSTRUCTIONS,
+        ...(options.views == null ? [] : [VIEW_INSTRUCTIONS]),
+        ...(options.views == null || options.app == null
+          ? []
+          : [VIEW_APP_INSTRUCTIONS]),
+      ].join("\n\n"),
     },
   );
 
@@ -65,5 +80,15 @@ export function createInfrascanMcpServer(
   registerTools(server, resolveState);
   registerPreviewView(server, viewed, resolveState, options.views, update);
   registerSaveViews(server, viewed, resolveState, update);
+  if (options.app != null) {
+    registerViewApp(
+      server,
+      viewed,
+      resolveState,
+      options.views,
+      update,
+      options.app,
+    );
+  }
   return server;
 }
