@@ -18,10 +18,13 @@ export {
   type ScanState,
 } from "./tools/state";
 export {
+  recordRendered,
   saveView,
+  serialisedUpdates,
   ViewSchema,
   withViews,
   type SaveMode,
+  type UpdateViews,
   type View,
   type ViewChange,
   type ViewStore,

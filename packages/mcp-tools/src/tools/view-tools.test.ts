@@ -7,7 +7,12 @@ import type {
   Node,
 } from "@infrascan/informational-serializer";
 import { createStateResolver } from "../store";
-import { withViews, type View, type ViewStore } from "../views";
+import {
+  serialisedUpdates,
+  withViews,
+  type View,
+  type ViewStore,
+} from "../views";
 import { callTool, callToolResult, makeStore } from "./test-helpers";
 import { registerPreviewView, registerSaveViews } from "./view-tools";
 
@@ -67,8 +72,9 @@ function server(views: ViewStore = memoryViews(quiet)) {
   );
   const mcp = new McpServer({ name: "test", version: "1.0.0" });
   const resolveState = createStateResolver(store);
-  registerPreviewView(mcp, store, resolveState, views);
-  registerSaveViews(mcp, store, resolveState, views);
+  const update = serialisedUpdates(views);
+  registerPreviewView(mcp, store, resolveState, views, update);
+  registerSaveViews(mcp, store, resolveState, update);
   return mcp;
 }
 
@@ -178,6 +184,7 @@ t.test(
         description: "prod with its functions collapsed",
         translations: [reduce("functions", "*")],
         version: 1,
+        lastRendered: { version: 1, snapshot: "prod-20261205000000" },
       },
     ]);
   },
@@ -220,6 +227,7 @@ t.test(
         description: "third",
         translations: [reduce("functions", "*")],
         version: 3,
+        lastRendered: { version: 3, snapshot: "prod-20261205000000" },
       },
     ]);
   },
@@ -254,5 +262,41 @@ t.test(
     );
     t.same(views.stored.get("prod"), [quiet]);
     t.notOk(views.stored.has("dev"));
+  },
+);
+
+t.test(
+  "preview_view records the snapshot a saved view was built over",
+  async (t) => {
+    const views = memoryViews(quiet);
+    await callTool(server(views), "preview_view", {
+      environment: "prod",
+      translations: [reduce("functions", "*")],
+    });
+    await callTool(server(views), "preview_view", {
+      environment: "prod",
+      view: "quiet",
+      translations: [reduce("functions", "*")],
+    });
+    t.same(
+      views.stored.get("prod"),
+      [quiet],
+      "trying a change records nothing",
+    );
+
+    const previewed = (await callTool(server(views), "preview_view", {
+      environment: "prod",
+      view: "quiet",
+    })) as { view: View };
+    t.same(views.stored.get("prod"), [
+      {
+        ...quiet,
+        lastRendered: { version: 1, snapshot: "prod-20261205000000" },
+      },
+    ]);
+    t.notOk(
+      "lastRendered" in previewed.view,
+      "the response shows what was recorded before",
+    );
   },
 );

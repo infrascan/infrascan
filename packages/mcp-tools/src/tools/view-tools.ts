@@ -10,12 +10,13 @@ import {
 } from "../translations";
 import {
   latestOfEachEnvironment,
+  recordRendered,
   saveView,
   viewId,
+  type UpdateViews,
   type View,
   type ViewStore,
 } from "../views";
-import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import type { ResolveState } from "./state";
 
 /** The most collapsed nodes a rule's report names; the rest are counted. */
@@ -124,21 +125,23 @@ async function findView(
 
 /**
  * Registers preview_view, which tries translations on an environment's
- * latest snapshot, or shows a saved view in `views`, without saving
- * anything.
+ * latest snapshot, or shows a saved view in `views`, without saving them.
+ * Previewing a saved view as it is records, with `update`, the snapshot it
+ * was built over.
  */
 export function registerPreviewView(
   server: McpServer,
   store: GraphStore,
   resolveState: ResolveState,
   views: Pick<ViewStore, "read">,
+  update: UpdateViews,
 ): void {
   server.registerTool(
     "preview_view",
     {
-      title: "Preview a view of the infrastructure",
+      title: "Preview a view (writes view metadata only)",
       description:
-        "Tries translations on an environment's latest snapshot without saving them, so you can iterate on a view the user describes, such as hiding noisy resources (many similar Lambda functions, ECS tasks, queues or log groups). Give translations to try, a saved view's name to see its translations, or both to try a change to it. Responds with the snapshot, the view (when named), the translations tried, node and edge counts before and after, the nodes each rule collapsed into, and warnings for rules that collapsed nothing.",
+        "Tries translations on an environment's latest snapshot without saving them, so you can iterate on a view the user describes, such as hiding noisy resources (many similar Lambda functions, ECS tasks, queues or log groups). Give translations to try, a saved view's name to see its translations, or both to try a change to it. Responds with the snapshot, the view (when named), the translations tried, node and edge counts before and after, the nodes each rule collapsed into, and warnings for rules that collapsed nothing. Its only write: previewing a saved view as it is records the snapshot it was built over in the view's lastRendered, a metadata-only change to Infrascan's own store that never touches cloud resources.",
       inputSchema: {
         environment: environmentInput,
         view: NameSchema.optional().describe(
@@ -150,7 +153,15 @@ export function registerPreviewView(
             "Translations to try, applied in order. Omit them to see the saved view's.",
           ),
       },
-      annotations: READ_ONLY_ANNOTATIONS,
+      // It may record lastRendered, so it is not read-only, but it changes
+      // nothing else: it destroys nothing, repeating it changes nothing more,
+      // and it reaches no outside system.
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ environment, view, translations }) => {
       const snapshot = await latestSnapshot(store, environment);
@@ -167,6 +178,11 @@ export function registerPreviewView(
       }
       const { graph } = await resolveState(snapshot.id);
       const translated = await applyTranslations(graph, tried);
+      if (saved != null && translations == null) {
+        await update(snapshot.environment, (stored) =>
+          recordRendered(stored, saved.name, saved.version, snapshot.id),
+        );
+      }
       const result = {
         snapshot: snapshot.id,
         ...(saved == null
@@ -176,6 +192,9 @@ export function registerPreviewView(
                 name: saved.name,
                 description: saved.description,
                 version: saved.version,
+                ...(saved.lastRendered == null
+                  ? {}
+                  : { lastRendered: saved.lastRendered }),
               },
             }),
         translations: tried,
@@ -213,18 +232,14 @@ const SAVE_TOOLS = {
 
 /**
  * Registers fork_view, which saves a new view of an environment's latest
- * snapshot into `views`, and overwrite_view, which replaces a saved one.
+ * snapshot with `update`, and overwrite_view, which replaces a saved one.
  */
 export function registerSaveViews(
   server: McpServer,
   store: GraphStore,
   resolveState: ResolveState,
-  views: ViewStore,
+  update: UpdateViews,
 ): void {
-  // Saves read, change and write the views, so run them one at a time: two at
-  // once would each write the views without the other's change.
-  let saving: Promise<unknown> = Promise.resolve();
-
   (["fork", "overwrite"] as const).forEach((mode) => {
     const tool = SAVE_TOOLS[mode];
     server.registerTool(
@@ -257,17 +272,15 @@ export function registerSaveViews(
         const { graph } = await resolveState(snapshot.id);
         // Build it first, so a view that cannot be built is not saved.
         const translated = await applyTranslations(graph, translations);
-        const save = saving.then(async () => {
-          const saved = saveView(
-            await views.read(snapshot.environment),
+        const updated = await update(snapshot.environment, (views) =>
+          saveView(
+            views,
             { name, description, translations },
             mode,
-          );
-          await views.write(snapshot.environment, saved);
-          return saved.find((view) => view.name === name) as View;
-        });
-        saving = save.catch(() => undefined);
-        const saved = await save;
+            snapshot.id,
+          ),
+        );
+        const saved = updated.find((view) => view.name === name) as View;
         return textResult({
           id: viewId(snapshot.id, saved),
           version: saved.version,

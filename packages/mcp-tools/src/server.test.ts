@@ -184,6 +184,14 @@ t.test(
       { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
       "overwrite_view replaces one",
     );
+    tools.forEach(({ name, title, annotations }) => {
+      const writes = ["preview_view", "fork_view", "overwrite_view"].includes(
+        name,
+      );
+      t.equal(annotations?.readOnlyHint, !writes, `${name} readOnlyHint`);
+      t.equal(annotations?.openWorldHint, false, `${name} reaches no API`);
+      if (writes) t.match(title, /metadata only/, `${name} title`);
+    });
 
     const { graphs } = JSON.parse(text(await call(client, "list_graphs"))) as {
       graphs: GraphRef[];

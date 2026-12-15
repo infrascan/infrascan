@@ -26,6 +26,14 @@ export const ViewSchema = z.strictObject({
    */
   version: z.number().int().min(1),
   translations: z.array(GraphTranslationSchema),
+  /**
+   * The last snapshot the view was built over without an error, and at
+   * which version: recorded by fork_view and overwrite_view, and by preview_view when it
+   * previews the saved view.
+   */
+  lastRendered: z
+    .strictObject({ version: z.number().int().min(1), snapshot: z.string() })
+    .optional(),
 });
 
 export type View = z.infer<typeof ViewSchema>;
@@ -66,15 +74,17 @@ export type SaveMode = "fork" | "overwrite";
 export type ViewChange = Pick<View, "name" | "description" | "translations">;
 
 /**
- * Saves a view among an environment's views, in `mode`. A fork is added at
- * version 1; an overwrite takes the place of the view it replaces, at its
- * next version. Pure: returns the views after the save. Throws, with a
+ * Saves a view among an environment's views, in `mode`, recording that it
+ * was built over `snapshot`, as fork_view and overwrite_view build it first. A fork is added
+ * at version 1; an overwrite takes the place of the view it replaces, at
+ * its next version. Pure: returns the views after the save. Throws, with a
  * message for the model, when the name does not suit the mode.
  */
 export function saveView(
   views: View[],
   change: ViewChange,
   mode: SaveMode,
+  snapshot: string,
 ): View[] {
   const existing = views.find((view) => view.name === change.name);
   if (mode === "fork") {
@@ -83,7 +93,10 @@ export function saveView(
         `There is already a view named ${change.name}. Ask the user whether to replace it (overwrite_view) or keep it and save the change under a new name (fork_view).`,
       );
     }
-    return [...views, { ...change, version: 1 }];
+    return [
+      ...views,
+      { ...change, version: 1, lastRendered: { version: 1, snapshot } },
+    ];
   }
   if (existing == null) {
     const names = views.map((view) => view.name);
@@ -93,8 +106,60 @@ export function saveView(
       }. To save a new view, use fork_view.`,
     );
   }
-  const saved = { ...change, version: existing.version + 1 };
+  const version = existing.version + 1;
+  const saved = { ...change, version, lastRendered: { version, snapshot } };
   return views.map((view) => (view === existing ? saved : view));
+}
+
+/**
+ * Records that the named view was built over `snapshot` at `version`, unless
+ * that is recorded already or the view has changed since. Pure: returns the
+ * views given when there is nothing to record.
+ */
+export function recordRendered(
+  views: View[],
+  name: string,
+  version: number,
+  snapshot: string,
+): View[] {
+  const view = views.find((candidate) => candidate.name === name);
+  if (view == null || view.version !== version) return views;
+  const { lastRendered } = view;
+  if (lastRendered?.version === version && lastRendered.snapshot === snapshot) {
+    return views;
+  }
+  return views.map((candidate) =>
+    candidate === view
+      ? { ...view, lastRendered: { version, snapshot } }
+      : candidate,
+  );
+}
+
+/**
+ * Changes an environment's views: reads them, changes them and, when the
+ * change returns other views, writes those. Resolves to the views after it.
+ */
+export type UpdateViews = (
+  environment: string,
+  change: (views: View[]) => View[],
+) => Promise<View[]>;
+
+/**
+ * Updates a ViewStore's views one at a time, so that two updates at once do
+ * not each write the views without the other's change.
+ */
+export function serialisedUpdates(store: ViewStore): UpdateViews {
+  let queue: Promise<unknown> = Promise.resolve();
+  return (environment, change) => {
+    const update = queue.then(async () => {
+      const views = await store.read(environment);
+      const changed = change(views);
+      if (changed !== views) await store.write(environment, changed);
+      return changed;
+    });
+    queue = update.catch(() => undefined);
+    return update;
+  };
 }
 
 /** Each environment's latest snapshot: snapshot ids sort by their scan's start time. */
@@ -156,9 +221,23 @@ export function withViews(
       if (!isView) return store.get(id);
       const found = (await listViews()).views.find(({ ref }) => ref.id === id);
       if (found == null) return undefined;
-      const graph = await store.get(found.ref.view.snapshot);
+      const { view } = found.ref;
+      const graph = await store.get(view.snapshot);
       if (graph == null) return undefined;
-      return applyTranslations(graph, found.view.translations);
+      try {
+        return await applyTranslations(graph, found.view.translations);
+      } catch (err) {
+        const last = found.view.lastRendered;
+        throw new Error(
+          `View ${view.name} v${view.version} could not be built over ${
+            view.snapshot
+          }: ${(err as Error).message}. ${
+            last == null
+              ? "It has never been built."
+              : `It was last built over ${last.snapshot}, at v${last.version}.`
+          } Fix it with preview_view and overwrite_view.`,
+        );
+      }
     },
   };
 }

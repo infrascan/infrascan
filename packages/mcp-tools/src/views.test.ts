@@ -140,3 +140,19 @@ test("ViewSchema refuses a view without a description or a version", async (t) =
   const { description, ...undescribed } = quiet();
   t.notOk(ViewSchema.safeParse(undescribed).success);
 });
+
+test("withViews says when a view that fails was last built", async (t) => {
+  const broken: View = {
+    ...quiet(),
+    translations: [
+      { type: "isolate" } as unknown as View["translations"][number],
+    ],
+    lastRendered: { version: 1, snapshot: "prod-20261201000000" },
+  };
+  const viewed = withViews(store(), { read: async () => [broken] });
+
+  await t.rejects(viewed.get("prod-20261205000000~quiet@v1"), {
+    message:
+      'View quiet v1 could not be built over prod-20261205000000: Unknown graph translation "isolate". It was last built over prod-20261201000000, at v1. Fix it with preview_view and overwrite_view.',
+  });
+});
