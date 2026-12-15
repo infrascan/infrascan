@@ -8,6 +8,7 @@ import {
   NameSchema,
   type GraphTranslation,
   type ReduceTranslation,
+  type RemoveTranslation,
 } from "../translations";
 import {
   latestOfEachEnvironment,
@@ -180,11 +181,40 @@ function hideIsolatedEffect(
 }
 
 /**
+ * What the remove translation at `index` removed from `graph`, with a warning
+ * when that includes nodes inside the ones it lists.
+ */
+function removeEffect(
+  graph: InformationalGraph,
+  next: InformationalGraph,
+  translation: RemoveTranslation,
+  index: number,
+) {
+  const removed = removedIds(graph, next);
+  const inside = removed.length - new Set(translation.nodes).size;
+  return {
+    effect: {
+      type: translation.type,
+      removed: removed.length,
+      ids: removed.slice(0, MAX_NAMED_IDS),
+    },
+    warnings:
+      inside > 0
+        ? [
+            `remove (translations[${index}]) also removed ${inside} ${
+              inside === 1 ? "node" : "nodes"
+            } inside the ones it lists.`,
+          ]
+        : [],
+  };
+}
+
+/**
  * Applies translations one at a time, as applyTranslations does, so each is
  * measured over the graph the ones before it left: an earlier rule can take
  * the nodes a later one matches, and a later rule can fold an earlier rule's
  * node into its own. Returns node and edge counts, one effect per
- * translation, in order, and warnings for translations that changed nothing.
+ * translation, in order, and warnings for translations that changed nothing or more than they list. Translations given with a saved view's name replace its own, so pass its full list with the change.
  * Throws as applyTranslations does when the translations cannot be applied.
  */
 async function effectOf(
@@ -195,7 +225,16 @@ async function effectOf(
   const effects = [];
   let graph = before;
   for (const [index, translation] of translations.entries()) {
-    const next = await applyTranslations(graph, [translation]);
+    let next: InformationalGraph;
+    try {
+      next = await applyTranslations(graph, [translation]);
+    } catch (err) {
+      // Applied alone, a translation cannot name its index or the earlier
+      // translations that took the nodes it needs. Applied after them, its
+      // error can, so throw that one.
+      await applyTranslations(before, translations.slice(0, index + 1));
+      throw err;
+    }
     if (translation.type === "reduce") {
       const { effect, warning } = await reduceEffect(
         before,
@@ -207,7 +246,10 @@ async function effectOf(
       effects.push(effect);
       if (warning != null) warnings.push(warning);
     } else {
-      const effect = hideIsolatedEffect(graph, next, translations, index);
+      const effect =
+        translation.type === "remove"
+          ? removeEffect(graph, next, translation, index)
+          : hideIsolatedEffect(graph, next, translations, index);
       effects.push(effect.effect);
       warnings.push(...effect.warnings);
     }
@@ -256,7 +298,7 @@ export function registerPreviewView(
     {
       title: "Preview a view (writes view metadata only)",
       description:
-        "Tries translations on an environment's latest snapshot without saving them, so you can iterate on a view the user describes, such as collapsing noisy resources (many similar Lambda functions, ECS tasks, queues or log groups) or hiding resources connected to nothing. Give translations to try, a saved view's name to see its translations, or both to try a change to it. Responds with the snapshot, the view (when named), the translations tried, node and edge counts before and after, effects with one entry per translation (the nodes a reduce collapsed into, or how many nodes hide-isolated removed and up to 10 of their ids), and warnings for translations that changed nothing. Its only write: previewing a saved view as it is records the snapshot it was built over in the view's lastRendered, a metadata-only change to Infrascan's own store that never touches cloud resources.",
+        "Tries translations on an environment's latest snapshot without saving them, so you can iterate on a view the user describes, such as collapsing noisy resources (many similar Lambda functions, ECS tasks, queues or log groups) or hiding resources connected to nothing. Give translations to try, a saved view's name to see its translations, or both to try a change to it. Responds with the snapshot, the view (when named), the translations tried, node and edge counts before and after, effects with one entry per translation (the nodes a reduce collapsed into, or how many nodes hide-isolated or remove took out and up to 10 of their ids), and warnings for translations that changed nothing or more than they list. Translations given with a saved view's name replace its own, so pass its full list with the change. Its only write: previewing a saved view as it is records the snapshot it was built over in the view's lastRendered, a metadata-only change to Infrascan's own store that never touches cloud resources.",
       inputSchema: {
         environment: environmentInput,
         view: NameSchema.optional().describe(

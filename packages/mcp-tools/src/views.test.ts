@@ -205,3 +205,23 @@ test("withViews says when a view that fails was last built", async (t) => {
       'View quiet v1 could not be built over prod-20261205000000: Unknown graph translation "isolate". It was last built over prod-20261201000000, at v1. Fix it with preview_view and overwrite_view.',
   });
 });
+
+test("withViews fails a view whose removed node a newer scan no longer has", async (t) => {
+  const trimmed: View = {
+    ...quiet(),
+    translations: [{ type: "remove", nodes: ["fn-1"] }],
+    lastRendered: { version: 1, snapshot: "prod-20261201000000" },
+  };
+  const viewed = withViews(
+    makeStore([
+      { ref: { id: "prod-20261201000000" }, graph: graph(["fn-0", "fn-1"]) },
+      { ref: { id: "prod-20261205000000" }, graph: graph(["fn-0"]) },
+    ]),
+    { read: async () => [trimmed] },
+  );
+
+  await t.rejects(viewed.get("prod-20261205000000~quiet@v1"), {
+    message:
+      /^View quiet v1 could not be built over prod-20261205000000: remove \(translations\[0\]\) lists an id the graph does not hold\. fn-1 is not in the graph.* It was last built over prod-20261201000000, at v1\. Fix it with preview_view and overwrite_view\.$/,
+  });
+});
