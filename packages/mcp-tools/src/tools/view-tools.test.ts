@@ -241,6 +241,71 @@ t.test("preview_view warns when hide-isolated removed nothing", async (t) => {
 });
 
 t.test(
+  "preview_view reports what remove removed, and the nodes inside",
+  async (t) => {
+    const result = (await callTool(server(), "preview_view", {
+      environment: "prod",
+      translations: [{ type: "remove", nodes: ["pr-1", "pr-2"] }],
+    })) as Record<string, unknown>;
+    t.same(result.nodes, { before: 4, after: 2 });
+    t.same(result.effects, [
+      { type: "remove", removed: 2, ids: ["pr-1", "pr-2"] },
+    ]);
+    t.notOk(result.warnings);
+
+    const whole = (await callTool(server(), "preview_view", {
+      environment: "prod",
+      translations: [{ type: "remove", nodes: ["account"] }],
+    })) as Record<string, unknown>;
+    t.same(whole.effects, [
+      { type: "remove", removed: 4, ids: ["account", "pr-1", "pr-2", "api"] },
+    ]);
+    t.same(whole.warnings, [
+      "remove (translations[0]) also removed 3 nodes inside the ones it lists.",
+    ]);
+  },
+);
+
+t.test(
+  "preview_view and fork_view refuse a remove of an id the graph does not hold",
+  async (t) => {
+    for (const tool of ["preview_view", "fork_view"]) {
+      const views = memoryViews(quiet);
+      const result = await callToolResult(server(views), tool, {
+        environment: "prod",
+        name: "trimmed",
+        description: "prod without pr-1",
+        translations: [{ type: "remove", nodes: ["pr-1", "pr-9"] }],
+      });
+      t.equal(result.isError, true, tool);
+      t.match(
+        result.content[0].type === "text" ? result.content[0].text : "",
+        /remove \(translations\[0\]\) lists an id the graph does not hold\. pr-9 is not in the graph/,
+      );
+      t.same(views.stored.get("prod"), [quiet], `${tool} saves nothing`);
+    }
+  },
+);
+
+t.test(
+  "preview_view names the translation that took a node remove lists",
+  async (t) => {
+    const result = await callToolResult(server(), "preview_view", {
+      environment: "prod",
+      translations: [
+        reduce("previews", "pr-*"),
+        { type: "remove", nodes: ["pr-1"] },
+      ],
+    });
+    t.equal(result.isError, true);
+    t.match(
+      result.content[0].type === "text" ? result.content[0].text : "",
+      "remove (translations[1]) lists an id the graph does not hold. pr-1 was collapsed by translations[0] (rule previews) into account-previews",
+    );
+  },
+);
+
+t.test(
   "preview_view shows a saved view, or tries a change to it",
   async (t) => {
     const saved = (await callTool(server(), "preview_view", {

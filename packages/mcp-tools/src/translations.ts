@@ -90,6 +90,39 @@ const HideIsolatedTranslationSchema = z
       "Removes every node with no edges and no children, then each parent left with no edges and no children.",
   });
 
+/** The most node ids one remove translation can list. */
+export const MAX_REMOVE_NODES = 100;
+
+const RemoveTranslationSchema = z
+  .strictObject({
+    type: z.literal("remove"),
+    nodes: z
+      .array(z.string().min(1).max(2048))
+      .min(1)
+      .max(MAX_REMOVE_NODES)
+      .check((ctx) => {
+        const seen = new Set<string>();
+        ctx.value.forEach((id, index) => {
+          if (seen.has(id)) {
+            ctx.issues.push({
+              code: "custom",
+              message: `${id} is listed more than once: list each id once`,
+              input: id,
+              path: [index],
+            });
+          }
+          seen.add(id);
+        });
+      })
+      .describe(
+        `Up to ${MAX_REMOVE_NODES} exact resource ids (usually ARNs) of the nodes to remove, e.g. ["arn:aws:s3:::prod-old-exports"], from search_infrastructure. Ids are exact, never patterns: to remove every node a pattern matches, collapse them with a reduce rule first, then remove the collapsed node, <parent id>-<rule id>.`,
+      ),
+  })
+  .meta({
+    description:
+      "Removes the given nodes, with their edges and every node inside them.",
+  });
+
 /**
  * GraphTranslationSchema
  *
@@ -101,9 +134,10 @@ export const GraphTranslationSchema = z
   .discriminatedUnion("type", [
     ReduceTranslationSchema,
     HideIsolatedTranslationSchema,
+    RemoveTranslationSchema,
   ])
   .describe(
-    "One change to the graph. reduce collapses the nodes its rule matches under each parent into one node, which keeps their edges and counts them. hide-isolated removes the resources connected to nothing: nodes with no edges and no children, and then the parents (such as VPCs or regions) that leaves empty. An edge to a security group, network ACL or other network resource counts as a connection.",
+    "One change to the graph. reduce collapses the nodes its rule matches under each parent into one node, which keeps their edges and counts them. hide-isolated removes the resources connected to nothing: nodes with no edges and no children, and then the parents (such as VPCs or regions) that leaves empty. An edge to a security group, network ACL or other network resource counts as a connection. remove removes the nodes it lists by id, with their edges and everything inside them, such as a VPC's subnets; a listed id the graph does not hold fails the view.",
   );
 
 /**
@@ -121,6 +155,12 @@ export type ReduceTranslation = z.infer<typeof ReduceTranslationSchema>;
 export type HideIsolatedTranslation = z.infer<
   typeof HideIsolatedTranslationSchema
 >;
+
+/**
+ * Removes the listed nodes, by resource id, with their edges and their
+ * descendants. Fails when a listed id is not in the graph.
+ */
+export type RemoveTranslation = z.infer<typeof RemoveTranslationSchema>;
 
 /** A node reducer rule with a glob, or a regex as its source text. */
 export type ReduceRule = ReduceTranslation["rule"];
@@ -169,6 +209,87 @@ function hideIsolated(graph: CoreGraph) {
   }
 }
 
+/** The node and every node inside it, the deepest first. */
+function withDescendants(node: Readable<Node>): Readable<Node>[] {
+  return [...Object.values(node.children ?? {}).flatMap(withDescendants), node];
+}
+
+/**
+ * Why a node is no longer in the graph a translation sees: the earlier
+ * translation, by index, that collapsed or removed it, and for a reduce the
+ * id of the node it was collapsed into.
+ */
+interface Fate {
+  index: number;
+  translation: GraphTranslation;
+  into?: string;
+}
+
+/** Characters of a glob or a regex that no resource id holds. */
+const PATTERN = /[*?^$[\]|]/;
+
+/** Why a missing id is missing, and what to pass instead, for the model. */
+function describeMissing(
+  graph: CoreGraph,
+  fates: Map<string, Fate>,
+  id: string,
+): string {
+  const fate = fates.get(id);
+  if (fate?.translation.type === "reduce") {
+    return `${id} was collapsed by translations[${fate.index}] (rule ${fate.translation.rule.id}) into ${fate.into}: remove ${fate.into}, or move this remove before translations[${fate.index}]`;
+  }
+  if (fate != null) {
+    return `${id} was already removed by translations[${fate.index}] (${fate.translation.type}): drop it`;
+  }
+  if (PATTERN.test(id)) {
+    return `${id} is a pattern, and remove takes exact ids: collapse the nodes it matches with a reduce rule first, then remove the collapsed node, <parent id>-<rule id>`;
+  }
+  const labelled = graph.nodes.filter((node) => node.$graph.label === id);
+  if (labelled.length === 1) {
+    return `${id} is the label of ${labelled[0].resource.id}: pass that id`;
+  }
+  return `${id} is not in the graph: find the exact resource id with search_infrastructure`;
+}
+
+/**
+ * Removes the listed nodes and their descendants. Every id is looked up
+ * before anything is removed, so listing a node and one inside it removes
+ * both, and a missing id fails the translation with nothing removed, saying
+ * why each is missing from the `fates` of the nodes earlier translations
+ * took out.
+ */
+function removeNodes(
+  graph: CoreGraph,
+  ids: string[],
+  fates: Map<string, Fate>,
+  index: number,
+) {
+  const found = new Map(
+    graph.nodes
+      .filter((node) => ids.includes(node.resource.id))
+      .map((node) => [node.resource.id, node]),
+  );
+  const missing = ids.filter((id) => !found.has(id));
+  if (missing.length > 0) {
+    throw new Error(
+      `remove (translations[${index}]) lists ${
+        missing.length === 1 ? "an id" : "ids"
+      } the graph does not hold. ${missing
+        .map((id) => describeMissing(graph, fates, id))
+        .join(". ")}`,
+    );
+  }
+  const removed = new Set<string>();
+  for (const node of found.values()) {
+    for (const member of withDescendants(node)) {
+      if (!removed.has(member.$graph.id)) {
+        removed.add(member.$graph.id);
+        graph.removeNode(member.$graph.id);
+      }
+    }
+  }
+}
+
 /** A core Graph holding the informational graph's nodes and edges. */
 function toGraph(graph: InformationalGraph) {
   const built = Graph();
@@ -191,7 +312,11 @@ export async function applyTranslations(
   if (translations.length === 0) return graph;
 
   const built = toGraph(graph);
-  for (const translation of translations) {
+  const fates = new Map<string, Fate>();
+  for (const [index, translation] of translations.entries()) {
+    const parents = new Map(
+      built.nodes.map((node) => [node.$graph.id, node.parent?.$graph.id]),
+    );
     switch (translation.type) {
       case "reduce":
         // Each translation builds on the graph the ones before it left.
@@ -202,12 +327,34 @@ export async function applyTranslations(
       case "hide-isolated":
         hideIsolated(built);
         break;
+      case "remove":
+        removeNodes(built, translation.nodes, fates, index);
+        break;
       default:
         throw new Error(
           `Unknown graph translation ${JSON.stringify(
             (translation as { type: unknown }).type,
           )}`,
         );
+    }
+    // Record what took each node out, for remove's errors.
+    const remaining = new Set(built.nodes.map((node) => node.$graph.id));
+    for (const [id, parent] of parents) {
+      if (!remaining.has(id) && !fates.has(id)) {
+        fates.set(id, {
+          index,
+          translation,
+          ...(translation.type === "reduce"
+            ? // The reducer's id for a collapsed node.
+              {
+                into:
+                  parent == null
+                    ? translation.rule.id
+                    : `${parent}-${translation.rule.id}`,
+              }
+            : {}),
+        });
+      }
     }
   }
   return serializeGraph(built);

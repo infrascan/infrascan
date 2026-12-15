@@ -202,6 +202,107 @@ test("hide-isolated sees the graph the translations before it left", async (t) =
   );
 });
 
+/** An account holding a VPC with a subnet and a function, a table, and a bucket. */
+function network(): InformationalGraph {
+  return {
+    nodes: [
+      node("account", "account"),
+      node("vpc", "vpc", "account"),
+      node("subnet", "subnet", "vpc"),
+      node("fn", "lambda", "subnet"),
+      node("table", "dynamodb", "account"),
+      node("bucket", "s3", "account"),
+    ],
+    edges: [
+      { id: "fn-table", source: "fn", target: "table", metadata: {} },
+      { id: "fn-bucket", source: "fn", target: "bucket", metadata: {} },
+    ],
+  };
+}
+
+const remove = (...ids: string[]): GraphTranslation => ({
+  type: "remove",
+  nodes: ids,
+});
+
+test("remove removes the listed nodes with their edges", async (t) => {
+  const original = network();
+  const before = structuredClone(original);
+
+  const translated = await applyTranslations(original, [remove("bucket")]);
+
+  t.same(nodeIds(translated), ["account", "fn", "subnet", "table", "vpc"]);
+  t.same(
+    translated.edges.map((edge) => edge.id),
+    ["fn-table"],
+  );
+  t.same(original, before, "the given graph is left as it is");
+});
+
+test("remove removes every node inside a listed node", async (t) => {
+  const translated = await applyTranslations(network(), [remove("vpc")]);
+
+  t.same(nodeIds(translated), ["account", "bucket", "table"]);
+  t.same(translated.edges, [], "the edges of the nodes inside go too");
+  t.ok(buildScanState(translated), "the query tools can load the result");
+});
+
+test("remove accepts a node listed with one inside it", async (t) => {
+  const translated = await applyTranslations(network(), [
+    remove("fn", "vpc", "bucket"),
+  ]);
+  t.same(nodeIds(translated), ["account", "table"]);
+});
+
+test("remove fails, saying why each id is missing, and removes nothing", async (t) => {
+  const labelled = network();
+  labelled.nodes[1] = {
+    ...labelled.nodes[1],
+    $graph: { ...labelled.nodes[1].$graph, label: "vpc-0abc" },
+  };
+
+  await t.rejects(
+    applyTranslations(labelled, [
+      remove("bucket", "gone", "vpc-0abc", "arn:aws:lambda:*:*:function:pr-*"),
+    ]),
+    {
+      message:
+        "remove (translations[0]) lists ids the graph does not hold. gone is not in the graph: find the exact resource id with search_infrastructure. vpc-0abc is the label of vpc: pass that id. arn:aws:lambda:*:*:function:pr-* is a pattern, and remove takes exact ids: collapse the nodes it matches with a reduce rule first, then remove the collapsed node, <parent id>-<rule id>",
+    },
+  );
+});
+
+test("remove says which translation before it took a missing node", async (t) => {
+  await t.rejects(
+    applyTranslations(graph(), [reduceFunctions, remove("fn-0")]),
+    {
+      message:
+        "remove (translations[1]) lists an id the graph does not hold. fn-0 was collapsed by translations[0] (rule functions) into account-functions: remove account-functions, or move this remove before translations[0]",
+    },
+  );
+  await t.rejects(
+    applyTranslations(graph(), [
+      { type: "hide-isolated" },
+      remove("table"),
+      remove("bucket-1", "table"),
+    ]),
+    {
+      message:
+        "remove (translations[2]) lists ids the graph does not hold. bucket-1 was already removed by translations[0] (hide-isolated): drop it. table was already removed by translations[1] (remove): drop it",
+    },
+  );
+  t.same(
+    nodeIds(
+      await applyTranslations(graph(), [
+        reduceFunctions,
+        remove("account-functions"),
+      ]),
+    ),
+    ["account", "bucket-0", "bucket-1", "table"],
+    "a collapsed node is removed by its own id",
+  );
+});
+
 test("GraphTranslationSchema accepts a reduce rule with a glob or a regex", async (t) => {
   for (const rule of [
     { id: "previews", service: "lambda", glob: "arn:*:function:pr-*" },
@@ -222,6 +323,20 @@ test("GraphTranslationSchema refuses what applyTranslations cannot apply", async
 
   t.match(problems({ type: "explode" }), /reduce/);
   t.match(problems({ type: "hide-isolated", value: false }), /value/);
+  t.match(problems({ type: "remove", nodes: [] }), /too_small|>=1/i);
+  t.match(
+    problems({
+      type: "remove",
+      nodes: Array.from({ length: 101 }, (_, i) => `n-${i}`),
+    }),
+    /too_big|<=100/i,
+  );
+  t.match(problems({ type: "remove", nodes: [""] }), /too_small|>=1/i);
+  t.match(problems({ type: "remove", node: "a" }), /node/);
+  t.match(
+    problems({ type: "remove", nodes: ["a", "b", "a"] }),
+    /a is listed more than once: list each id once/,
+  );
   t.match(
     problems(reduce({ id: "r", service: "s" })),
     /either "glob" or "regex"/,
