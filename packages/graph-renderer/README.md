@@ -3,7 +3,7 @@
 A small WebGL renderer for infrastructure graphs: many nodes, many edges, and boxes nested inside boxes (account, region, VPC, subnet). It has no dependencies and is about 20 kB gzipped.
 
 - **Nested boxes and edges.** A node that other nodes name as their `parent` is drawn as a box around them, to any depth. Edges connect any two nodes, boxes included.
-- **Fast on large graphs.** Boxes and edges are each drawn in one instanced draw call, and nodes in one call per spritesheet. Edge curves are computed on the GPU, and text is only drawn for what is in view. The layout is one deterministic pass with no simulation: in a test with 59,000 nodes and 72,000 edges, the graph was laid out and ready to draw in about half a second.
+- **Fast on large graphs.** Boxes and edges are each drawn in one instanced draw call, and nodes in one call per spritesheet. Edge curves are computed on the GPU. Only the boxes, nodes, edges and text in or near the view are drawn, so the cost of a frame follows what is on screen, not the size of the graph. The layout is one deterministic pass with no simulation: in a test with 59,000 nodes and 72,000 edges, the graph was laid out and ready to draw in about half a second.
 - **Spritesheet icons.** Node icons come from spritesheets built with [`@infrascan/spritesheet`](../spritesheet), so thousands of nodes share one texture. A node can also name any image URL as its icon.
 - **Styleable.** A light and a dark theme, and rules that set icon, colour, shape and size by node type or data.
 

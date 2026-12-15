@@ -78,17 +78,17 @@ export class InstancedMesh {
   }
 
   /**
-   * Replaces the rows. The buffer on the GPU is only reallocated when the data has outgrown it.
+   * Replaces the rows. The buffer on the GPU is only reallocated when the data has outgrown it, and then with room
+   * to spare, since the rows in view change from frame to frame.
    */
-  upload(data: ArrayBuffer, byteLength: number) {
+  upload(rows: Uint8Array) {
     const { gl } = this;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuffer);
-    if (byteLength > this.capacity) {
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
-      this.capacity = data.byteLength;
-    } else {
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(data, 0, byteLength));
+    if (rows.byteLength > this.capacity) {
+      this.capacity = Math.ceil(rows.byteLength * 1.5);
+      gl.bufferData(gl.ARRAY_BUFFER, this.capacity, gl.DYNAMIC_DRAW);
     }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows);
   }
 
   /**

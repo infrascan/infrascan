@@ -91,6 +91,11 @@ const RECT_STRIDE = 56;
 const EDGE_STRIDE = 32;
 const CURVE_SEGMENTS = 12;
 const DRAG_THRESHOLD = 4;
+/**
+ * How many times larger than the view the area chosen for drawing may be before it is chosen again. A fresh choice
+ * covers four times the view.
+ */
+const CULL_SLACK = 12;
 
 /** Border colours for nodes with no icon, so that types can still be told apart. */
 const TYPE_COLORS = [
@@ -185,6 +190,30 @@ export class GraphRenderer {
   private leaves: number[] = [];
 
   private batches: Batch[] = [];
+
+  /** What is drawn: the rows of each buffer that are in or near the view. */
+  private visible = {
+    groups: 0,
+    edges: 0,
+    batches: [] as Batch[],
+    /** The part of the graph the rows were chosen for. */
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    /** Whether that part is the whole graph, so nothing was left out. */
+    everything: false,
+    stale: true,
+  };
+
+  /** For each edge, the rectangle its curve stays inside: left, top, right, bottom. */
+  private edgeBox = new Float32Array(0);
+
+  private visibleRects = new ArrayBuffer(0);
+
+  private visibleEdges = new ArrayBuffer(0);
+
+  private bounds = { x: 0, y: 0, width: 0, height: 0 };
 
   private nodeState = new Uint8Array(0);
 
@@ -877,9 +906,13 @@ export class GraphRenderer {
     if (node === this.hovered) {
       return;
     }
+    const before = this.focusNode();
     this.hovered = node;
     this.canvas.style.cursor = node !== -1 ? "pointer" : "";
-    this.updateStates();
+    // Moving between boxes changes what is hovered but not what is lit, and then there is nothing to redraw.
+    if (this.focusNode() !== before) {
+      this.updateStates();
+    }
     this.emit("hover", node !== -1 ? this.model.nodes[node] : null);
   }
 
@@ -1118,16 +1151,6 @@ export class GraphRenderer {
       rectByteView,
       this.groups.length,
     );
-    // Boxes and nodes share one buffer in memory, and are uploaded to a mesh each.
-    this.groupMesh.upload(
-      this.rectData.slice(0, this.groups.length * RECT_STRIDE),
-      this.groups.length * RECT_STRIDE,
-    );
-    this.nodeMesh.upload(
-      this.rectData.slice(this.groups.length * RECT_STRIDE, rectBytes),
-      this.leaves.length * RECT_STRIDE,
-    );
-
     const edgeCount = model.edges.length;
     const edgeBytes = edgeCount * EDGE_STRIDE;
     if (this.edgeData.byteLength < edgeBytes) {
@@ -1138,6 +1161,10 @@ export class GraphRenderer {
     const color = parseColor(theme.edge);
     const from = [0, 0];
     const to = [0, 0];
+    if (this.edgeBox.length < edgeCount * 4) {
+      this.edgeBox = new Float32Array(edgeCount * 4);
+    }
+    const box = this.edgeBox;
     for (let e = 0; e < edgeCount; e += 1) {
       const source = model.edgeSource[e];
       const target = model.edgeTarget[e];
@@ -1154,9 +1181,173 @@ export class GraphRenderer {
       floats[at + 5] = theme.edgeWidth;
       bytes.set(color, e * EDGE_STRIDE + 24);
       floats[at + 7] = this.edgeState[e];
+      // The curve stays inside the triangle of its two ends and its control point.
+      const bend = this.edgeCurve[e];
+      const controlX = (from[0] + to[0]) / 2 - (to[1] - from[1]) * bend;
+      const controlY = (from[1] + to[1]) / 2 + (to[0] - from[0]) * bend;
+      box[e * 4] = Math.min(from[0], to[0], controlX);
+      box[e * 4 + 1] = Math.min(from[1], to[1], controlY);
+      box[e * 4 + 2] = Math.max(from[0], to[0], controlX);
+      box[e * 4 + 3] = Math.max(from[1], to[1], controlY);
     }
-    this.edgeMesh.upload(this.edgeData, edgeBytes);
+    this.bounds = graphBounds(model);
     this.buffersStale = false;
+    this.visible.stale = true;
+  }
+
+  /**
+   * Chooses what to draw. Only the boxes, nodes and edges in or near the view are sent to the GPU, so the cost of a
+   * frame follows what is on screen, not the size of the graph.
+   *
+   * The choice is made for an area larger than the view and kept until the view leaves that area, or shrinks to a
+   * small part of it. Most frames of a pan or zoom therefore reuse the last choice and send nothing.
+   */
+  private cull() {
+    const { camera, visible, bounds } = this;
+    const halfW = this.width / 2 / camera.zoom;
+    const halfH = this.height / 2 / camera.zoom;
+    const viewLeft = camera.x - halfW;
+    const viewRight = camera.x + halfW;
+    const viewTop = camera.y - halfH;
+    const viewBottom = camera.y + halfH;
+    if (!visible.stale) {
+      const inside =
+        visible.everything ||
+        (viewLeft >= visible.left &&
+          viewRight <= visible.right &&
+          viewTop >= visible.top &&
+          viewBottom <= visible.bottom);
+      const chosenArea =
+        (visible.right - visible.left) * (visible.bottom - visible.top);
+      const snug = chosenArea <= halfW * halfH * 4 * CULL_SLACK;
+      if (inside && snug) {
+        return;
+      }
+    }
+
+    // Take in half a view more on every side, so the view can move some way before choosing again.
+    let left = viewLeft - halfW;
+    let right = viewRight + halfW;
+    let top = viewTop - halfH;
+    let bottom = viewBottom + halfH;
+    const everything =
+      left <= bounds.x &&
+      top <= bounds.y &&
+      right >= bounds.x + bounds.width &&
+      bottom >= bounds.y + bounds.height;
+    if (everything) {
+      // Record the graph's own extent, so that zooming far in is noticed as the view becoming a small part of it.
+      left = bounds.x;
+      top = bounds.y;
+      right = bounds.x + bounds.width;
+      bottom = bounds.y + bounds.height;
+    }
+    visible.left = left;
+    visible.top = top;
+    visible.right = right;
+    visible.bottom = bottom;
+    visible.everything = everything;
+    visible.stale = false;
+
+    const groupCount = this.groups.length;
+    const leafCount = this.leaves.length;
+    const edgeCount = this.model.edges.length;
+    const rectBytes = (groupCount + leafCount) * RECT_STRIDE;
+    const edgeBytes = edgeCount * EDGE_STRIDE;
+    if (everything) {
+      // Nothing to leave out: send the buffers as they are.
+      this.groupMesh.upload(
+        new Uint8Array(this.rectData, 0, groupCount * RECT_STRIDE),
+      );
+      this.nodeMesh.upload(
+        new Uint8Array(
+          this.rectData,
+          groupCount * RECT_STRIDE,
+          leafCount * RECT_STRIDE,
+        ),
+      );
+      this.edgeMesh.upload(new Uint8Array(this.edgeData, 0, edgeBytes));
+      visible.groups = groupCount;
+      visible.edges = edgeCount;
+      visible.batches = this.batches;
+      return;
+    }
+
+    if (this.visibleRects.byteLength < rectBytes) {
+      this.visibleRects = new ArrayBuffer(this.rectData.byteLength);
+    }
+    if (this.visibleEdges.byteLength < edgeBytes) {
+      this.visibleEdges = new ArrayBuffer(this.edgeData.byteLength);
+    }
+    // Rows are copied a word at a time. A row's first four numbers are its centre and half its size.
+    const rectWords = RECT_STRIDE / 4;
+    const floats = new Float32Array(this.rectData);
+    const source = new Uint32Array(this.rectData);
+    const target = new Uint32Array(this.visibleRects);
+    let written = 0;
+    const copyRects = (first: number, count: number) => {
+      const start = written;
+      for (let row = first; row < first + count; row += 1) {
+        const at = row * rectWords;
+        if (
+          floats[at] + floats[at + 2] >= left &&
+          floats[at] - floats[at + 2] <= right &&
+          floats[at + 1] + floats[at + 3] >= top &&
+          floats[at + 1] - floats[at + 3] <= bottom
+        ) {
+          const to = written * rectWords;
+          for (let word = 0; word < rectWords; word += 1) {
+            target[to + word] = source[at + word];
+          }
+          written += 1;
+        }
+      }
+      return written - start;
+    };
+    visible.groups = copyRects(0, groupCount);
+    visible.batches = [];
+    this.batches.forEach((batch) => {
+      const first = written - visible.groups;
+      const count = copyRects(groupCount + batch.first, batch.count);
+      if (count > 0) {
+        visible.batches.push({ page: batch.page, first, count });
+      }
+    });
+    this.groupMesh.upload(
+      new Uint8Array(this.visibleRects, 0, visible.groups * RECT_STRIDE),
+    );
+    this.nodeMesh.upload(
+      new Uint8Array(
+        this.visibleRects,
+        visible.groups * RECT_STRIDE,
+        (written - visible.groups) * RECT_STRIDE,
+      ),
+    );
+
+    const edgeWords = EDGE_STRIDE / 4;
+    const box = this.edgeBox;
+    const edgeSource = new Uint32Array(this.edgeData);
+    const edgeTarget = new Uint32Array(this.visibleEdges);
+    let kept = 0;
+    for (let e = 0; e < edgeCount; e += 1) {
+      if (
+        box[e * 4 + 2] >= left &&
+        box[e * 4] <= right &&
+        box[e * 4 + 3] >= top &&
+        box[e * 4 + 1] <= bottom
+      ) {
+        const from = e * edgeWords;
+        const to = kept * edgeWords;
+        for (let word = 0; word < edgeWords; word += 1) {
+          edgeTarget[to + word] = edgeSource[from + word];
+        }
+        kept += 1;
+      }
+    }
+    visible.edges = kept;
+    this.edgeMesh.upload(
+      new Uint8Array(this.visibleEdges, 0, kept * EDGE_STRIDE),
+    );
   }
 
   // ---------------------------------------------------------------- drawing
@@ -1217,6 +1408,7 @@ export class GraphRenderer {
     if (this.buffersStale) {
       this.rebuildBuffers();
     }
+    this.cull();
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     const background = parseColor(theme.background);
     gl.clearColor(
@@ -1268,12 +1460,12 @@ export class GraphRenderer {
     this.rectProgram.set1i("uTexture", 0);
     this.rectProgram.set1f("uGlow", 10 * dpr);
     this.rectProgram.set1f("uSmallest", 0);
-    this.groupMesh.draw(0, this.groups.length);
+    this.groupMesh.draw(0, this.visible.groups);
 
     // Lines and arrowheads keep to a readable size on screen across most of the zoom range.
     const scale = Math.min(1.6, Math.max(0.45, camera.zoom)) * dpr;
     const arrow = 7.5 * Math.min(1.6, Math.max(0.3, camera.zoom)) * dpr;
-    const edgeCount = this.model.edges.length;
+    const edgeCount = this.visible.edges;
     this.setView(this.edgeProgram);
     setAccent(this.edgeProgram);
     this.edgeProgram.set1f("uWidthScale", scale);
@@ -1288,7 +1480,7 @@ export class GraphRenderer {
 
     this.rectProgram.use();
     this.rectProgram.set1f("uSmallest", 1.5 * dpr);
-    this.batches.forEach((batch) => {
+    this.visible.batches.forEach((batch) => {
       gl.bindTexture(
         gl.TEXTURE_2D,
         batch.page >= 0 ? this.atlas.texture(batch.page) : this.blankTexture,
