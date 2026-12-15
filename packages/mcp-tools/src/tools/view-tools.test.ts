@@ -194,7 +194,8 @@ t.test(
       translations: [reduce("functions", "*")],
     });
     t.match(saved, {
-      id: "prod-20261205000000~loud@v1",
+      graph: { type: "view", environment: "prod", name: "loud" },
+      pinned: { type: "pinned_view", id: "prod-20261205000000~loud@v1" },
       version: 1,
       nodes: { before: 4, after: 2 },
       rules: [{ rule: "functions", collapsed: 3 }],
@@ -241,8 +242,18 @@ t.test(
       overwrite("second"),
       overwrite("third"),
     ]);
-    t.match(second, { id: "prod-20261205000000~quiet@v2", version: 2 });
-    t.match(third, { id: "prod-20261205000000~quiet@v3", version: 3 });
+    // Read by name, the view is the same graph argument at every version.
+    const graph = { type: "view", environment: "prod", name: "quiet" };
+    t.match(second, {
+      graph,
+      pinned: { type: "pinned_view", id: "prod-20261205000000~quiet@v2" },
+      version: 2,
+    });
+    t.match(third, {
+      graph,
+      pinned: { type: "pinned_view", id: "prod-20261205000000~quiet@v3" },
+      version: 3,
+    });
     t.same(views.stored.get("prod"), [
       {
         name: "quiet",
