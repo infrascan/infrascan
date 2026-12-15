@@ -1499,6 +1499,9 @@ importers:
       '@infrascan/core':
         specifier: workspace:^
         version: link:../core
+      '@infrascan/informational-serializer':
+        specifier: workspace:^
+        version: link:../informational-serializer
       '@infrascan/shared-types':
         specifier: workspace:^
         version: link:../shared-types
@@ -1508,6 +1511,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
+      cytoscape:
+        specifier: ^3.31.0
+        version: 3.34.4
       tap:
         specifier: ^21
         version: 21.8.0(@types/node@24.19.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(supports-color@8.1.1)(typescript@5.8.3)

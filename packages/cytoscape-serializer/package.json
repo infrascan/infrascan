@@ -38,9 +38,11 @@
   },
   "devDependencies": {
     "@infrascan/core": "workspace:^",
+    "@infrascan/informational-serializer": "workspace:^",
     "@infrascan/shared-types": "workspace:^",
     "@infrascan/tsconfig": "workspace:*",
     "@types/node": "catalog:",
+    "cytoscape": "^3.31.0",
     "tap": "^21"
   }
 }
