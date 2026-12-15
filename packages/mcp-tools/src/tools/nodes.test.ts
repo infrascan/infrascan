@@ -2,7 +2,13 @@ import { test } from "tap";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Node } from "@infrascan/informational-serializer";
 import { MAX_IDS, registerGetInfrastructureEntities } from "./nodes";
-import { makeNode, makeState, resolveTo, callTool } from "./test-helpers";
+import {
+  makeNode,
+  makeState,
+  resolveTo,
+  callTool,
+  TEST_GRAPH,
+} from "./test-helpers";
 
 function makeServer(nodes: Node[]) {
   const server = new McpServer({ name: "test", version: "1.0.0" });
@@ -43,6 +49,7 @@ test("get_infrastructure_entities — returns full nodes by resource id or VPC s
   ]);
 
   const result = (await callTool(server, "get_infrastructure_entities", {
+    graph: TEST_GRAPH,
     ids: [LAMBDA, "subnet-abc", " rtb-1", "sg-missing"],
   })) as Response;
 
@@ -58,6 +65,7 @@ test("get_infrastructure_entities — matches ids exactly, never by substring", 
   ]);
 
   const result = await callTool(server, "get_infrastructure_entities", {
+    graph: TEST_GRAPH,
     ids: ["sg-aaa", "sg-bbb"],
   });
 
@@ -69,6 +77,7 @@ test("get_infrastructure_entities — does not match a non-VPC node by its label
   const server = makeServer([typed("lambda-function", LAMBDA, "api")]);
 
   const result = await callTool(server, "get_infrastructure_entities", {
+    graph: TEST_GRAPH,
     ids: ["api"],
   });
 
@@ -79,6 +88,7 @@ test("get_infrastructure_entities — rejects more than the maximum number of id
   const server = makeServer([]);
   await t.rejects(
     callTool(server, "get_infrastructure_entities", {
+      graph: TEST_GRAPH,
       ids: Array.from({ length: MAX_IDS + 1 }, (_, i) => `id-${i}`),
     }),
   );

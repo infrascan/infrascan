@@ -2,7 +2,13 @@ import { test } from "tap";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Node } from "@infrascan/informational-serializer";
 import { registerVpcResourceFilters } from "./vpc";
-import { makeNode, makeState, resolveTo, callTool } from "./test-helpers";
+import {
+  makeNode,
+  makeState,
+  resolveTo,
+  callTool,
+  TEST_GRAPH,
+} from "./test-helpers";
 
 const VPC = "vpc-aaa";
 const OTHER_VPC = "vpc-bbb";
@@ -51,9 +57,10 @@ async function listPage(
   server: McpServer,
   input: Record<string, unknown>,
 ): Promise<ListResponse | string> {
-  return (await callTool(server, "list_vpc_resources", input)) as
-    | ListResponse
-    | string;
+  return (await callTool(server, "list_vpc_resources", {
+    graph: TEST_GRAPH,
+    ...input,
+  })) as ListResponse | string;
 }
 
 /** Calls list_vpc_resources and groups the first page's ids by type. */

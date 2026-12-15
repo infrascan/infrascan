@@ -75,6 +75,9 @@ export function makeState(
  * A ResolveState which resolves every call to `state`, whatever graph it
  * names: for testing one tool's behaviour on one graph.
  */
+/** A graph argument for tools whose ResolveState comes from resolveTo. */
+export const TEST_GRAPH = { type: "snapshot", id: "test" } as const;
+
 export function resolveTo(state: ScanState): ResolveState {
   return async () => state;
 }

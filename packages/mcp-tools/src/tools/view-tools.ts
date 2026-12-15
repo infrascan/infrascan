@@ -198,7 +198,10 @@ export function registerPreviewView(
           "Give translations to try, a saved view, or both.",
         );
       }
-      const { graph } = await resolveState(snapshot.id);
+      const { graph } = await resolveState({
+        type: "snapshot",
+        id: snapshot.id,
+      });
       const effect = await effectOf(graph, tried);
       if (saved != null && translations == null) {
         await update(snapshot.environment, (stored) =>
@@ -291,7 +294,10 @@ export function registerSaveViews(
       },
       async ({ environment, name, description, translations }) => {
         const snapshot = await latestSnapshot(store, environment);
-        const { graph } = await resolveState(snapshot.id);
+        const { graph } = await resolveState({
+          type: "snapshot",
+          id: snapshot.id,
+        });
         // Build it first, so a view that cannot be built is not saved.
         const effect = await effectOf(graph, translations);
         const updated = await update(snapshot.environment, (views) =>

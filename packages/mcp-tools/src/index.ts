@@ -12,6 +12,7 @@ export {
 export { registerTools } from "./tools/index";
 export { registerListGraphs } from "./tools/list-graphs";
 export { registerPreviewView, registerSaveViews } from "./tools/view-tools";
+export { GraphSelectorSchema, type GraphSelector } from "./tools/graph-input";
 export {
   buildScanState,
   type ResolveState,

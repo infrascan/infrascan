@@ -39,6 +39,9 @@ function text(result: CallToolResult): string {
   return block?.type === "text" ? block.text : "";
 }
 
+/** The graph argument that names a snapshot. */
+const snapshot = (id: string) => ({ type: "snapshot", id });
+
 const graphOf = (...names: string[]): InformationalGraph => ({
   nodes: names.map((name) => makeNode(`arn:${name}`, name)),
   edges: [],
@@ -86,20 +89,33 @@ t.test("every tool has a title and read-only annotations", async (t) => {
   });
 });
 
-t.test("every query tool takes an optional graph argument", async (t) => {
-  const client = await connect(makeStore([]));
+t.test("every query tool requires a typed graph argument", async (t) => {
+  const client = await connect(makeStore([prod]));
   t.teardown(() => client.close());
 
   const { tools } = await client.listTools();
   tools
     .filter((tool) => tool.name !== "list_graphs")
     .forEach((tool) => {
-      t.ok(tool.inputSchema.properties?.graph, `${tool.name} takes graph`);
-      t.notOk(
+      const graph = tool.inputSchema.properties?.graph as {
+        oneOf?: unknown[];
+        anyOf?: unknown[];
+      };
+      t.equal(
+        (graph.oneOf ?? graph.anyOf)?.length,
+        3,
+        `${tool.name}: graph is a snapshot, a view or a pinned view`,
+      );
+      t.ok(
         tool.inputSchema.required?.includes("graph"),
-        `${tool.name}: graph is optional`,
+        `${tool.name}: graph is required`,
       );
     });
+
+  // Even with one snapshot, the model names the graph it means.
+  const result = await call(client, "search_infrastructure", {});
+  t.ok(result.isError);
+  t.match(text(result), /Input validation error.*graph/);
 });
 
 t.test("list_graphs lists by environment, latest first", async (t) => {
@@ -229,11 +245,16 @@ t.test(
           items: { id: string }[];
         }
       ).items.map((item) => item.id);
-    t.same(await ids({ graph: graphs[1].id }), ["arn:orders-api", "previews"]);
+    const view = { type: "view", environment: "prod", name: "no-previews" };
+    t.same(await ids({ graph: view }), ["arn:orders-api", "previews"]);
+    t.same(await ids({ graph: { type: "pinned_view", id: graphs[1].id } }), [
+      "arn:orders-api",
+      "previews",
+    ]);
     t.same(
-      await ids({}),
+      await ids({ graph: snapshot(graphs[0].id) }),
       ["arn:pr-1-api", "arn:pr-2-api", "arn:orders-api"],
-      "with no graph argument, the only snapshot is read",
+      "the snapshot holds every resource",
     );
   },
 );
@@ -247,52 +268,40 @@ t.test("list_graphs says when there are no graphs", async (t) => {
   t.match(text(result), "no graphs yet");
 });
 
-t.test("a tool reads the only graph when graph is omitted", async (t) => {
+t.test("a tool errors for an unknown snapshot id", async (t) => {
+  for (const store of [makeStore([]), makeStore([prod])]) {
+    const client = await connect(store);
+    const result = await call(client, "search_infrastructure", {
+      graph: snapshot("prod-20990101000000"),
+    });
+    await client.close();
+    t.ok(result.isError);
+    t.match(text(result), "No snapshot with id prod-20990101000000");
+    t.match(text(result), "list_graphs");
+  }
+});
+
+t.test("a graph's type must match its id", async (t) => {
   const client = await connect(makeStore([prod]));
   t.teardown(() => client.close());
 
-  const result = await call(client, "search_infrastructure", {});
-  t.notOk(result.isError);
-  t.match(text(result), "arn:orders-api");
-});
-
-t.test("a tool refuses to guess between several graphs", async (t) => {
-  const client = await connect(makeStore([prod, staging]));
-  t.teardown(() => client.close());
-
-  const result = await call(client, "search_infrastructure", {});
-  t.ok(result.isError);
-  t.match(text(result), "There are 2 graphs, so pass one as graph");
-  t.match(text(result), "prod-20261205143012, staging-eu-20261204110000");
-  t.match(text(result), "list_graphs");
-});
-
-t.test("a tool errors when there are no graphs", async (t) => {
-  const client = await connect(makeStore([]));
-  t.teardown(() => client.close());
-
-  const result = await call(client, "get_available_categories");
-  t.ok(result.isError);
-  t.match(text(result), "no graphs yet");
-});
-
-t.test("a tool errors for an unknown graph id", async (t) => {
-  const client = await connect(makeStore([prod]));
-  t.teardown(() => client.close());
-
-  const result = await call(client, "search_infrastructure", {
-    graph: "prod-20990101000000",
-  });
-  t.ok(result.isError);
-  t.match(text(result), "No graph with id prod-20990101000000");
+  const viewId = "prod-20261205143012~no-previews@v1";
+  for (const graph of [
+    snapshot(viewId),
+    { type: "pinned_view", id: prod.ref.id },
+  ]) {
+    const result = await call(client, "search_infrastructure", { graph });
+    t.ok(result.isError, `${graph.type} ${graph.id} is refused`);
+    t.match(text(result), "Input validation error");
+  }
 });
 
 t.test("two graph ids compare two snapshots", async (t) => {
   const client = await connect(makeStore([prod, prodOlder, staging]));
   t.teardown(() => client.close());
 
-  const search = async (graph: string) =>
-    text(await call(client, "search_infrastructure", { graph }));
+  const search = async (id: string) =>
+    text(await call(client, "search_infrastructure", { graph: snapshot(id) }));
   t.notMatch(await search(prod.ref.id), "legacy-worker");
   t.match(await search(prodOlder.ref.id), "legacy-worker");
   t.match(await search(staging.ref.id), "orders-db");
@@ -306,8 +315,12 @@ t.test(
     t.teardown(() => client.close());
 
     for (let i = 0; i < 3; i += 1) {
-      await call(client, "search_infrastructure", { graph: prod.ref.id });
-      await call(client, "get_available_categories", { graph: staging.ref.id });
+      await call(client, "search_infrastructure", {
+        graph: snapshot(prod.ref.id),
+      });
+      await call(client, "get_available_categories", {
+        graph: snapshot(staging.ref.id),
+      });
     }
     t.same(Object.fromEntries(store.gets), {
       [prod.ref.id]: 1,
@@ -325,13 +338,17 @@ t.test("graphs added after the server started are served", async (t) => {
   const client = await connect(store);
   t.teardown(() => client.close());
 
-  const searchResult = await call(client, "search_infrastructure", {});
+  const searchResult = await call(client, "search_infrastructure", {
+    graph: snapshot(prod.ref.id),
+  });
   t.notOk(searchResult.isError);
   snapshots.push(staging);
   t.match(text(await call(client, "list_graphs")), staging.ref.id);
   t.match(
     text(
-      await call(client, "search_infrastructure", { graph: staging.ref.id }),
+      await call(client, "search_infrastructure", {
+        graph: snapshot(staging.ref.id),
+      }),
     ),
     "orders-db",
   );
@@ -350,10 +367,14 @@ t.test("a failed load is not cached", async (t) => {
   const client = await connect(store);
   t.teardown(() => client.close());
 
-  const failed = await call(client, "search_infrastructure", {});
+  const failed = await call(client, "search_infrastructure", {
+    graph: snapshot(prod.ref.id),
+  });
   t.ok(failed.isError);
   t.match(text(failed), "disk on fire");
   fail = false;
-  const retried = await call(client, "search_infrastructure", {});
+  const retried = await call(client, "search_infrastructure", {
+    graph: snapshot(prod.ref.id),
+  });
   t.notOk(retried.isError);
 });

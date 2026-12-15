@@ -6,6 +6,7 @@ import {
   makeState,
   resolveTo,
   callTool,
+  TEST_GRAPH,
   callToolResult,
 } from "./test-helpers";
 import type { Node } from "@infrascan/informational-serializer";
@@ -38,6 +39,7 @@ test("get_neighbouring_node_ids — returns direct neighbours at depth 1", async
   registerGraphFilters(server, resolveTo(state));
 
   const result = await callTool(server, "get_neighbouring_node_ids", {
+    graph: TEST_GRAPH,
     id: "arn:a",
     depth: 1,
   });
@@ -57,6 +59,7 @@ test("get_neighbouring_node_ids — follows edges in both directions up to depth
   registerGraphFilters(server, resolveTo(state));
 
   const result = await callTool(server, "get_neighbouring_node_ids", {
+    graph: TEST_GRAPH,
     id: "arn:a",
     depth: 2,
   });
@@ -81,6 +84,7 @@ test("get_neighbouring_node_ids — lists each node once in a densely connected 
   registerGraphFilters(server, resolveTo(state));
 
   const result = (await callTool(server, "get_neighbouring_node_ids", {
+    graph: TEST_GRAPH,
     id: "arn:0",
     depth: 5,
   })) as { ids: string[] };
@@ -92,6 +96,7 @@ test("get_neighbouring_node_ids — unknown id returns not-found message", async
   const server = makeServer([makeNode("arn:x", "x")]);
 
   const result = await callTool(server, "get_neighbouring_node_ids", {
+    graph: TEST_GRAPH,
     id: "arn:does-not-exist",
     depth: 1,
   });
@@ -106,11 +111,10 @@ test("get_neighbouring_node_ids — rejects a fractional depth or empty id as in
     { id: "arn:a", depth: 1.5 },
     { id: "", depth: 1 },
   ]) {
-    const result = await callToolResult(
-      server,
-      "get_neighbouring_node_ids",
-      input,
-    );
+    const result = await callToolResult(server, "get_neighbouring_node_ids", {
+      graph: TEST_GRAPH,
+      ...input,
+    });
     t.equal(result.isError, true, `${JSON.stringify(input)} is an error`);
     t.match(
       result.content,
@@ -138,7 +142,9 @@ test("get_available_categories — returns all distinct categories", async (t) =
   ];
   const server = makeServer(nodes);
 
-  const result = await callTool(server, "get_available_categories", {});
+  const result = await callTool(server, "get_available_categories", {
+    graph: TEST_GRAPH,
+  });
 
   t.same(result, { categories: ["compute", "storage"] }, "each once");
 });
@@ -146,7 +152,9 @@ test("get_available_categories — returns all distinct categories", async (t) =
 test("get_available_categories — reports empty on empty graph", async (t) => {
   const server = makeServer([]);
 
-  const result = await callTool(server, "get_available_categories", {});
+  const result = await callTool(server, "get_available_categories", {
+    graph: TEST_GRAPH,
+  });
 
   t.match(result as string, /No categories found/, "reports empty");
 });

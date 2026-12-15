@@ -3,6 +3,7 @@ import type {
   Node,
   InformationalGraph,
 } from "@infrascan/informational-serializer";
+import type { GraphSelector } from "./graph-input";
 
 /**
  * ScanState
@@ -52,12 +53,11 @@ export function buildScanState(graph: InformationalGraph): ScanState {
 /**
  * ResolveState
  *
- * Resolves the snapshot id a tool call names in its `graph` argument to that
- * snapshot's ScanState. With no id, it resolves the only snapshot when there
- * is exactly one. It throws, with a message for the model, when the id
- * matches no snapshot or none was given and there is a choice.
+ * Resolves the graph a tool call names in its `graph` argument (a snapshot,
+ * a view by name, or a pinned view) to that graph's ScanState. It throws,
+ * with a message for the model, when it names no graph.
  *
  * The query tools depend only on this function, never on a store, so tests
  * can resolve to a hand-crafted ScanState.
  */
-export type ResolveState = (graph?: string) => Promise<ScanState>;
+export type ResolveState = (graph: GraphSelector) => Promise<ScanState>;
