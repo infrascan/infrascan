@@ -228,7 +228,10 @@ test("mcp serves the views in an environment's views.json", async (t) => {
       },
     ],
   });
-  t.match(JSON.parse(saved.text), { id: "prod-20261205143012~quiet@v3" });
+  t.match(JSON.parse(saved.text), {
+    graph: { type: "view", environment: "prod", name: "quiet" },
+    pinned: { type: "pinned_view", id: "prod-20261205143012~quiet@v3" },
+  });
   t.equal((await viewOf())?.id, "prod-20261205143012~quiet@v3");
   const file = JSON.parse(readFileSync(viewsFile, "utf8")) as {
     views: { description: string; version: number; lastRendered?: unknown }[];

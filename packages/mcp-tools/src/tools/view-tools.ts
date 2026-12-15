@@ -238,7 +238,7 @@ const SAVE_TOOLS = {
   fork: {
     name: "fork_view",
     title: "Save a new view (view metadata only)",
-    description: `Saves a new view of an environment: translations its latest snapshot is seen through, such as collapsing noisy resources, as the user described. Use it for a brand-new view, or to keep a saved view as it is and save a change to it as a new view beside it. It changes no saved view. ${VIEW_METADATA_ONLY} Views keep no history: when the user changes a saved view, ask them whether to keep it (fork_view, under a new name) or replace it (overwrite_view), unless they have said. Try the translations with preview_view first. Responds with the view's graph id, which every other tool takes as its graph argument, its version, and the same effect report as preview_view.`,
+    description: `Saves a new view of an environment: translations its latest snapshot is seen through, such as collapsing noisy resources, as the user described. Use it for a brand-new view, or to keep a saved view as it is and save a change to it as a new view beside it. It changes no saved view. ${VIEW_METADATA_ONLY} Views keep no history: when the user changes a saved view, ask them whether to keep it (fork_view, under a new name) or replace it (overwrite_view), unless they have said. Try the translations with preview_view first. Responds with graph, the argument every other tool takes to read the view by name, which keeps working as the view changes; pinned, which reads only this exact build; its version; and the same effect report as preview_view.`,
     nameDescription:
       "The new view's name, which no view of the environment has yet, e.g. no-pr-previews.",
     // It only adds a view: nothing is replaced or lost.
@@ -247,7 +247,7 @@ const SAVE_TOOLS = {
   overwrite: {
     name: "overwrite_view",
     title: "Replace a saved view (view metadata only)",
-    description: `Replaces a saved view of an environment with new translations and description, at its next version. What it replaces is lost, as views keep no history, so use it only when the user has chosen to replace the view; to keep it, use fork_view under a new name. ${VIEW_METADATA_ONLY} Try the translations with preview_view first. Responds with the view's new graph id, its version, and the same effect report as preview_view.`,
+    description: `Replaces a saved view of an environment with new translations and description, at its next version. What it replaces is lost, as views keep no history, so use it only when the user has chosen to replace the view; to keep it, use fork_view under a new name. ${VIEW_METADATA_ONLY} Try the translations with preview_view first. Responds with graph, the argument every other tool takes to read the view by name, which is the same before and after the change; pinned, which reads only this exact build; its new version; and the same effect report as preview_view.`,
     nameDescription:
       "The name of the saved view to replace, from list_graphs, e.g. no-pr-previews.",
     // It replaces a saved view's definition, and nothing else.
@@ -309,8 +309,11 @@ export function registerSaveViews(
           ),
         );
         const saved = updated.find((view) => view.name === name) as View;
+        // The graph argument every query tool takes, ready to pass: by name,
+        // which follows the view as it changes, or pinned to this build.
         return textResult({
-          id: viewId(snapshot.id, saved),
+          graph: { type: "view", environment: snapshot.environment, name },
+          pinned: { type: "pinned_view", id: viewId(snapshot.id, saved) },
           version: saved.version,
           ...effect,
         });
