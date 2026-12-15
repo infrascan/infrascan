@@ -100,6 +100,28 @@ t.test("preview_view tries translations on the latest snapshot", async (t) => {
   );
 });
 
+t.test("preview_view reports each rule over the rules before it", async (t) => {
+  // previews takes pr-1 and pr-2 before numbered can, and everything then
+  // folds previews' node into its own.
+  const result = (await callTool(server(), "preview_view", {
+    environment: "prod",
+    translations: [
+      reduce("previews", "pr-*"),
+      reduce("numbered", "pr-?"),
+      reduce("everything", "*"),
+    ],
+  })) as Record<string, unknown>;
+  t.same(result.nodes, { before: 4, after: 2 });
+  t.same(result.rules, [
+    { rule: "previews", collapsed: 2, into: ["account-previews"] },
+    { rule: "numbered", collapsed: 0, into: [] },
+    { rule: "everything", collapsed: 2, into: ["account-everything"] },
+  ]);
+  t.same(result.warnings, [
+    "Rule numbered collapsed nothing: the rules before it had already collapsed nodes it matches, leaving no two under one parent. Remove it, or move it before them.",
+  ]);
+});
+
 t.test(
   "preview_view shows a saved view, or tries a change to it",
   async (t) => {

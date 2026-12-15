@@ -71,36 +71,67 @@ async function latestSnapshot(
   );
 }
 
-/** What translations did to a graph: node and edge counts, and each rule's collapsed nodes. */
-function effectOf(
+/** The nodes a rule collapsed into in `after` that were not in `before`, with how many each holds. */
+function newGroups(
   before: InformationalGraph,
   after: InformationalGraph,
+  ruleId: string,
+) {
+  const key = `${ruleId}::count`;
+  const existing = new Set(before.nodes.map((node) => node.resource.id));
+  return after.nodes.flatMap((node) => {
+    const tag = node.tags?.find((candidate) => candidate.key === key);
+    return tag == null || existing.has(node.resource.id)
+      ? []
+      : [{ id: node.resource.id, count: Number(tag.value) }];
+  });
+}
+
+/**
+ * Applies translations one at a time, as applyTranslations does, so each
+ * rule is measured over the graph the rules before it left: an earlier rule
+ * can take the nodes a later one matches, and a later rule can fold an
+ * earlier rule's node into its own. Returns node and edge counts, each rule's
+ * collapsed nodes, and why a rule collapsed nothing. Throws as
+ * applyTranslations does when the translations cannot be applied.
+ */
+async function effectOf(
+  before: InformationalGraph,
   translations: GraphTranslation[],
 ) {
   const warnings: string[] = [];
-  const rules = translations.map(({ rule }) => {
-    const key = `${rule.id}::count`;
-    const groups = after.nodes.flatMap((node) => {
-      const tag = node.tags?.find((candidate) => candidate.key === key);
-      return tag == null
-        ? []
-        : [{ id: node.resource.id, count: Number(tag.value) }];
-    });
+  const rules = [];
+  let graph = before;
+  for (const [index, translation] of translations.entries()) {
+    const { rule } = translation;
+    const next = await applyTranslations(graph, [translation]);
+    const groups = newGroups(graph, next, rule.id);
     if (groups.length === 0) {
+      // Over the snapshot alone, the rule would have collapsed something.
+      const taken =
+        index > 0 &&
+        newGroups(
+          before,
+          await applyTranslations(before, [translation]),
+          rule.id,
+        ).length > 0;
       warnings.push(
-        `Rule ${rule.id} collapsed nothing: no two nodes it matches share a parent. Check what it matches with search_infrastructure, filtering by category ${rule.service} and by id with match glob or regex.`,
+        taken
+          ? `Rule ${rule.id} collapsed nothing: the rules before it had already collapsed nodes it matches, leaving no two under one parent. Remove it, or move it before them.`
+          : `Rule ${rule.id} collapsed nothing: no two nodes it matches share a parent. Check what it matches with search_infrastructure, filtering by category ${rule.service} and by id with match glob or regex.`,
       );
     }
-    return {
+    rules.push({
       rule: rule.id,
       collapsed: groups.reduce((sum, group) => sum + group.count, 0),
       into: groups.slice(0, MAX_NAMED_GROUPS).map((group) => group.id),
       ...(groups.length > MAX_NAMED_GROUPS ? { groups: groups.length } : {}),
-    };
-  });
+    });
+    graph = next;
+  }
   return {
-    nodes: { before: before.nodes.length, after: after.nodes.length },
-    edges: { before: before.edges.length, after: after.edges.length },
+    nodes: { before: before.nodes.length, after: graph.nodes.length },
+    edges: { before: before.edges.length, after: graph.edges.length },
     rules,
     ...(warnings.length > 0 ? { warnings } : {}),
   };
@@ -177,7 +208,7 @@ export function registerPreviewView(
         );
       }
       const { graph } = await resolveState(snapshot.id);
-      const translated = await applyTranslations(graph, tried);
+      const effect = await effectOf(graph, tried);
       if (saved != null && translations == null) {
         await update(snapshot.environment, (stored) =>
           recordRendered(stored, saved.name, saved.version, snapshot.id),
@@ -198,7 +229,7 @@ export function registerPreviewView(
               },
             }),
         translations: tried,
-        ...effectOf(graph, translated, tried),
+        ...effect,
       };
       return textResult(result);
     },
@@ -271,7 +302,7 @@ export function registerSaveViews(
         const snapshot = await latestSnapshot(store, environment);
         const { graph } = await resolveState(snapshot.id);
         // Build it first, so a view that cannot be built is not saved.
-        const translated = await applyTranslations(graph, translations);
+        const effect = await effectOf(graph, translations);
         const updated = await update(snapshot.environment, (views) =>
           saveView(
             views,
@@ -284,7 +315,7 @@ export function registerSaveViews(
         return textResult({
           id: viewId(snapshot.id, saved),
           version: saved.version,
-          ...effectOf(graph, translated, translations),
+          ...effect,
         });
       },
     );
