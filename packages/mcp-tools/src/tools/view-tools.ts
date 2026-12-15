@@ -21,6 +21,7 @@ import {
   type ViewStore,
 } from "../views";
 import type { ResolveState } from "./state";
+import { buildFlexibleMatcher } from "./types";
 
 /** The most node ids one translation's report names; the rest are counted. */
 const MAX_NAMED_IDS = 10;
@@ -77,10 +78,71 @@ function groupsOf({ added }: TranslationStep, ruleId: string) {
 }
 
 /**
+ * A glob read as if `*` matched across a `/` and `?` matched one character,
+ * which minimatch's do not: a glob that matches no id but matches some this
+ * way was written for whole ARNs.
+ */
+function slashBlindGlob(glob: string): (id: string) => boolean {
+  const source = glob
+    .split("")
+    .map((char) => {
+      if (char === "*") return ".*";
+      if (char === "?") return ".";
+      return char.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+    })
+    .join("");
+  const regex = new RegExp(`^${source}$`);
+  return (id) => regex.test(id);
+}
+
+/**
+ * Why a rule collapsed nothing over `snapshot`, the graph it saw: no node
+ * has its category; none of that category has an id it matches; or those it
+ * matches are each alone under their parent.
+ */
+function whyNothingCollapsed(
+  snapshot: InformationalGraph,
+  { service, glob, regex }: ReduceTranslation["rule"],
+): string {
+  const ofService = snapshot.nodes.filter(
+    (node) => node.resource.category === service,
+  );
+  if (ofService.length === 0) {
+    const categories = [
+      ...new Set(snapshot.nodes.map((node) => node.resource.category)),
+    ].sort();
+    return `no node has category ${service}, so it matches nothing. Set service to one of the categories: ${categories.join(
+      ", ",
+    )}.`;
+  }
+  const matches =
+    glob != null
+      ? buildFlexibleMatcher("glob", glob)
+      : buildFlexibleMatcher("regex", regex as string);
+  const matched = ofService.filter((node) => matches(node.$graph.id)).length;
+  if (matched === 0) {
+    const ids = ofService.map((node) => node.$graph.id);
+    const acrossSlash =
+      glob != null && ids.some(slashBlindGlob(glob))
+        ? " Its * would match them across a /, but a glob * stops at each /: give each /-separated part its own pattern, or use regex."
+        : "";
+    return `its ${glob != null ? "glob" : "regex"} matches none of the ${
+      ofService.length
+    } ${service} node ids.${acrossSlash} Check what it matches with search_infrastructure, filtering by category ${service} and by id with match ${
+      glob != null ? "glob" : "regex"
+    }.`;
+  }
+  return `it matches ${matched} ${service} ${
+    matched === 1 ? "node" : "nodes"
+  }, but no two share a parent, and a rule collapses only nodes under one parent.`;
+}
+
+/**
  * What one reduce translation did, and a warning when it collapsed nothing.
  * `alone` says whether the rule collapses anything over the snapshot alone.
  */
 async function reduceEffect(
+  snapshot: InformationalGraph,
   step: TranslationStep,
   translation: ReduceTranslation,
   alone: () => Promise<boolean>,
@@ -91,7 +153,10 @@ async function reduceEffect(
   if (groups.length === 0) {
     warning = (await alone())
       ? `Rule ${rule.id} collapsed nothing: the translations before it had already collapsed or removed the nodes it matches, leaving no two under one parent. Remove it, or move it before them.`
-      : `Rule ${rule.id} collapsed nothing: no two nodes it matches share a parent. Check what it matches with search_infrastructure, filtering by category ${rule.service} and by id with match glob or regex.`;
+      : `Rule ${rule.id} collapsed nothing: ${whyNothingCollapsed(
+          snapshot,
+          rule,
+        )}`;
   }
   const effect = {
     type: translation.type,
@@ -199,6 +264,7 @@ async function effectOf(
     const { translation } = step;
     if (translation.type === "reduce") {
       const { effect, warning } = await reduceEffect(
+        before,
         step,
         translation,
         // Only asked of a rule that collapsed nothing. The first rule saw
