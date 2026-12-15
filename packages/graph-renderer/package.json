@@ -1,0 +1,53 @@
+{
+  "name": "@infrascan/graph-renderer",
+  "version": "0.0.0",
+  "description": "A lightweight WebGL renderer for large, nested infrastructure graphs, with spritesheet icons",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "require": "./dist/index.js",
+      "import": "./dist/index.mjs"
+    },
+    "./browser": "./dist/browser/infrascan-graph.iife.js",
+    "./presets/aws/style.json": "./presets/aws/style.json",
+    "./presets/aws/icons.json": "./presets/aws/icons.json",
+    "./presets/aws/icons.png": "./presets/aws/icons.png"
+  },
+  "files": [
+    "dist",
+    "presets"
+  ],
+  "scripts": {
+    "build": "tsdown --config ../../internal/tsconfig/tsdown.config.mjs --target es2020 && tsdown --config tsdown.browser.config.mjs",
+    "build:icons": "node scripts/build-aws-icons.mjs",
+    "test": "tap src/*.test.ts --allow-incomplete-coverage -- --typescript",
+    "lint": "tsc --noEmit && prettier \"src/**/*.ts\" -c && eslint .",
+    "lint:fix": "prettier src/**/*.ts -w ; eslint . --fix",
+    "clean": "rm -rf dist node_modules"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/infrascan/infrascan.git"
+  },
+  "keywords": [
+    "infrascan",
+    "graph",
+    "webgl",
+    "visualization",
+    "spritesheet"
+  ],
+  "author": "Liam Farrelly <liam@l3f7.dev> (https://whoisli.am/)",
+  "license": "MPL-2.0",
+  "homepage": "https://github.com/infrascan/infrascan#readme",
+  "bugs": {
+    "url": "https://github.com/infrascan/infrascan/issues"
+  },
+  "devDependencies": {
+    "@infrascan/spritesheet": "workspace:^",
+    "@infrascan/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "tap": "^21"
+  }
+}
