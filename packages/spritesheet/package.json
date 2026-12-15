@@ -1,0 +1,51 @@
+{
+  "name": "@infrascan/spritesheet",
+  "version": "0.0.0",
+  "description": "Builds a spritesheet image and its frame data from a set of icons",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "require": "./dist/index.js",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "bin": {
+    "infrascan-spritesheet": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown --config tsdown.config.mjs",
+    "test": "tap src/*.test.ts --allow-incomplete-coverage -- --typescript",
+    "lint": "tsc --noEmit && prettier \"src/**/*.ts\" -c && eslint .",
+    "lint:fix": "prettier src/**/*.ts -w ; eslint . --fix",
+    "clean": "rm -rf dist node_modules"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/infrascan/infrascan.git"
+  },
+  "keywords": [
+    "infrascan",
+    "spritesheet",
+    "texture atlas",
+    "icons"
+  ],
+  "author": "Liam Farrelly <liam@l3f7.dev> (https://whoisli.am/)",
+  "license": "MPL-2.0",
+  "homepage": "https://github.com/infrascan/infrascan#readme",
+  "bugs": {
+    "url": "https://github.com/infrascan/infrascan/issues"
+  },
+  "dependencies": {
+    "sharp": "^0.34.0"
+  },
+  "devDependencies": {
+    "@infrascan/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "tap": "^21"
+  }
+}
