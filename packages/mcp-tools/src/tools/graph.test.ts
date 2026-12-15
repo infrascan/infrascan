@@ -125,34 +125,93 @@ test("get_neighbouring_node_ids — rejects a fractional depth or empty id as in
 });
 
 // ---------------------------------------------------------------------------
-// get_available_categories
+// summarise_infrastructure
 // ---------------------------------------------------------------------------
 
-test("get_available_categories — returns all distinct categories", async (t) => {
-  const nodes = [
-    makeNode("arn:a", "a", {
-      resource: { id: "arn:a", name: "a", category: "compute" },
-    }),
-    makeNode("arn:b", "b", {
-      resource: { id: "arn:b", name: "b", category: "storage" },
-    }),
-    makeNode("arn:c", "c", {
-      resource: { id: "arn:c", name: "c", category: "compute" },
-    }),
-  ];
-  const server = makeServer(nodes);
+/** A node of a category, optionally inside a parent. */
+function categorised(id: string, category: string, parent?: string): Node {
+  return makeNode(id, id, {
+    $graph: {
+      id,
+      label: id,
+      nodeType: category,
+      nodeClass: "visual",
+      parent,
+    },
+    resource: { id, name: id, category },
+  });
+}
 
-  const result = await callTool(server, "get_available_categories", {
+test("summarise_infrastructure — counts each category, largest first", async (t) => {
+  const state = makeState([
+    categorised("arn:a", "compute"),
+    categorised("arn:b", "storage"),
+    categorised("arn:c", "compute"),
+  ]);
+  const server = new McpServer({ name: "test", version: "1.0.0" });
+  registerGraphFilters(server, resolveTo(state));
+
+  const result = await callTool(server, "summarise_infrastructure", {
     graph: TEST_GRAPH,
   });
 
-  t.same(result, { categories: ["compute", "storage"] }, "each once");
+  t.same(result, {
+    nodes: 3,
+    isolated: 3,
+    categories: [
+      { category: "compute", count: 2, isolated: 2 },
+      { category: "storage", count: 1, isolated: 1 },
+    ],
+  });
 });
 
-test("get_available_categories — reports empty on empty graph", async (t) => {
+test("summarise_infrastructure — counts as isolated what hide-isolated would remove", async (t) => {
+  // An account holding: a VPC whose subnet holds only an orphan function; an
+  // empty VPC; a function linked to a table; a function linked only to a
+  // security group (an informational node); and an orphan bucket.
+  const sg = categorised("sg", "ec2", "account");
+  const state = makeState(
+    [
+      categorised("account", "account"),
+      categorised("vpc", "ec2", "account"),
+      categorised("subnet", "ec2", "vpc"),
+      categorised("orphan-fn", "lambda", "subnet"),
+      categorised("empty-vpc", "ec2", "account"),
+      categorised("fn", "lambda", "account"),
+      categorised("table", "dynamodb", "account"),
+      categorised("cron", "lambda", "account"),
+      { ...sg, $graph: { ...sg.$graph, nodeClass: "informational" } },
+      categorised("bucket", "s3", "account"),
+    ],
+    [edge("fn-table", "fn", "table"), edge("cron-sg", "cron", "sg")],
+  );
+  const server = new McpServer({ name: "test", version: "1.0.0" });
+  registerGraphFilters(server, resolveTo(state));
+
+  const result = await callTool(server, "summarise_infrastructure", {
+    graph: TEST_GRAPH,
+  });
+
+  t.same(result, {
+    nodes: 10,
+    isolated: 5,
+    categories: [
+      // vpc, subnet and empty-vpc are isolated; sg has an edge.
+      { category: "ec2", count: 4, isolated: 3 },
+      // orphan-fn only.
+      { category: "lambda", count: 3, isolated: 1 },
+      // The account holds connected nodes.
+      { category: "account", count: 1, isolated: 0 },
+      { category: "dynamodb", count: 1, isolated: 0 },
+      { category: "s3", count: 1, isolated: 1 },
+    ],
+  });
+});
+
+test("summarise_infrastructure — reports empty on empty graph", async (t) => {
   const server = makeServer([]);
 
-  const result = await callTool(server, "get_available_categories", {
+  const result = await callTool(server, "summarise_infrastructure", {
     graph: TEST_GRAPH,
   });
 

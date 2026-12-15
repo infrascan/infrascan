@@ -45,7 +45,7 @@ const filters = {
   zone: text("An availability zone the node is in, e.g. us-east-1a."),
   account: text("The account the node belongs to, e.g. 123456789012."),
   category: text(
-    "The node category, e.g. compute. Use get_available_categories for the categories in the graph.",
+    "The node category, e.g. compute. Use summarise_infrastructure for the categories in the graph.",
   ),
   cidr: z
     .array(z.string().min(1).max(64))
