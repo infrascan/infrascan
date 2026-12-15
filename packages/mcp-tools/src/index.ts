@@ -8,6 +8,7 @@ export {
   GraphResolutionError,
   type GraphRef,
   type GraphStore,
+  type StateResolverOptions,
 } from "./store";
 export { registerTools } from "./tools/index";
 export { registerListGraphs } from "./tools/list-graphs";

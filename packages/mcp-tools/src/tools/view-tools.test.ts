@@ -516,3 +516,38 @@ t.test(
     );
   },
 );
+
+t.test(
+  "a save is refused for its name before the snapshot is read",
+  async (t) => {
+    const snapshots = makeStore([
+      { ref: { id: "prod-20261205000000" }, graph: graph("pr-1", "pr-2") },
+    ]);
+    const views = memoryViews(quiet);
+    const store = withViews(snapshots, views);
+    const mcp = new McpServer({ name: "test", version: "1.0.0" });
+    registerSaveViews(
+      mcp,
+      store,
+      createStateResolver(store),
+      serialisedUpdates(views),
+    );
+    const save = (tool: string, name: string) =>
+      callToolResult(mcp, tool, {
+        environment: "prod",
+        name,
+        description: "prod, quieter",
+        translations: [reduce("previews", "pr-*")],
+      });
+
+    const clash = await save("fork_view", "quiet");
+    t.ok(clash.isError);
+    t.match(clash.content, [{ text: /already a view named quiet/ }]);
+    const missing = await save("overwrite_view", "other");
+    t.ok(missing.isError);
+    t.match(missing.content, [{ text: /no view named other to overwrite/ }]);
+
+    t.equal(snapshots.gets.size, 0, "no graph was read");
+    t.same(views.stored.get("prod"), [quiet], "and no view was changed");
+  },
+);

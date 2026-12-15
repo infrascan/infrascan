@@ -392,20 +392,27 @@ export function registerSaveViews(
       },
       async ({ environment, name, description, translations }) => {
         const snapshot = await latestSnapshot(store, environment);
+        const save = (views: View[]) =>
+          saveView(
+            views,
+            { name, description, translations },
+            mode,
+            snapshot.id,
+          );
+        // Refuse a name that does not suit the mode before loading or
+        // building anything: saveView throws, and the views are left as
+        // they are.
+        await update(snapshot.environment, (views) => {
+          save(views);
+          return views;
+        });
         const { graph } = await resolveState({
           type: "snapshot",
           id: snapshot.id,
         });
         // Build it first, so a view that cannot be built is not saved.
         const effect = await effectOf(graph, translations);
-        const updated = await update(snapshot.environment, (views) =>
-          saveView(
-            views,
-            { name, description, translations },
-            mode,
-            snapshot.id,
-          ),
-        );
+        const updated = await update(snapshot.environment, save);
         const saved = updated.find((view) => view.name === name) as View;
         // The graph argument every query tool takes, ready to pass: by name,
         // which follows the view as it changes, or pinned to this build.

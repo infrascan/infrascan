@@ -111,6 +111,62 @@ test("withViews names a view's version in its id", async (t) => {
   );
 });
 
+test("withViews reads a snapshot once for itself and every view built over it", async (t) => {
+  const snapshots = store();
+  let current = quiet(1);
+  const viewed = withViews(snapshots, { read: async () => [current] });
+
+  const snapshot = await viewed.get("prod-20261205000000");
+  const first = await viewed.get("prod-20261205000000~quiet@v1");
+  current = quiet(2, "fn-[01]");
+  const second = await viewed.get("prod-20261205000000~quiet@v2");
+
+  t.same(nodeIds(first), ["account", "account-functions"]);
+  t.same(nodeIds(second), ["account", "account-functions", "fn-2"]);
+  t.equal(snapshots.gets.get("prod-20261205000000"), 1);
+  t.equal(
+    second?.nodes.find((n) => n.$graph.id === "fn-2"),
+    snapshot?.nodes.find((n) => n.$graph.id === "fn-2"),
+    "a view shares the nodes it leaves alone with its snapshot",
+  );
+});
+
+test("withViews reads only the views of the environment a view is of", async (t) => {
+  const read: string[] = [];
+  const viewed = withViews(store(), {
+    read: async (environment) => {
+      read.push(environment);
+      if (environment !== "prod") throw new Error("staging's views are broken");
+      return [quiet()];
+    },
+  });
+
+  t.same(nodeIds(await viewed.get("prod-20261205000000~quiet@v1")), [
+    "account",
+    "account-functions",
+  ]);
+  t.same(read, ["prod"]);
+});
+
+test("the resolver keeps the states of the graphs last read", async (t) => {
+  const snapshots = store();
+  const resolve = createStateResolver(snapshots, { maxStates: 2 });
+  const read = (id: string) => resolve({ type: "snapshot", id });
+
+  const prod = await read("prod-20261205000000");
+  await read("staging-20261205000000");
+  t.equal(await read("prod-20261205000000"), prod, "built once");
+  // A third graph drops staging, the one read longest ago.
+  await read("prod-20261201000000");
+  t.equal(await read("prod-20261205000000"), prod);
+  await read("staging-20261205000000");
+  t.same(Object.fromEntries(snapshots.gets), {
+    "prod-20261205000000": 1,
+    "staging-20261205000000": 2,
+    "prod-20261201000000": 1,
+  });
+});
+
 test("withViews returns undefined for a view id it does not list", async (t) => {
   const viewed = withViews(store(), prodViews);
   t.equal(await viewed.get("prod-20261205000000~quiet@v9"), undefined);
