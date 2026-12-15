@@ -12,6 +12,7 @@ import createNodeReducer, {
   type ReducerRule,
 } from "@infrascan/node-reducer-plugin";
 import * as z from "zod";
+import { isolatedNodes } from "./isolated";
 
 /** Names in views (view names, rule ids) become part of graph and node ids. */
 export const NameSchema = z
@@ -198,28 +199,11 @@ function hasEdges(node: Readable<Node>): boolean {
  * edge counts, including those to informational nodes such as security
  * groups.
  *
- * Children are counted once, then counted down as they are removed: listing
- * a parent's children after each removal would cost the size of the parent,
- * such as a whole region, for every node removed from it.
+ * isolatedNodes decides which.
  */
 function hideIsolated(graph: CoreGraph) {
-  const { nodes } = graph;
-  const children = new Map<Readable<Node>, number>();
-  for (const { parent } of nodes) {
-    if (parent != null) children.set(parent, (children.get(parent) ?? 0) + 1);
-  }
-  const queue = nodes.filter((node) => !children.has(node) && !hasEdges(node));
-  while (queue.length > 0) {
-    const node = queue.pop() as Readable<Node>;
-    const { parent } = node;
-    graph.removeNode(node.$graph.id);
-    if (parent != null) {
-      const left = (children.get(parent) ?? 1) - 1;
-      children.set(parent, left);
-      // A parent joins the queue once, when its last child is removed.
-      if (left === 0 && !hasEdges(parent)) queue.push(parent);
-    }
-  }
+  const isolated = isolatedNodes(graph.nodes, (node) => node.parent, hasEdges);
+  isolated.forEach((node) => graph.removeNode(node.$graph.id));
 }
 
 /** The node and every node inside it, the deepest first. */
