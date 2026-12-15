@@ -116,6 +116,18 @@ export function createStateResolver(
   async function idOf(graph: GraphSelector): Promise<string> {
     if (graph.type !== "view") return graph.id;
     const refs = await store.list();
+    if (!refs.some((ref) => ref.environment === graph.environment)) {
+      // The same errors as the view tools give for an unknown environment.
+      if (refs.length === 0) {
+        throw new GraphResolutionError("There are no graphs yet: scan first.");
+      }
+      const environments = [...new Set(refs.map((ref) => ref.environment))];
+      throw new GraphResolutionError(
+        `No environment named ${
+          graph.environment
+        }. The environments are: ${environments.sort().join(", ")}.`,
+      );
+    }
     const views = refs.filter(
       (ref) => ref.environment === graph.environment && ref.view != null,
     );
