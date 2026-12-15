@@ -61,7 +61,7 @@ const CSS = `
   font-size: 12px; pointer-events: none; }
 .isg-panel { position: absolute; top: 12px; right: 12px; bottom: 12px; width: 340px; max-width: calc(100% - 24px);
   display: flex; flex-direction: column; }
-.isg-panel[hidden] { display: none; }
+.isg-panel[hidden], .isg-button[hidden] { display: none; }
 .isg-panel header { display: flex; gap: 8px; align-items: flex-start; padding: 14px 14px 10px; }
 .isg-panel h2 { margin: 0; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
 .isg-panel header > div { flex: 1; min-width: 0; }
@@ -170,6 +170,7 @@ export function createViewer(
     created.addEventListener("click", action);
     buttons.appendChild(created);
     return created;
+    return created;
   };
   button("+", "Zoom in", () => renderer.zoomBy(1.5));
   button("−", "Zoom out", () => renderer.zoomBy(1 / 1.5));
@@ -179,6 +180,10 @@ export function createViewer(
     root.dataset.theme = theme;
     renderer.setTheme(theme);
   });
+  const showAll = button("", "Show the hidden nodes again", () =>
+    renderer.show(),
+  );
+  showAll.hidden = true;
   toolbar.append(search, buttons);
 
   const stats = element("div", "isg-stats isg-card");
@@ -245,7 +250,11 @@ export function createViewer(
     close.type = "button";
     close.setAttribute("aria-label", "Close");
     close.addEventListener("click", () => renderer.select(null));
-    header.append(heading, close);
+    const hide = element("button", "isg-button", "Hide");
+    hide.type = "button";
+    hide.setAttribute("aria-label", "Hide this node and its connections");
+    hide.addEventListener("click", () => renderer.hide(node.id));
+    header.append(heading, hide, close);
 
     const body = element("div", "isg-body");
     body.append(element("div", "isg-id", node.id));
@@ -296,7 +305,34 @@ export function createViewer(
     }
     panel.append(header, body);
   };
-  renderer.on("select", showDetails);
+  let shownNode: GraphNode | null = null;
+  renderer.on("select", (node) => {
+    shownNode = node;
+    showDetails(node);
+  });
+
+  const count = (total: number, word: string) =>
+    `${total.toLocaleString()} ${word}${total === 1 ? "" : "s"}`;
+  const showStats = () => {
+    const all = renderer.nodes;
+    let out = 0;
+    for (let i = 0; i < all.length; i += 1) {
+      if (renderer.isHidden(all[i].id)) {
+        out += 1;
+      }
+    }
+    stats.textContent = `${count(all.length, "node")} · ${count(
+      renderer.edges.length,
+      "edge",
+    )}${out > 0 ? ` · ${out.toLocaleString()} hidden` : ""}`;
+    showAll.hidden = out === 0;
+    showAll.textContent = `Show ${out.toLocaleString()} hidden`;
+  };
+  renderer.on("hidden", () => {
+    showStats();
+    // What the selected node connects to may have changed.
+    showDetails(shownNode);
+  });
 
   // Search: matches on name, id and type, and lists the first few.
   let matches: GraphNode[] = [];
@@ -329,9 +365,10 @@ export function createViewer(
       for (let i = 0; i < all.length && matches.length < MOST_RESULTS; i += 1) {
         const node = all[i];
         if (
-          nameOf(node).toLowerCase().includes(query) ||
-          node.id.toLowerCase().includes(query) ||
-          (node.type ?? "").toLowerCase().includes(query)
+          !renderer.isHidden(node.id) &&
+          (nameOf(node).toLowerCase().includes(query) ||
+            node.id.toLowerCase().includes(query) ||
+            (node.type ?? "").toLowerCase().includes(query))
         ) {
           matches.push(node);
         }
@@ -374,13 +411,9 @@ export function createViewer(
 
   const setGraph = (graph: GraphData | GraphElement[]) => {
     renderer.setGraph(graph);
+    shownNode = null;
     showDetails(null);
-    const count = (total: number, word: string) =>
-      `${total.toLocaleString()} ${word}${total === 1 ? "" : "s"}`;
-    stats.textContent = `${count(renderer.nodes.length, "node")} · ${count(
-      renderer.edges.length,
-      "edge",
-    )}`;
+    showStats();
   };
   setGraph(options.graph ?? { nodes: [], edges: [] });
 

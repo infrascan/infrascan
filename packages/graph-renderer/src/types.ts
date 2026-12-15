@@ -10,6 +10,8 @@ export interface GraphNode {
   type?: string;
   /** A spritesheet frame name or an image URL. Overrides the icon a style rule gives. */
   icon?: string;
+  /** Start with the node hidden, along with everything inside it and every edge that touches any of them. */
+  hidden?: boolean;
   /** Anything else known about the node. Style rules can match on it, and it is handed back in events. */
   data?: Record<string, unknown>;
 }

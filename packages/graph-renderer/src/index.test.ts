@@ -1,5 +1,5 @@
 import t from "tap";
-import { buildModel, fromElements } from "./model";
+import { buildModel, fromElements, hiddenFrom } from "./model";
 import { graphBounds, layoutGraph } from "./layout";
 import { StyleResolver, parseColor } from "./style";
 import type { GraphData, GraphElement } from "./types";
@@ -273,5 +273,88 @@ t.test("parseColor reads the supported forms", (t) => {
   t.same(parseColor("rgb(100% 0% 0% / 50%)"), [255, 0, 0, 128]);
   t.same(parseColor("transparent"), [0, 0, 0, 0]);
   t.same(parseColor("not a colour"), [128, 128, 128, 255]);
+  t.end();
+});
+
+t.test("hiding a box hides what is inside it", (t) => {
+  const model = buildModel({
+    nodes: [
+      { id: "outer" },
+      { id: "inner", parent: "outer", hidden: true },
+      { id: "leaf", parent: "inner" },
+      { id: "sibling", parent: "outer" },
+      { id: "free" },
+    ],
+    edges: [],
+  });
+  const hidden = (id: string) => model.hidden[model.index.get(id) as number];
+  t.equal(hidden("outer"), 0);
+  t.equal(hidden("inner"), 1);
+  t.equal(hidden("leaf"), 1, "a node in a hidden box is hidden");
+  t.equal(hidden("sibling"), 0);
+  t.equal(hidden("free"), 0);
+
+  const own = new Uint8Array(model.nodes.length);
+  own[model.index.get("leaf") as number] = 1;
+  t.same(
+    Array.from(hiddenFrom(model, own)),
+    [0, 0, 1, 0, 0],
+    "showing the box leaves a node hidden by name hidden",
+  );
+  t.end();
+});
+
+t.test("layoutGraph leaves hidden nodes out", (t) => {
+  const data: GraphData = {
+    nodes: [{ id: "box" }, { id: "other" }],
+    edges: [],
+  };
+  for (let i = 0; i < 30; i += 1) {
+    data.nodes.push({ id: `n${i}`, parent: "box" });
+    data.edges.push({ source: `n${i}`, target: "other" });
+  }
+  const full = buildModel(data);
+  layoutGraph(full);
+  const whole = graphBounds(full);
+
+  const partial = buildModel({
+    ...data,
+    nodes: data.nodes.map((node, at) =>
+      at >= 4 ? { ...node, hidden: true } : node,
+    ),
+  });
+  layoutGraph(partial);
+  const rest = graphBounds(partial);
+  t.ok(
+    rest.width * rest.height < whole.width * whole.height * 0.5,
+    "the graph closes up around what is left",
+  );
+  const box = partial.index.get("box") as number;
+  for (let i = 0; i < partial.nodes.length; i += 1) {
+    if (partial.hidden[i] === 0 && partial.parent[i] === box) {
+      t.ok(contains(partial, box, i), `${partial.nodes[i].id} is in its box`);
+    }
+    t.ok(Number.isFinite(partial.x[i]) && Number.isFinite(partial.y[i]));
+  }
+
+  const none = buildModel({
+    nodes: data.nodes.map((node) => ({ ...node, hidden: true })),
+    edges: data.edges,
+  });
+  layoutGraph(none);
+  t.same(graphBounds(none), { x: 0, y: 0, width: 0, height: 0 });
+
+  const emptied = buildModel({
+    ...data,
+    nodes: data.nodes.map((node) =>
+      node.parent === "box" ? { ...node, hidden: true } : node,
+    ),
+  });
+  layoutGraph(emptied);
+  const emptyBox = emptied.index.get("box") as number;
+  t.ok(
+    emptied.w[emptyBox] > 0 && emptied.h[emptyBox] > 0,
+    "a box with everything in it hidden is still drawn",
+  );
   t.end();
 });

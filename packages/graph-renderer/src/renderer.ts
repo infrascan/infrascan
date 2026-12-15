@@ -18,7 +18,13 @@ import {
   layoutGraph,
   refitAncestors,
 } from "./layout";
-import { buildModel, descendants, toGraphData, type GraphModel } from "./model";
+import {
+  buildModel,
+  descendants,
+  hiddenFrom,
+  toGraphData,
+  type GraphModel,
+} from "./model";
 import { SpatialGrid } from "./spatial";
 import {
   StyleResolver,
@@ -77,6 +83,16 @@ export interface RendererEvents {
   select: GraphNode | null;
   /** The node under the pointer changed. */
   hover: GraphNode | null;
+  /** Nodes were hidden or shown. Carries the nodes now hidden by name. */
+  hidden: GraphNode[];
+}
+
+export interface HideOptions {
+  /**
+   * Lay the graph out again without the hidden nodes, which closes the gaps they leave. On unless set to `false`,
+   * which keeps every node where it is.
+   */
+  layout?: boolean;
 }
 
 type Listener<T> = (value: T) => void;
@@ -221,6 +237,15 @@ export class GraphRenderer {
 
   private edgeCurve = new Float32Array(0);
 
+  /** 1 for each node hidden by name. `model.hidden` adds to these everything inside them. */
+  private hiddenOwn = new Uint8Array(0);
+
+  /** 1 for each node the layout has given a position. A node hidden from the start has none until it is shown. */
+  private placed = new Uint8Array(0);
+
+  /** How many edges are in `edgeData`: all but those that touch a hidden node. */
+  private edgeRows = 0;
+
   private grid = new SpatialGrid();
 
   private camera: Camera = { x: 0, y: 0, zoom: 1 };
@@ -255,7 +280,7 @@ export class GraphRenderer {
 
   private listeners: {
     [K in keyof RendererEvents]: Set<Listener<RendererEvents[K]>>;
-  } = { select: new Set(), hover: new Set() };
+  } = { select: new Set(), hover: new Set(), hidden: new Set() };
 
   private rectData = new ArrayBuffer(0);
 
@@ -387,10 +412,14 @@ export class GraphRenderer {
    */
   setGraph(input: GraphData | GraphElement[]) {
     this.model = buildModel(toGraphData(input));
+    this.hiddenOwn = Uint8Array.from(this.model.nodes, (node) =>
+      node.hidden ? 1 : 0,
+    );
+    this.placed = new Uint8Array(this.model.nodes.length);
     this.hovered = -1;
     this.selected = -1;
     this.applyStyles();
-    layoutGraph(this.model, this.layoutOptions);
+    this.layout();
     this.indexGraph();
     this.fit({ animate: false });
   }
@@ -430,6 +459,15 @@ export class GraphRenderer {
     return resolveTheme(this.options.style, base);
   }
 
+  private layout() {
+    layoutGraph(this.model, this.layoutOptions);
+    for (let i = 0; i < this.placed.length; i += 1) {
+      if (this.model.hidden[i] === 0) {
+        this.placed[i] = 1;
+      }
+    }
+  }
+
   private restyle() {
     const sizes = Array.from(this.model.w);
     this.applyStyles();
@@ -437,7 +475,7 @@ export class GraphRenderer {
       (node) => this.model.w[node] !== sizes[node],
     );
     if (resized) {
-      layoutGraph(this.model, this.layoutOptions);
+      this.layout();
       this.indexGraph();
     }
     this.labels.reset();
@@ -458,10 +496,15 @@ export class GraphRenderer {
       const group = model.children[i].length > 0;
       const style = this.resolver.resolve(model.nodes[i], group);
       this.styles[i] = style;
+      const shown = model.hidden[i] === 0;
       if (group) {
-        this.groups.push(i);
+        if (shown) {
+          this.groups.push(i);
+        }
       } else {
-        this.leaves.push(i);
+        if (shown) {
+          this.leaves.push(i);
+        }
         const size = style.size ?? this.theme.nodeSize;
         model.w[i] = size;
         model.h[i] = size;
@@ -512,8 +555,106 @@ export class GraphRenderer {
     return this.model.edges;
   }
 
+  // ----------------------------------------------------------------- hiding
+
   /**
-   * What surrounds a node: the boxes it is in, what it holds, and what it connects to.
+   * Hides nodes. A hidden node is not drawn and cannot be picked, and neither can anything inside it or any edge
+   * that touches one of them. Hidden nodes stay in the graph: `show` brings them back.
+   *
+   * The rest of the graph is laid out again to close the gaps, which also undoes any dragging. Pass
+   * `layout: false` to leave every node where it is instead.
+   */
+  hide(ids: string | Iterable<string>, options: HideOptions = {}) {
+    this.mark(ids, 1, options);
+  }
+
+  /**
+   * Shows nodes that were hidden, or all of them when no ids are given. A node inside a hidden box stays out of
+   * sight until the box is shown too.
+   */
+  show(ids?: string | Iterable<string>, options: HideOptions = {}) {
+    this.mark(ids ?? this.model.index.keys(), 0, options);
+  }
+
+  /**
+   * Hides exactly these nodes, and shows every other.
+   */
+  setHidden(ids: Iterable<string>, options: HideOptions = {}) {
+    const next = new Uint8Array(this.hiddenOwn.length);
+    Array.from(ids).forEach((id) => {
+      const index = this.model.index.get(id);
+      if (index != null) {
+        next[index] = 1;
+      }
+    });
+    this.applyHidden(next, options);
+  }
+
+  /**
+   * Whether a node is out of sight: hidden itself, or inside a hidden box.
+   */
+  isHidden(id: string): boolean {
+    const index = this.model.index.get(id);
+    return index != null && this.model.hidden[index] === 1;
+  }
+
+  /**
+   * The nodes hidden by name. Those out of sight only because they are inside one of these are not listed.
+   */
+  get hidden(): GraphNode[] {
+    return this.model.nodes.filter((_, index) => this.hiddenOwn[index] === 1);
+  }
+
+  private mark(
+    ids: string | Iterable<string>,
+    value: 0 | 1,
+    options: HideOptions,
+  ) {
+    const next = this.hiddenOwn.slice();
+    (typeof ids === "string" ? [ids] : Array.from(ids)).forEach((id) => {
+      const index = this.model.index.get(id);
+      if (index != null) {
+        next[index] = value;
+      }
+    });
+    this.applyHidden(next, options);
+  }
+
+  private applyHidden(own: Uint8Array, options: HideOptions) {
+    const { model } = this;
+    const hidden = hiddenFrom(model, own);
+    this.hiddenOwn = own;
+    if (hidden.every((value, index) => value === model.hidden[index])) {
+      return;
+    }
+    model.hidden = hidden;
+    // A node with no position yet has to be given one, whatever was asked for.
+    const unplaced = hidden.some(
+      (value, index) => value === 0 && this.placed[index] === 0,
+    );
+    const { hovered, selected } = this;
+    const states = this.nodeState;
+    this.applyStyles();
+    this.nodeState = states;
+    if (options.layout !== false || unplaced) {
+      this.layout();
+    }
+    if (hovered !== -1 && hidden[hovered] === 1) {
+      this.hovered = -1;
+      this.canvas.style.cursor = "";
+      this.emit("hover", null);
+    }
+    if (selected !== -1 && hidden[selected] === 1) {
+      this.selected = -1;
+      this.emit("select", null);
+    }
+    this.indexGraph();
+    this.camera.zoom = this.clampZoom(this.camera.zoom);
+    this.emit("hidden", this.hidden);
+  }
+
+  /**
+   * What surrounds a node: the boxes it is in, what it holds, and what it connects to. Hidden nodes are left out.
    */
   describe(id: string): NodeDetails | undefined {
     const { model } = this;
@@ -533,6 +674,13 @@ export class GraphRenderer {
       i += 1
     ) {
       const e = model.incident[i];
+      if (
+        model.hidden[model.edgeSource[e]] === 1 ||
+        model.hidden[model.edgeTarget[e]] === 1
+      ) {
+        // eslint-disable-next-line no-continue -- an edge to a hidden node is hidden with it
+        continue;
+      }
       if (model.edgeSource[e] === index) {
         outgoing.push({
           edge: model.edges[e],
@@ -548,7 +696,9 @@ export class GraphRenderer {
     return {
       node: model.nodes[index],
       ancestors,
-      children: model.children[index].map((child) => model.nodes[child]),
+      children: model.children[index]
+        .filter((child) => model.hidden[child] === 0)
+        .map((child) => model.nodes[child]),
       incoming,
       outgoing,
     };
@@ -592,7 +742,7 @@ export class GraphRenderer {
    */
   focus(id: string, options: { animate?: boolean } = {}) {
     const index = this.model.index.get(id);
-    if (index == null) {
+    if (index == null || this.model.hidden[index] === 1) {
       return;
     }
     const { model } = this;
@@ -617,7 +767,9 @@ export class GraphRenderer {
    */
   select(id: string | null) {
     const index = id != null ? this.model.index.get(id) ?? -1 : -1;
-    this.setSelected(index);
+    this.setSelected(
+      index !== -1 && this.model.hidden[index] === 1 ? -1 : index,
+    );
   }
 
   private showRectangle(
@@ -975,6 +1127,10 @@ export class GraphRenderer {
           model.edgeSource[e] === node
             ? model.edgeTarget[e]
             : model.edgeSource[e];
+        if (model.hidden[other] === 1 || model.hidden[node] === 1) {
+          // eslint-disable-next-line no-continue -- a hidden edge lights nothing
+          continue;
+        }
         if (inside[other] === 0) {
           edgeState[e] = LIT;
           nodeState[other] = LIT;
@@ -1165,12 +1321,18 @@ export class GraphRenderer {
       this.edgeBox = new Float32Array(edgeCount * 4);
     }
     const box = this.edgeBox;
+    // Rows are written one after another, so an edge that is left out leaves no gap.
+    let row = 0;
     for (let e = 0; e < edgeCount; e += 1) {
       const source = model.edgeSource[e];
       const target = model.edgeTarget[e];
+      if (model.hidden[source] === 1 || model.hidden[target] === 1) {
+        // eslint-disable-next-line no-continue -- an edge is hidden with either of its ends
+        continue;
+      }
       this.anchor(source, model.x[target], model.y[target], from);
       this.anchor(target, model.x[source], model.y[source], to);
-      const at = e * (EDGE_STRIDE / 4);
+      const at = row * (EDGE_STRIDE / 4);
       /* eslint-disable prefer-destructuring -- plain copies between arrays, in the hottest loop there is */
       floats[at] = from[0];
       floats[at + 1] = from[1];
@@ -1179,17 +1341,19 @@ export class GraphRenderer {
       /* eslint-enable prefer-destructuring */
       floats[at + 4] = this.edgeCurve[e];
       floats[at + 5] = theme.edgeWidth;
-      bytes.set(color, e * EDGE_STRIDE + 24);
+      bytes.set(color, row * EDGE_STRIDE + 24);
       floats[at + 7] = this.edgeState[e];
       // The curve stays inside the triangle of its two ends and its control point.
       const bend = this.edgeCurve[e];
       const controlX = (from[0] + to[0]) / 2 - (to[1] - from[1]) * bend;
       const controlY = (from[1] + to[1]) / 2 + (to[0] - from[0]) * bend;
-      box[e * 4] = Math.min(from[0], to[0], controlX);
-      box[e * 4 + 1] = Math.min(from[1], to[1], controlY);
-      box[e * 4 + 2] = Math.max(from[0], to[0], controlX);
-      box[e * 4 + 3] = Math.max(from[1], to[1], controlY);
+      box[row * 4] = Math.min(from[0], to[0], controlX);
+      box[row * 4 + 1] = Math.min(from[1], to[1], controlY);
+      box[row * 4 + 2] = Math.max(from[0], to[0], controlX);
+      box[row * 4 + 3] = Math.max(from[1], to[1], controlY);
+      row += 1;
     }
+    this.edgeRows = row;
     this.bounds = graphBounds(model);
     this.buffersStale = false;
     this.visible.stale = true;
@@ -1251,7 +1415,7 @@ export class GraphRenderer {
 
     const groupCount = this.groups.length;
     const leafCount = this.leaves.length;
-    const edgeCount = this.model.edges.length;
+    const edgeCount = this.edgeRows;
     const rectBytes = (groupCount + leafCount) * RECT_STRIDE;
     const edgeBytes = edgeCount * EDGE_STRIDE;
     if (everything) {

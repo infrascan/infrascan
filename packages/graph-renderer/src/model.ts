@@ -23,6 +23,11 @@ export interface GraphModel {
   /** Size of each node. */
   w: Float32Array;
   h: Float32Array;
+  /**
+   * 1 for each node that is not shown: one hidden itself, or inside a hidden box. Hidden nodes are left out of the
+   * layout and of everything drawn, as are the edges that touch them.
+   */
+  hidden: Uint8Array;
   /** For node `i`, `incident[incidentStart[i] .. incidentStart[i + 1]]` are the edges that touch it. */
   incidentStart: Int32Array;
   incident: Int32Array;
@@ -82,6 +87,7 @@ export function fromElements(elements: GraphElement[]): GraphData {
       | undefined;
     nodes.push({
       id,
+      hidden: data.hidden === true ? true : undefined,
       parent: asString(data.parent),
       label:
         asString(data.name) ??
@@ -100,6 +106,28 @@ export function fromElements(elements: GraphElement[]): GraphData {
  */
 export function toGraphData(input: GraphData | GraphElement[]): GraphData {
   return Array.isArray(input) ? fromElements(input) : input;
+}
+
+/**
+ * Works out which nodes are not shown, given the ones hidden themselves: those, and everything inside them.
+ */
+export function hiddenFrom(
+  model: Pick<GraphModel, "parent" | "children" | "roots">,
+  own: Uint8Array,
+): Uint8Array {
+  const hidden = new Uint8Array(own.length);
+  const queue = model.roots.slice();
+  for (let head = 0; head < queue.length; head += 1) {
+    const node = queue[head];
+    const above = model.parent[node];
+    hidden[node] =
+      own[node] === 1 || (above !== -1 && hidden[above] === 1) ? 1 : 0;
+    const below = model.children[node];
+    for (let c = 0; c < below.length; c += 1) {
+      queue.push(below[c]);
+    }
+  }
+  return hidden;
 }
 
 /**
@@ -223,6 +251,10 @@ export function buildModel(data: GraphData): GraphModel {
     y: new Float32Array(count),
     w: new Float32Array(count),
     h: new Float32Array(count),
+    hidden: hiddenFrom(
+      { parent, children, roots },
+      Uint8Array.from(nodes, (node) => (node.hidden ? 1 : 0)),
+    ),
     incidentStart,
     incident,
   };

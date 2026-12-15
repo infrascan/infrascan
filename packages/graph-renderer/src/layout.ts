@@ -592,6 +592,10 @@ function liftEdges(model: GraphModel): Map<number, number[]> {
   for (let e = 0; e < edgeSource.length; e += 1) {
     let a = edgeSource[e];
     let b = edgeTarget[e];
+    if (model.hidden[a] === 1 || model.hidden[b] === 1) {
+      // Matching ends: an edge to a hidden node connects nothing.
+      b = a;
+    }
     while (depth[a] > depth[b]) {
       a = parent[a];
     }
@@ -652,7 +656,15 @@ export function layoutGraph(model: GraphModel, layout?: LayoutOptions): void {
   const order = Array.from({ length: count }, (_, i) => i).sort(
     (a, b) => model.depth[b] - model.depth[a],
   );
+  // Hidden nodes take no room: they are left out of their parents' children, and keep whatever position they had.
+  const { hidden } = model;
+  const anyHidden = hidden.includes(1);
+  const shown = (nodes: number[]) =>
+    anyHidden ? nodes.filter((node) => hidden[node] === 0) : nodes;
   order.forEach((node) => {
+    if (hidden[node] === 1) {
+      return;
+    }
     const children = model.children[node];
     if (children.length === 0) {
       const size = model.w[node] > 0 ? model.w[node] : DEFAULT_NODE_SIZE;
@@ -660,7 +672,7 @@ export function layoutGraph(model: GraphModel, layout?: LayoutOptions): void {
       boxH[node] = size + options.labelHeight;
       return;
     }
-    const content = layoutContainer(scratch, children, lifted.get(node));
+    const content = layoutContainer(scratch, shown(children), lifted.get(node));
     const width = Math.max(
       content.width + options.groupPadding * 2,
       titleWidth(model.nodes[node].label, options.groupPadding),
@@ -670,7 +682,7 @@ export function layoutGraph(model: GraphModel, layout?: LayoutOptions): void {
     boxH[node] =
       content.height + options.groupPadding * 2 + options.groupHeader;
   });
-  layoutContainer(scratch, model.roots, lifted.get(-1));
+  layoutContainer(scratch, shown(model.roots), lifted.get(-1));
 
   // Turn positions inside parents into positions on the page, from the outside in.
   const left = new Float32Array(count);
@@ -678,6 +690,10 @@ export function layoutGraph(model: GraphModel, layout?: LayoutOptions): void {
   for (let i = order.length - 1; i >= 0; i -= 1) {
     const node = order[i];
     const parent = model.parent[node];
+    if (hidden[node] === 1) {
+      // eslint-disable-next-line no-continue -- nothing below applies to a node that was not laid out
+      continue;
+    }
     if (parent === -1) {
       left[node] = relX[node];
       top[node] = relY[node];
@@ -716,7 +732,13 @@ export function refitAncestors(
     let right = -Infinity;
     let top = Infinity;
     let bottom = -Infinity;
-    const children = model.children[current];
+    const children = model.children[current].filter(
+      (child) => model.hidden[child] === 0,
+    );
+    if (children.length === 0) {
+      // Nothing shown inside it to fit around.
+      return;
+    }
     for (let c = 0; c < children.length; c += 1) {
       const child = children[c];
       const leaf = model.children[child].length === 0;
@@ -746,7 +768,7 @@ export function refitAncestors(
 /* eslint-enable no-param-reassign */
 
 /**
- * The rectangle that holds the whole graph.
+ * The rectangle that holds everything shown of the graph.
  */
 export function graphBounds(model: GraphModel): {
   x: number;
@@ -759,10 +781,12 @@ export function graphBounds(model: GraphModel): {
   let top = Infinity;
   let bottom = -Infinity;
   for (let i = 0; i < model.nodes.length; i += 1) {
-    left = Math.min(left, model.x[i] - model.w[i] / 2);
-    right = Math.max(right, model.x[i] + model.w[i] / 2);
-    top = Math.min(top, model.y[i] - model.h[i] / 2);
-    bottom = Math.max(bottom, model.y[i] + model.h[i] / 2);
+    if (model.hidden[i] === 0) {
+      left = Math.min(left, model.x[i] - model.w[i] / 2);
+      right = Math.max(right, model.x[i] + model.w[i] / 2);
+      top = Math.min(top, model.y[i] - model.h[i] / 2);
+      bottom = Math.max(bottom, model.y[i] + model.h[i] / 2);
+    }
   }
   if (left > right) {
     return { x: 0, y: 0, width: 0, height: 0 };

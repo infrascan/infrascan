@@ -1,6 +1,7 @@
 export { GraphRenderer } from "./renderer";
 export type {
   NodeConnection,
+  HideOptions,
   NodeDetails,
   RendererEvents,
   RendererOptions,
@@ -8,7 +9,7 @@ export type {
 export { createViewer } from "./viewer";
 export type { Viewer, ViewerOptions } from "./viewer";
 export type { IconLocation, SpritesheetSource } from "./atlas";
-export { buildModel, fromElements, toGraphData } from "./model";
+export { buildModel, hiddenFrom, fromElements, toGraphData } from "./model";
 export type { GraphModel } from "./model";
 export { DEFAULT_LAYOUT, graphBounds, layoutGraph } from "./layout";
 export { StyleResolver, darkTheme, lightTheme, parseColor } from "./style";

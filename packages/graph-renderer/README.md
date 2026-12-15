@@ -43,6 +43,24 @@ Without a bundler, load `dist/browser/infrascan-graph.iife.js`, which defines th
 
 Drag the background to pan, scroll or pinch to zoom, drag a node to move it, and drag a box by its title to move it with everything inside. Clicking a node lights it and what it connects to; clicking a box lights the edges that cross its border.
 
+## Hiding nodes
+
+```ts
+renderer.hide("lambda-1"); // or a list of ids
+renderer.hide(roleIds, { layout: false }); // keep every other node where it is
+renderer.show("lambda-1");
+renderer.show(); // everything
+renderer.setHidden(ids); // hide exactly these
+renderer.isHidden("lambda-1");
+renderer.on("hidden", (nodes) => {});
+```
+
+A hidden node is not drawn, cannot be picked or searched for, and takes its edges with it. Hiding a box hides
+everything inside it. Nodes can also start hidden, with `hidden: true` on the node. By default the rest of the graph
+is laid out again to close the gaps, which undoes any dragging; `layout: false` leaves positions alone.
+
+The viewer adds a Hide button to the details panel and a button to bring hidden nodes back.
+
 ## Styling
 
 ```ts
