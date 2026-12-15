@@ -1,4 +1,9 @@
 import { Graph } from "@infrascan/core";
+import type {
+  Graph as CoreGraph,
+  Node,
+  Readable,
+} from "@infrascan/shared-types";
 import {
   serializeGraph,
   type InformationalGraph,
@@ -76,6 +81,15 @@ const ReduceTranslationSchema = z.strictObject({
   rule: ReduceRuleSchema,
 });
 
+const HideIsolatedTranslationSchema = z
+  .strictObject({
+    type: z.literal("hide-isolated"),
+  })
+  .meta({
+    description:
+      "Removes every node with no edges and no children, then each parent left with no edges and no children.",
+  });
+
 /**
  * GraphTranslationSchema
  *
@@ -84,9 +98,12 @@ const ReduceTranslationSchema = z.strictObject({
  * value is a tool's input, a file's content and a database row.
  */
 export const GraphTranslationSchema = z
-  .discriminatedUnion("type", [ReduceTranslationSchema])
+  .discriminatedUnion("type", [
+    ReduceTranslationSchema,
+    HideIsolatedTranslationSchema,
+  ])
   .describe(
-    "One change to the graph. reduce collapses the nodes its rule matches under each parent into one node, which keeps their edges and counts them.",
+    "One change to the graph. reduce collapses the nodes its rule matches under each parent into one node, which keeps their edges and counts them. hide-isolated removes the resources connected to nothing: nodes with no edges and no children, and then the parents (such as VPCs or regions) that leaves empty. An edge to a security group, network ACL or other network resource counts as a connection.",
   );
 
 /**
@@ -96,6 +113,14 @@ export const GraphTranslationSchema = z
  * regex, as @infrascan/node-reducer-plugin documents.
  */
 export type ReduceTranslation = z.infer<typeof ReduceTranslationSchema>;
+
+/**
+ * Removes the nodes connected to nothing: those with no edges and no
+ * children, then every parent that leaves with neither.
+ */
+export type HideIsolatedTranslation = z.infer<
+  typeof HideIsolatedTranslationSchema
+>;
 
 /** A node reducer rule with a glob, or a regex as its source text. */
 export type ReduceRule = ReduceTranslation["rule"];
@@ -118,6 +143,30 @@ function toReducerRule({ id, service, glob, regex }: ReduceRule): ReducerRule {
   if (regex != null) return { id, service, regex: RegExp(regex) };
   if (glob != null) return { id, service, glob };
   throw new Error(`Rule ${id} has neither a glob nor a regex`);
+}
+
+function isIsolated(node: Readable<Node>): boolean {
+  return (
+    Object.keys(node.incomingEdges).length === 0 &&
+    Object.keys(node.outgoingEdges).length === 0 &&
+    Object.keys(node.children ?? {}).length === 0
+  );
+}
+
+/**
+ * Removes every isolated node, then each parent that becomes isolated once
+ * its last child is gone, up to the root. Every edge counts, including those
+ * to informational nodes such as security groups.
+ */
+function hideIsolated(graph: CoreGraph) {
+  const queue = graph.nodes.filter(isIsolated);
+  while (queue.length > 0) {
+    const node = queue.pop() as Readable<Node>;
+    const { parent } = node;
+    graph.removeNode(node.$graph.id);
+    // A parent joins the queue once, when its last child is removed.
+    if (parent != null && isIsolated(parent)) queue.push(parent);
+  }
 }
 
 /** A core Graph holding the informational graph's nodes and edges. */
@@ -149,6 +198,9 @@ export async function applyTranslations(
         await createNodeReducer([toReducerRule(translation.rule)]).handler(
           built,
         );
+        break;
+      case "hide-isolated":
+        hideIsolated(built);
         break;
       default:
         throw new Error(

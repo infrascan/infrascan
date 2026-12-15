@@ -7,6 +7,7 @@ import {
   GraphTranslationSchema,
   NameSchema,
   type GraphTranslation,
+  type ReduceTranslation,
 } from "../translations";
 import {
   latestOfEachEnvironment,
@@ -19,8 +20,8 @@ import {
 } from "../views";
 import type { ResolveState } from "./state";
 
-/** The most collapsed nodes a rule's report names; the rest are counted. */
-const MAX_NAMED_GROUPS = 10;
+/** The most node ids one translation's report names; the rest are counted. */
+const MAX_NAMED_IDS = 10;
 
 const environmentInput = z
   .string()
@@ -35,7 +36,7 @@ const translationsInput = z
   .min(1)
   .max(20)
   .describe(
-    'Translations, applied in order, e.g. [{ "type": "reduce", "rule": { "id": "pr-previews", "service": "lambda", "glob": "arn:aws:lambda:*:*:function:pr-*" } }].',
+    'Translations, applied in order, e.g. [{ "type": "reduce", "rule": { "id": "pr-previews", "service": "lambda", "glob": "arn:aws:lambda:*:*:function:pr-*" } }, { "type": "hide-isolated" }].',
   );
 
 function textResult(value: unknown) {
@@ -78,52 +79,144 @@ function newGroups(
   });
 }
 
+/** The ids of the nodes in `before` that are not in `after`, in graph order. */
+function removedIds(before: InformationalGraph, after: InformationalGraph) {
+  const kept = new Set(after.nodes.map((node) => node.resource.id));
+  return before.nodes
+    .map((node) => node.resource.id)
+    .filter((id) => !kept.has(id));
+}
+
 /**
- * Applies translations one at a time, as applyTranslations does, so each
- * rule is measured over the graph the rules before it left: an earlier rule
- * can take the nodes a later one matches, and a later rule can fold an
- * earlier rule's node into its own. Returns node and edge counts, each rule's
- * collapsed nodes, and why a rule collapsed nothing. Throws as
- * applyTranslations does when the translations cannot be applied.
+ * What one reduce translation did to `graph`, the graph the translations
+ * before it left, and a warning when it collapsed nothing.
+ */
+async function reduceEffect(
+  snapshot: InformationalGraph,
+  graph: InformationalGraph,
+  next: InformationalGraph,
+  translation: ReduceTranslation,
+  isFirst: boolean,
+) {
+  const { rule } = translation;
+  const groups = newGroups(graph, next, rule.id);
+  let warning: string | undefined;
+  if (groups.length === 0) {
+    // Over the snapshot alone, the rule would have collapsed something.
+    const taken =
+      !isFirst &&
+      newGroups(
+        snapshot,
+        await applyTranslations(snapshot, [translation]),
+        rule.id,
+      ).length > 0;
+    warning = taken
+      ? `Rule ${rule.id} collapsed nothing: the translations before it had already collapsed or removed the nodes it matches, leaving no two under one parent. Remove it, or move it before them.`
+      : `Rule ${rule.id} collapsed nothing: no two nodes it matches share a parent. Check what it matches with search_infrastructure, filtering by category ${rule.service} and by id with match glob or regex.`;
+  }
+  const effect = {
+    type: translation.type,
+    rule: rule.id,
+    collapsed: groups.reduce((sum, group) => sum + group.count, 0),
+    into: groups.slice(0, MAX_NAMED_IDS).map((group) => group.id),
+    ...(groups.length > MAX_NAMED_IDS ? { groups: groups.length } : {}),
+  };
+  return { effect, warning };
+}
+
+/** The rules whose collapsed nodes are among `nodes`, read from their `<rule id>::count` tags. */
+function rulesCollapsedInto(nodes: InformationalGraph["nodes"]) {
+  const suffix = "::count";
+  const rules = nodes.flatMap((node) =>
+    (node.tags ?? []).flatMap(({ key }) =>
+      key?.endsWith(suffix) ? [key.slice(0, -suffix.length)] : [],
+    ),
+  );
+  return [...new Set(rules)];
+}
+
+/**
+ * What the hide-isolated translation at `index` removed from `graph`, the
+ * graph the translations before it left, with warnings when it removed
+ * nothing or removed the nodes earlier rules collapsed into.
+ */
+function hideIsolatedEffect(
+  graph: InformationalGraph,
+  next: InformationalGraph,
+  translations: GraphTranslation[],
+  index: number,
+) {
+  const removed = removedIds(graph, next);
+  const removedSet = new Set(removed);
+  const warnings: string[] = [];
+  if (removed.length === 0) {
+    const earlier = translations
+      .slice(0, index)
+      .findIndex((translation) => translation.type === "hide-isolated");
+    warnings.push(
+      earlier === -1
+        ? `hide-isolated (translations[${index}]) removed nothing: every node has an edge or a child. Remove it.`
+        : `hide-isolated (translations[${index}]) removed nothing: translations[${earlier}] is also hide-isolated and had already removed every node connected to nothing. Remove this one.`,
+    );
+  }
+  const hiddenRules = rulesCollapsedInto(
+    graph.nodes.filter((node) => removedSet.has(node.resource.id)),
+  );
+  if (hiddenRules.length > 0) {
+    warnings.push(
+      `hide-isolated (translations[${index}]) also removed the nodes that rule ${hiddenRules.join(
+        ", ",
+      )} collapsed into, as they connect to nothing, so the view does not show them. Tell the user, or drop the rule.`,
+    );
+  }
+  return {
+    effect: {
+      type: "hide-isolated" as const,
+      removed: removed.length,
+      ids: removed.slice(0, MAX_NAMED_IDS),
+    },
+    warnings,
+  };
+}
+
+/**
+ * Applies translations one at a time, as applyTranslations does, so each is
+ * measured over the graph the ones before it left: an earlier rule can take
+ * the nodes a later one matches, and a later rule can fold an earlier rule's
+ * node into its own. Returns node and edge counts, one effect per
+ * translation, in order, and warnings for translations that changed nothing.
+ * Throws as applyTranslations does when the translations cannot be applied.
  */
 async function effectOf(
   before: InformationalGraph,
   translations: GraphTranslation[],
 ) {
   const warnings: string[] = [];
-  const rules = [];
+  const effects = [];
   let graph = before;
   for (const [index, translation] of translations.entries()) {
-    const { rule } = translation;
     const next = await applyTranslations(graph, [translation]);
-    const groups = newGroups(graph, next, rule.id);
-    if (groups.length === 0) {
-      // Over the snapshot alone, the rule would have collapsed something.
-      const taken =
-        index > 0 &&
-        newGroups(
-          before,
-          await applyTranslations(before, [translation]),
-          rule.id,
-        ).length > 0;
-      warnings.push(
-        taken
-          ? `Rule ${rule.id} collapsed nothing: the rules before it had already collapsed nodes it matches, leaving no two under one parent. Remove it, or move it before them.`
-          : `Rule ${rule.id} collapsed nothing: no two nodes it matches share a parent. Check what it matches with search_infrastructure, filtering by category ${rule.service} and by id with match glob or regex.`,
+    if (translation.type === "reduce") {
+      const { effect, warning } = await reduceEffect(
+        before,
+        graph,
+        next,
+        translation,
+        index === 0,
       );
+      effects.push(effect);
+      if (warning != null) warnings.push(warning);
+    } else {
+      const effect = hideIsolatedEffect(graph, next, translations, index);
+      effects.push(effect.effect);
+      warnings.push(...effect.warnings);
     }
-    rules.push({
-      rule: rule.id,
-      collapsed: groups.reduce((sum, group) => sum + group.count, 0),
-      into: groups.slice(0, MAX_NAMED_GROUPS).map((group) => group.id),
-      ...(groups.length > MAX_NAMED_GROUPS ? { groups: groups.length } : {}),
-    });
     graph = next;
   }
   return {
     nodes: { before: before.nodes.length, after: graph.nodes.length },
     edges: { before: before.edges.length, after: graph.edges.length },
-    rules,
+    effects,
     ...(warnings.length > 0 ? { warnings } : {}),
   };
 }
@@ -163,7 +256,7 @@ export function registerPreviewView(
     {
       title: "Preview a view (writes view metadata only)",
       description:
-        "Tries translations on an environment's latest snapshot without saving them, so you can iterate on a view the user describes, such as hiding noisy resources (many similar Lambda functions, ECS tasks, queues or log groups). Give translations to try, a saved view's name to see its translations, or both to try a change to it. Responds with the snapshot, the view (when named), the translations tried, node and edge counts before and after, the nodes each rule collapsed into, and warnings for rules that collapsed nothing. Its only write: previewing a saved view as it is records the snapshot it was built over in the view's lastRendered, a metadata-only change to Infrascan's own store that never touches cloud resources.",
+        "Tries translations on an environment's latest snapshot without saving them, so you can iterate on a view the user describes, such as collapsing noisy resources (many similar Lambda functions, ECS tasks, queues or log groups) or hiding resources connected to nothing. Give translations to try, a saved view's name to see its translations, or both to try a change to it. Responds with the snapshot, the view (when named), the translations tried, node and edge counts before and after, effects with one entry per translation (the nodes a reduce collapsed into, or how many nodes hide-isolated removed and up to 10 of their ids), and warnings for translations that changed nothing. Its only write: previewing a saved view as it is records the snapshot it was built over in the view's lastRendered, a metadata-only change to Infrascan's own store that never touches cloud resources.",
       inputSchema: {
         environment: environmentInput,
         view: NameSchema.optional().describe(
