@@ -99,9 +99,83 @@ t.test("preview_view tries translations on the latest snapshot", async (t) => {
         { type: "reduce", rule: "nothing", collapsed: 0, into: [] },
       ],
       warnings: [
-        "Rule nothing collapsed nothing: no two nodes it matches share a parent. Check what it matches with search_infrastructure, filtering by category lambda and by id with match glob or regex.",
+        "Rule nothing collapsed nothing: its glob matches none of the 3 lambda node ids. Check what it matches with search_infrastructure, filtering by category lambda and by id with match glob.",
       ],
     },
+  );
+});
+
+t.test("preview_view says why a rule collapsed nothing", async (t) => {
+  const task = (id: string) =>
+    node(`arn:aws:ecs:eu-west-1:1:task/prod/${id}`, "ecs", "account");
+  const store = makeStore([
+    {
+      ref: { id: "prod-20261205000000" },
+      graph: {
+        nodes: [
+          node("account", "account"),
+          node("api", "lambda", "account"),
+          task("a1"),
+          task("b2"),
+        ],
+        edges: [],
+      },
+    },
+  ]);
+  const views = memoryViews();
+  const mcp = new McpServer({ name: "test", version: "1.0.0" });
+  registerPreviewView(
+    mcp,
+    store,
+    createStateResolver(store),
+    views,
+    serialisedUpdates(views),
+  );
+  const warningOf = async (rule: Record<string, string>) => {
+    const result = (await callTool(mcp, "preview_view", {
+      environment: "prod",
+      translations: [{ type: "reduce", rule: { id: "r", ...rule } }],
+    })) as { warnings: string[] };
+    return result.warnings[0];
+  };
+
+  t.equal(
+    await warningOf({ service: "logs", glob: "*" }),
+    "Rule r collapsed nothing: no node has category logs, so it matches nothing. Set service to one of the categories: account, ecs, lambda.",
+    "a category no node has",
+  );
+  t.equal(
+    await warningOf({ service: "ecs", glob: "arn:aws:ecs:*:*:task*" }),
+    "Rule r collapsed nothing: its glob matches none of the 2 ecs node ids. Its * would match them across a /, but a glob * stops at each /: give each /-separated part its own pattern, or use regex. Check what it matches with search_infrastructure, filtering by category ecs and by id with match glob.",
+    "a glob written for whole ARNs",
+  );
+  t.equal(
+    await warningOf({ service: "ecs", regex: ":service/" }),
+    "Rule r collapsed nothing: its regex matches none of the 2 ecs node ids. Check what it matches with search_infrastructure, filtering by category ecs and by id with match regex.",
+    "a regex that matches no id",
+  );
+  t.equal(
+    await warningOf({ service: "lambda", glob: "api" }),
+    "Rule r collapsed nothing: it matches 1 lambda node, but no two share a parent, and a rule collapses only nodes under one parent.",
+    "a match alone under its parent",
+  );
+  t.notOk(
+    (
+      (await callTool(mcp, "preview_view", {
+        environment: "prod",
+        translations: [
+          {
+            type: "reduce",
+            rule: {
+              id: "r",
+              service: "ecs",
+              glob: "arn:aws:ecs:*:*:task/prod/*",
+            },
+          },
+        ],
+      })) as Record<string, unknown>
+    ).warnings,
+    "a glob with a pattern per part collapses the tasks",
   );
 });
 

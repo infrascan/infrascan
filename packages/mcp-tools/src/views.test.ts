@@ -239,6 +239,25 @@ test("the resolver names what it could not find", async (t) => {
   });
 });
 
+test("the resolver names the environments when a view's is not one", async (t) => {
+  const resolve = createStateResolver(withViews(store(), prodViews));
+  await t.rejects(
+    resolve({ type: "view", environment: "stage", name: "quiet" }),
+    {
+      message:
+        "No environment named stage. The environments are: prod, staging.",
+    },
+  );
+  await t.rejects(
+    createStateResolver(makeStore([]))({
+      type: "view",
+      environment: "prod",
+      name: "quiet",
+    }),
+    { message: "There are no graphs yet: scan first." },
+  );
+});
+
 test("ViewSchema refuses a view without a description or a version", async (t) => {
   t.ok(ViewSchema.safeParse(quiet()).success);
   t.notOk(ViewSchema.safeParse({ ...quiet(), version: 0 }).success);

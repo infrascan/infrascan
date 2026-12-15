@@ -281,6 +281,23 @@ t.test("a tool errors for an unknown snapshot id", async (t) => {
   }
 });
 
+t.test(
+  "a tool names the environments for a view of an unknown one",
+  async (t) => {
+    const client = await connect(makeStore([prod, staging]));
+    t.teardown(() => client.close());
+
+    const result = await call(client, "search_infrastructure", {
+      graph: { type: "view", environment: "stage", name: "quiet" },
+    });
+    t.ok(result.isError);
+    t.equal(
+      text(result),
+      "No environment named stage. The environments are: prod, staging-eu.",
+    );
+  },
+);
+
 t.test("a graph's type must match its id", async (t) => {
   const client = await connect(makeStore([prod]));
   t.teardown(() => client.close());
