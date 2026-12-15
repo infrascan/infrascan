@@ -13,24 +13,31 @@ const view = (translations: unknown[], name = "quiet") => ({
 });
 const reduce = (rule: Record<string, unknown>) => ({ type: "reduce", rule });
 
-t.test("validateViewsFile reads glob and regex rules", async (t) => {
-  const [quiet] = validateViewsFile(
-    view([
-      reduce({ id: "previews", service: "lambda", glob: "arn:*:pr-*" }),
-      reduce({ id: "tasks", service: "ecs", regex: "^arn:aws:ecs:.*:task/" }),
-    ]),
-  );
-  t.equal(quiet.name, "quiet");
-  t.same(quiet.translations[0], {
-    type: "reduce",
-    rule: { id: "previews", service: "lambda", glob: "arn:*:pr-*" },
-  });
-  t.same(
-    quiet.translations[1].rule.regex,
-    "^arn:aws:ecs:.*:task/",
-    "a regex is kept as its source text",
-  );
-});
+t.test(
+  "validateViewsFile reads glob and regex rules, and hide-isolated",
+  async (t) => {
+    const [quiet] = validateViewsFile(
+      view([
+        reduce({ id: "previews", service: "lambda", glob: "arn:*:pr-*" }),
+        reduce({ id: "tasks", service: "ecs", regex: "^arn:aws:ecs:.*:task/" }),
+        { type: "hide-isolated" },
+      ]),
+    );
+    t.equal(quiet.name, "quiet");
+    t.same(quiet.translations, [
+      {
+        type: "reduce",
+        rule: { id: "previews", service: "lambda", glob: "arn:*:pr-*" },
+      },
+      {
+        type: "reduce",
+        // A regex is kept as its source text.
+        rule: { id: "tasks", service: "ecs", regex: "^arn:aws:ecs:.*:task/" },
+      },
+      { type: "hide-isolated" },
+    ]);
+  },
+);
 
 t.test("validateViewsFile accepts no views", async (t) => {
   t.same(validateViewsFile({ views: [] }), []);

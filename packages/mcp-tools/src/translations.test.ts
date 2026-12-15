@@ -115,9 +115,90 @@ test("applyTranslations applies translations in order, each on the last one's re
 test("applyTranslations rejects a translation of an unknown type", async (t) => {
   await t.rejects(
     applyTranslations(graph(), [
-      { type: "isolate" } as unknown as GraphTranslation,
+      { type: "explode" } as unknown as GraphTranslation,
     ]),
-    { message: 'Unknown graph translation "isolate"' },
+    { message: 'Unknown graph translation "explode"' },
+  );
+});
+
+const hideIsolated: GraphTranslation = { type: "hide-isolated" };
+
+function informationalNode(id: string, parent?: string): Node {
+  const built = node(id, "ec2", parent);
+  return { ...built, $graph: { ...built.$graph, nodeClass: "informational" } };
+}
+
+test("hide-isolated removes nodes with no edges and no children", async (t) => {
+  const original = graph();
+  const before = structuredClone(original);
+
+  const translated = await applyTranslations(original, [hideIsolated]);
+
+  t.same(nodeIds(translated), ["account", "bucket-0", "fn-0", "fn-1", "table"]);
+  t.equal(translated.edges.length, 2, "every edge is kept");
+  t.same(original, before, "the given graph is left as it is");
+  t.ok(buildScanState(translated), "the query tools can load the result");
+});
+
+test("hide-isolated removes every ancestor it leaves empty, however deep", async (t) => {
+  const translated = await applyTranslations(
+    {
+      nodes: [
+        node("account", "account"),
+        node("region", "region", "account"),
+        node("vpc", "vpc", "region"),
+        node("subnet", "subnet", "vpc"),
+        node("orphan", "lambda", "subnet"),
+        node("empty-vpc", "vpc", "region"),
+        node("busy-vpc", "vpc", "region"),
+        node("fn", "lambda", "busy-vpc"),
+        node("table", "dynamodb", "region"),
+      ],
+      edges: [{ id: "fn-table", source: "fn", target: "table", metadata: {} }],
+    },
+    [hideIsolated],
+  );
+
+  t.same(nodeIds(translated), ["account", "busy-vpc", "fn", "region", "table"]);
+});
+
+test("hide-isolated removes the whole graph when nothing is connected", async (t) => {
+  const translated = await applyTranslations(
+    {
+      nodes: [node("account", "account"), node("fn", "lambda", "account")],
+      edges: [],
+    },
+    [hideIsolated],
+  );
+  t.same(translated.nodes, []);
+});
+
+test("hide-isolated counts an edge to an informational node as a connection", async (t) => {
+  const translated = await applyTranslations(
+    {
+      nodes: [
+        node("account", "account"),
+        informationalNode("sg", "account"),
+        node("fn", "lambda", "account"),
+      ],
+      edges: [{ id: "fn-sg", source: "fn", target: "sg", metadata: {} }],
+    },
+    [hideIsolated],
+  );
+  t.same(nodeIds(translated), ["account", "fn", "sg"]);
+});
+
+test("hide-isolated sees the graph the translations before it left", async (t) => {
+  // bucket-1 has no edges of its own, but once collapsed with bucket-0 its
+  // node carries bucket-0's edge.
+  t.same(
+    nodeIds(await applyTranslations(graph(), [reduceBuckets, hideIsolated])),
+    ["account", "account-buckets", "fn-0", "fn-1", "table"],
+  );
+  t.same(
+    nodeIds(await applyTranslations(graph(), [hideIsolated, reduceBuckets])),
+    ["account", "bucket-0", "fn-0", "fn-1", "table"],
+    "hidden first, bucket-1 is gone and bucket-0 has nothing to collapse with",
   );
 });
 
@@ -139,7 +220,8 @@ test("GraphTranslationSchema refuses what applyTranslations cannot apply", async
   };
   const reduce = (rule: Record<string, unknown>) => ({ type: "reduce", rule });
 
-  t.match(problems({ type: "isolate" }), /reduce/);
+  t.match(problems({ type: "explode" }), /reduce/);
+  t.match(problems({ type: "hide-isolated", value: false }), /value/);
   t.match(
     problems(reduce({ id: "r", service: "s" })),
     /either "glob" or "regex"/,

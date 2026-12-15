@@ -89,9 +89,14 @@ t.test("preview_view tries translations on the latest snapshot", async (t) => {
       translations: [reduce("previews", "pr-*"), reduce("nothing", "none-*")],
       nodes: { before: 4, after: 3 },
       edges: { before: 0, after: 0 },
-      rules: [
-        { rule: "previews", collapsed: 2, into: ["account-previews"] },
-        { rule: "nothing", collapsed: 0, into: [] },
+      effects: [
+        {
+          type: "reduce",
+          rule: "previews",
+          collapsed: 2,
+          into: ["account-previews"],
+        },
+        { type: "reduce", rule: "nothing", collapsed: 0, into: [] },
       ],
       warnings: [
         "Rule nothing collapsed nothing: no two nodes it matches share a parent. Check what it matches with search_infrastructure, filtering by category lambda and by id with match glob or regex.",
@@ -112,13 +117,126 @@ t.test("preview_view reports each rule over the rules before it", async (t) => {
     ],
   })) as Record<string, unknown>;
   t.same(result.nodes, { before: 4, after: 2 });
-  t.same(result.rules, [
-    { rule: "previews", collapsed: 2, into: ["account-previews"] },
-    { rule: "numbered", collapsed: 0, into: [] },
-    { rule: "everything", collapsed: 2, into: ["account-everything"] },
+  t.same(result.effects, [
+    {
+      type: "reduce",
+      rule: "previews",
+      collapsed: 2,
+      into: ["account-previews"],
+    },
+    { type: "reduce", rule: "numbered", collapsed: 0, into: [] },
+    {
+      type: "reduce",
+      rule: "everything",
+      collapsed: 2,
+      into: ["account-everything"],
+    },
   ]);
   t.same(result.warnings, [
-    "Rule numbered collapsed nothing: the rules before it had already collapsed nodes it matches, leaving no two under one parent. Remove it, or move it before them.",
+    "Rule numbered collapsed nothing: the translations before it had already collapsed or removed the nodes it matches, leaving no two under one parent. Remove it, or move it before them.",
+  ]);
+});
+
+t.test("preview_view reports what hide-isolated removed", async (t) => {
+  const result = (await callTool(server(), "preview_view", {
+    environment: "prod",
+    translations: [reduce("previews", "pr-*"), { type: "hide-isolated" }],
+  })) as Record<string, unknown>;
+  // No node in the fixture has an edge, so every node is removed, the
+  // account last, once its children are gone.
+  t.same(result.nodes, { before: 4, after: 0 });
+  t.same((result.effects as unknown[])[1], {
+    type: "hide-isolated",
+    removed: 3,
+    ids: ["account", "api", "account-previews"],
+  });
+  t.same(result.warnings, [
+    "hide-isolated (translations[1]) also removed the nodes that rule previews collapsed into, as they connect to nothing, so the view does not show them. Tell the user, or drop the rule.",
+  ]);
+});
+
+t.test(
+  "preview_view blames a removal, not a rule, when hide-isolated took a rule's nodes",
+  async (t) => {
+    const result = (await callTool(server(), "preview_view", {
+      environment: "prod",
+      translations: [{ type: "hide-isolated" }, reduce("previews", "pr-*")],
+    })) as Record<string, unknown>;
+    t.same(result.warnings, [
+      "Rule previews collapsed nothing: the translations before it had already collapsed or removed the nodes it matches, leaving no two under one parent. Remove it, or move it before them.",
+    ]);
+  },
+);
+
+t.test(
+  "preview_view names at most 10 of the nodes hide-isolated removed",
+  async (t) => {
+    const many = Array.from({ length: 15 }, (_, i) => `fn-${i}`);
+    const store = makeStore([
+      { ref: { id: "prod-20261205000000" }, graph: graph(...many) },
+    ]);
+    const views = memoryViews();
+    const mcp = new McpServer({ name: "test", version: "1.0.0" });
+    registerPreviewView(
+      mcp,
+      store,
+      createStateResolver(store),
+      views,
+      serialisedUpdates(views),
+    );
+    const result = (await callTool(mcp, "preview_view", {
+      environment: "prod",
+      translations: [{ type: "hide-isolated" }],
+    })) as { effects: { removed: number; ids: string[] }[] };
+    t.equal(result.effects[0].removed, 16);
+    t.equal(result.effects[0].ids.length, 10);
+  },
+);
+
+t.test("preview_view warns when hide-isolated removed nothing", async (t) => {
+  const connected = makeStore([
+    {
+      ref: { id: "prod-20261205000000" },
+      graph: {
+        nodes: [node("account", "account"), node("fn", "lambda", "account")],
+        edges: [
+          { id: "fn-account", source: "fn", target: "account", metadata: {} },
+        ],
+      },
+    },
+  ]);
+  const views = memoryViews();
+  const mcp = new McpServer({ name: "test", version: "1.0.0" });
+  registerPreviewView(
+    mcp,
+    connected,
+    createStateResolver(connected),
+    views,
+    serialisedUpdates(views),
+  );
+  t.same(
+    (
+      (await callTool(mcp, "preview_view", {
+        environment: "prod",
+        translations: [{ type: "hide-isolated" }],
+      })) as Record<string, unknown>
+    ).warnings,
+    [
+      "hide-isolated (translations[0]) removed nothing: every node has an edge or a child. Remove it.",
+    ],
+  );
+
+  const result = (await callTool(server(), "preview_view", {
+    environment: "prod",
+    translations: [{ type: "hide-isolated" }, { type: "hide-isolated" }],
+  })) as Record<string, unknown>;
+  t.same((result.effects as unknown[])[1], {
+    type: "hide-isolated",
+    removed: 0,
+    ids: [],
+  });
+  t.same(result.warnings, [
+    "hide-isolated (translations[1]) removed nothing: translations[0] is also hide-isolated and had already removed every node connected to nothing. Remove this one.",
   ]);
 });
 
@@ -198,7 +316,7 @@ t.test(
       pinned: { type: "pinned_view", id: "prod-20261205000000~loud@v1" },
       version: 1,
       nodes: { before: 4, after: 2 },
-      rules: [{ rule: "functions", collapsed: 3 }],
+      effects: [{ type: "reduce", rule: "functions", collapsed: 3 }],
     });
     t.same(views.stored.get("prod"), [
       quiet,
