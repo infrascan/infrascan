@@ -113,6 +113,14 @@ export class LocalStore implements GraphStore {
   readonly #warn: (message: string) => void;
 
   /**
+   * The manifests of each environment's committed snapshots, by id, as last
+   * listed. A committed snapshot never changes, so its manifest is read
+   * once: listing an environment again reads its snapshots folder, and only
+   * the manifests of snapshots it has not listed before.
+   */
+  readonly #manifests = new Map<string, Map<string, GraphRef>>();
+
+  /**
    * `warn` reports skipped snapshots. It defaults to stderr, because stdout
    * carries the MCP protocol when the store is served.
    */
@@ -385,21 +393,32 @@ export class LocalStore implements GraphStore {
       ids = await subdirectories(this.snapshotsDirectory(environment));
     } catch (err) {
       const directoryMissing = isMissing(err);
-      if (directoryMissing) return [];
-      throw err;
+      if (!directoryMissing) throw err;
+      this.#manifests.delete(environment);
+      return [];
     }
+    const known = this.#manifests.get(environment);
     const refs = await Promise.all(
       ids
         .filter((id) => environmentOfSnapshot(id) === environment)
         .sort((a, b) => a.localeCompare(b))
-        .map((id) =>
-          this.#readManifest(id).catch((err: unknown) => {
-            this.#warn(`Skipping snapshot ${id}: ${errorMessage(err)}`);
-            return undefined;
-          }),
+        .map(
+          (id) =>
+            known?.get(id) ??
+            this.#readManifest(id).catch((err: unknown) => {
+              this.#warn(`Skipping snapshot ${id}: ${errorMessage(err)}`);
+              return undefined;
+            }),
         ),
     );
-    return refs.filter((ref): ref is GraphRef => ref != null);
+    const committed = refs.filter((ref): ref is GraphRef => ref != null);
+    // Kept as listed now, so a snapshot deleted since is forgotten.
+    this.#manifests.set(
+      environment,
+      new Map(committed.map((ref) => [ref.id, ref])),
+    );
+    // Copies, so a caller changing a manifest does not change the one kept.
+    return committed.map((ref) => ({ ...ref }));
   }
 
   /**

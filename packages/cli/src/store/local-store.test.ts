@@ -1,4 +1,11 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import t from "tap";
 import { LocalStore, STORE_VERSION } from "./local-store";
@@ -312,6 +319,40 @@ t.test(
       existsSync(store.snapshotDirectory("prod-20261205143012")),
       "the claim is removed",
     );
+    t.same(await store.list(), []);
+  },
+);
+
+t.test(
+  "list reads a committed snapshot's manifest once, and follows the folder",
+  async (t) => {
+    const store = new LocalStore(t.testdir({}));
+    const first = await writeSnapshot(
+      store,
+      "prod",
+      contents,
+      clock("2026-12-05T14:30:12Z"),
+    );
+    const listed = await store.list();
+    t.same(listed, [first.ref]);
+
+    // A committed snapshot never changes, so its manifest is not read again.
+    writeFileSync(join(first.directory, "snapshot.json"), "not a manifest");
+    listed[0].environment = "changed by the caller";
+    t.same(await store.list(), [first.ref]);
+
+    const second = await writeSnapshot(
+      store,
+      "prod",
+      contents,
+      clock("2026-12-06T09:00:00Z"),
+    );
+    t.same(await store.list(), [first.ref, second.ref], "a new snapshot");
+    t.same(await store.latestSnapshot("prod"), second.ref);
+
+    rmSync(first.directory, { recursive: true });
+    t.same(await store.list(), [second.ref], "a deleted snapshot");
+    await store.removeEnvironment("prod");
     t.same(await store.list(), []);
   },
 );
