@@ -36,6 +36,7 @@
     "@infrascan/aws": "workspace:^",
     "@infrascan/cytoscape-serializer": "workspace:^",
     "@infrascan/fs-connector": "workspace:^",
+    "@infrascan/graph-renderer": "workspace:^",
     "@infrascan/informational-serializer": "workspace:^",
     "@infrascan/mcp-tools": "workspace:^",
     "@infrascan/sdk": "workspace:^",

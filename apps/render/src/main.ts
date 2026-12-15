@@ -49,6 +49,7 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
 
 setupGraphEntryListener(
   document.querySelector<HTMLTextAreaElement>(`#${NODES.GraphInput}`)!,
+  document.querySelector<HTMLDivElement>(`#${NODES.GraphCanvas}`)!,
 );
 setupEditIconInteraction("edit-icon", "graph-side-drawer", "island");
 setupInfoIconInteraction("info-icon", "island");
