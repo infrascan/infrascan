@@ -12,7 +12,7 @@ import {
 } from "./server";
 import { SERVER_INSTRUCTIONS, VIEW_INSTRUCTIONS } from "./instructions";
 import type { GraphRef, GraphStore } from "./store";
-import type { ViewStore } from "./views";
+import type { View, ViewStore } from "./views";
 import { makeNode, makeStore } from "./tools/test-helpers";
 
 async function connect(store: GraphStore, options?: InfrascanMcpServerOptions) {
@@ -294,6 +294,72 @@ t.test(
     t.equal(
       text(result),
       "No environment named stage. The environments are: prod, staging-eu.",
+    );
+  },
+);
+
+t.test(
+  "get_available_categories counts as isolated what hide-isolated removes",
+  async (t) => {
+    // orders-api calls orders-db; legacy-worker is connected to nothing.
+    const connectedProd = {
+      ref: { id: "prod-20261205143012" },
+      graph: {
+        ...graphOf("orders-api", "orders-db", "legacy-worker"),
+        edges: [
+          {
+            id: "api-db",
+            source: "arn:orders-api",
+            target: "arn:orders-db",
+            metadata: {},
+          },
+        ],
+      },
+    };
+    const stored: { views: View[] } = { views: [] };
+    const views: ViewStore = {
+      read: async () => stored.views,
+      write: async (_, written) => {
+        stored.views = written;
+      },
+    };
+    const client = await connect(makeStore([connectedProd]), { views });
+    t.teardown(() => client.close());
+    const summarise = async (graph: unknown) =>
+      JSON.parse(
+        text(await call(client, "get_available_categories", { graph })),
+      );
+
+    const summary = await summarise(snapshot(connectedProd.ref.id));
+    t.same(summary, {
+      nodes: 3,
+      isolated: 1,
+      categories: [{ category: "compute", count: 3, isolated: 1 }],
+    });
+
+    const saved = JSON.parse(
+      text(
+        await call(client, "fork_view", {
+          environment: "prod",
+          name: "connected",
+          description: "prod without what connects to nothing",
+          translations: [{ type: "hide-isolated" }],
+        }),
+      ),
+    );
+    t.equal(
+      saved.effects[0].removed,
+      summary.isolated,
+      "the summary predicts what hide-isolated removes",
+    );
+    t.same(
+      await summarise(saved.graph),
+      {
+        nodes: 2,
+        isolated: 0,
+        categories: [{ category: "compute", count: 2, isolated: 0 }],
+      },
+      "a view is summarised as it is",
     );
   },
 );
