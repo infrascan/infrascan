@@ -17,7 +17,7 @@ export default class McpCmd extends CommandLineAction {
       documentation: [
         "Start a Model Context Protocol server on stdio. AI assistants use it to list your graphs, find resources, follow their relationships and inspect VPC networking.",
         "Run it from an MCP client's config, not by hand. New scans are served without a restart.",
-        "An environment's views.json, in its folder in the store, adds views of its latest snapshot, such as one with noisy resources collapsed. Changes to it are served without a restart.",
+        "Views show an environment's latest snapshot with noise removed, such as similar resources collapsed. Describe the view you want and the assistant writes it, into views.json in the environment's folder in the store. Changes to it are served without a restart.",
         'Example client config:\n  { "command": "npx", "args": ["-y", "@infrascan/cli", "mcp"] }',
       ].join("\n\n"),
     });
@@ -36,7 +36,10 @@ export default class McpCmd extends CommandLineAction {
     const store = await openStore(this.#store);
     // stdout carries the protocol from here on: nothing else may print to it.
     const server = createInfrascanMcpServer(store, {
-      views: { read: (environment) => store.readViews(environment) },
+      views: {
+        read: (environment) => store.readViews(environment),
+        write: (environment, views) => store.writeViews(environment, views),
+      },
     });
     await server.connect(new StdioServerTransport());
   }

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type Test } from "tap";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -216,6 +216,28 @@ test("mcp serves the views in an environment's views.json", async (t) => {
     await idsIn(changed!.id),
     ["arn:api", "arn:worker"],
     "a rule matching one node leaves it alone",
+  );
+
+  const saved = await callText(client, "overwrite_view", {
+    environment: "prod",
+    name: "quiet",
+    description: "prod with every service collapsed",
+    translations: [
+      {
+        type: "reduce",
+        rule: { id: "services", service: "compute", glob: "arn:*" },
+      },
+    ],
+  });
+  t.match(JSON.parse(saved.text), { id: "prod-20261205143012~quiet@v3" });
+  t.equal((await viewOf())?.id, "prod-20261205143012~quiet@v3");
+  const file = JSON.parse(readFileSync(viewsFile, "utf8")) as {
+    views: { description: string; version: number }[];
+  };
+  t.match(
+    file.views,
+    [{ description: "prod with every service collapsed", version: 3 }],
+    "overwrite_view replaces the view in views.json",
   );
 
   writeFileSync(viewsFile, JSON.stringify({ views: [{ name: "Bad" }] }));

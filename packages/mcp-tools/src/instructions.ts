@@ -18,3 +18,10 @@ export const SERVER_INSTRUCTIONS = [
   "To find ids, use search_infrastructure (by id, name, DNS name, IP address or CIDR block, region, account, category, security group, subnet or load balancer) or list_vpc_resources (by VPC id); get_available_categories lists the values of the category filter. Follow relationships with get_neighbouring_node_ids, and read full detail with get_infrastructure_entities.",
   "A graph is a point-in-time scan, not a live view, and the tools make no cloud API calls. A resource can have changed since the scan or not have been scanned: say so rather than concluding it does not exist.",
 ].join("\n\n");
+
+/**
+ * Added to the server instructions when the server serves views and lets the
+ * model write them (createInfrascanMcpServer's `views` option).
+ */
+export const VIEW_INSTRUCTIONS =
+  "When the user describes how they want to see their infrastructure, such as without noisy resources (many similar functions, tasks, queues or log groups), write them a view: try translations with preview_view until its report matches the request, then save them as a new view with fork_view and use the graph id it returns. To change a saved view, preview it by name, then ask the user whether to replace it (overwrite_view) or keep it and save the change as a new view (fork_view), as views keep no history. Saving writes only view metadata, never cloud resources.";

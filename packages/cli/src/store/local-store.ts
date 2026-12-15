@@ -2,6 +2,7 @@ import {
   mkdir,
   readFile,
   readdir,
+  rename,
   rm,
   stat,
   writeFile,
@@ -259,6 +260,17 @@ export class LocalStore implements GraphStore {
     } catch (err) {
       throw new Error(`${path} is invalid:\n${errorMessage(err)}`);
     }
+  }
+
+  /**
+   * Replaces the environment's views.json. A reader sees the old file or the
+   * new one, never part of either: it is written beside it, then renamed.
+   */
+  async writeViews(environment: string, views: View[]): Promise<void> {
+    const path = join(this.environmentDirectory(environment), VIEWS_FILE);
+    const written = `${path}.${process.pid}.tmp`;
+    await writeFile(written, `${JSON.stringify({ views }, null, 2)}\n`);
+    await rename(written, path);
   }
 
   /**

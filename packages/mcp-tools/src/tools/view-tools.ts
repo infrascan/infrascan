@@ -8,12 +8,39 @@ import {
   NameSchema,
   type GraphTranslation,
 } from "../translations";
-import { latestOfEachEnvironment, type View, type ViewStore } from "../views";
+import {
+  latestOfEachEnvironment,
+  saveView,
+  viewId,
+  type View,
+  type ViewStore,
+} from "../views";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 import type { ResolveState } from "./state";
 
 /** The most collapsed nodes a rule's report names; the rest are counted. */
 const MAX_NAMED_GROUPS = 10;
+
+const environmentInput = z
+  .string()
+  .min(1)
+  .max(64)
+  .optional()
+  .describe(
+    "The environment, e.g. prod, from list_graphs. Its latest snapshot is used. Omit it only when there is a single environment.",
+  );
+
+const translationsInput = z
+  .array(GraphTranslationSchema)
+  .min(1)
+  .max(20)
+  .describe(
+    'Translations, applied in order, e.g. [{ "type": "reduce", "rule": { "id": "pr-previews", "service": "lambda", "glob": "arn:aws:lambda:*:*:function:pr-*" } }].',
+  );
+
+function textResult(value: unknown) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(value) }] };
+}
 
 /** The latest snapshot of the environment, or of the only environment when none is named. */
 async function latestSnapshot(
@@ -80,7 +107,7 @@ function effectOf(
 
 /** The environment's view with the given name, or an error naming its views. */
 async function findView(
-  views: ViewStore,
+  views: Pick<ViewStore, "read">,
   environment: string,
   name: string,
 ): Promise<View> {
@@ -104,7 +131,7 @@ export function registerPreviewView(
   server: McpServer,
   store: GraphStore,
   resolveState: ResolveState,
-  views: ViewStore,
+  views: Pick<ViewStore, "read">,
 ): void {
   server.registerTool(
     "preview_view",
@@ -113,24 +140,14 @@ export function registerPreviewView(
       description:
         "Tries translations on an environment's latest snapshot without saving them, so you can iterate on a view the user describes, such as hiding noisy resources (many similar Lambda functions, ECS tasks, queues or log groups). Give translations to try, a saved view's name to see its translations, or both to try a change to it. Responds with the snapshot, the view (when named), the translations tried, node and edge counts before and after, the nodes each rule collapsed into, and warnings for rules that collapsed nothing.",
       inputSchema: {
-        environment: z
-          .string()
-          .min(1)
-          .max(64)
-          .optional()
-          .describe(
-            "The environment, e.g. prod, from list_graphs. Its latest snapshot is used. Omit it only when there is a single environment.",
-          ),
+        environment: environmentInput,
         view: NameSchema.optional().describe(
           "A saved view of the environment, e.g. no-pr-previews, from list_graphs.",
         ),
-        translations: z
-          .array(GraphTranslationSchema)
-          .min(1)
-          .max(20)
+        translations: translationsInput
           .optional()
           .describe(
-            'Translations to try, applied in order, e.g. [{ "type": "reduce", "rule": { "id": "pr-previews", "service": "lambda", "glob": "arn:aws:lambda:*:*:function:pr-*" } }]. Omit them to see the saved view\'s.',
+            "Translations to try, applied in order. Omit them to see the saved view's.",
           ),
       },
       annotations: READ_ONLY_ANNOTATIONS,
@@ -164,7 +181,99 @@ export function registerPreviewView(
         translations: tried,
         ...effectOf(graph, translated, tried),
       };
-      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+      return textResult(result);
     },
   );
+}
+
+const VIEW_METADATA_ONLY =
+  "It writes only the view's definition in Infrascan's own store, never cloud resources, so it is low risk.";
+
+/** What fork_view and overwrite_view tell the model, and how they are annotated. */
+const SAVE_TOOLS = {
+  fork: {
+    name: "fork_view",
+    title: "Save a new view (view metadata only)",
+    description: `Saves a new view of an environment: translations its latest snapshot is seen through, such as collapsing noisy resources, as the user described. Use it for a brand-new view, or to keep a saved view as it is and save a change to it as a new view beside it. It changes no saved view. ${VIEW_METADATA_ONLY} Views keep no history: when the user changes a saved view, ask them whether to keep it (fork_view, under a new name) or replace it (overwrite_view), unless they have said. Try the translations with preview_view first. Responds with the view's graph id, which every other tool takes as its graph argument, its version, and the same effect report as preview_view.`,
+    nameDescription:
+      "The new view's name, which no view of the environment has yet, e.g. no-pr-previews.",
+    // It only adds a view: nothing is replaced or lost.
+    destructiveHint: false,
+  },
+  overwrite: {
+    name: "overwrite_view",
+    title: "Replace a saved view (view metadata only)",
+    description: `Replaces a saved view of an environment with new translations and description, at its next version. What it replaces is lost, as views keep no history, so use it only when the user has chosen to replace the view; to keep it, use fork_view under a new name. ${VIEW_METADATA_ONLY} Try the translations with preview_view first. Responds with the view's new graph id, its version, and the same effect report as preview_view.`,
+    nameDescription:
+      "The name of the saved view to replace, from list_graphs, e.g. no-pr-previews.",
+    // It replaces a saved view's definition, and nothing else.
+    destructiveHint: true,
+  },
+} as const;
+
+/**
+ * Registers fork_view, which saves a new view of an environment's latest
+ * snapshot into `views`, and overwrite_view, which replaces a saved one.
+ */
+export function registerSaveViews(
+  server: McpServer,
+  store: GraphStore,
+  resolveState: ResolveState,
+  views: ViewStore,
+): void {
+  // Saves read, change and write the views, so run them one at a time: two at
+  // once would each write the views without the other's change.
+  let saving: Promise<unknown> = Promise.resolve();
+
+  (["fork", "overwrite"] as const).forEach((mode) => {
+    const tool = SAVE_TOOLS[mode];
+    server.registerTool(
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        inputSchema: {
+          environment: environmentInput,
+          name: NameSchema.describe(tool.nameDescription),
+          description: z
+            .string()
+            .min(1)
+            .max(500)
+            .describe(
+              "What the view shows, in the user's terms, e.g. prod without per-PR preview stacks.",
+            ),
+          translations: translationsInput,
+        },
+        // Closed-world: it changes only Infrascan's own store.
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: tool.destructiveHint,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
+      },
+      async ({ environment, name, description, translations }) => {
+        const snapshot = await latestSnapshot(store, environment);
+        const { graph } = await resolveState(snapshot.id);
+        // Build it first, so a view that cannot be built is not saved.
+        const translated = await applyTranslations(graph, translations);
+        const save = saving.then(async () => {
+          const saved = saveView(
+            await views.read(snapshot.environment),
+            { name, description, translations },
+            mode,
+          );
+          await views.write(snapshot.environment, saved);
+          return saved.find((view) => view.name === name) as View;
+        });
+        saving = save.catch(() => undefined);
+        const saved = await save;
+        return textResult({
+          id: viewId(snapshot.id, saved),
+          version: saved.version,
+          ...effectOf(graph, translated, translations),
+        });
+      },
+    );
+  });
 }
