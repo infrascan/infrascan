@@ -299,7 +299,7 @@ t.test(
 );
 
 t.test(
-  "get_available_categories counts as isolated what hide-isolated removes",
+  "summarise_infrastructure counts as isolated what hide-isolated removes",
   async (t) => {
     // orders-api calls orders-db; legacy-worker is connected to nothing.
     const connectedProd = {
@@ -327,7 +327,7 @@ t.test(
     t.teardown(() => client.close());
     const summarise = async (graph: unknown) =>
       JSON.parse(
-        text(await call(client, "get_available_categories", { graph })),
+        text(await call(client, "summarise_infrastructure", { graph })),
       );
 
     const summary = await summarise(snapshot(connectedProd.ref.id));
@@ -401,7 +401,7 @@ t.test(
       await call(client, "search_infrastructure", {
         graph: snapshot(prod.ref.id),
       });
-      await call(client, "get_available_categories", {
+      await call(client, "summarise_infrastructure", {
         graph: snapshot(staging.ref.id),
       });
     }

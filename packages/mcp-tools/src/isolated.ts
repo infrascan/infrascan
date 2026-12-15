@@ -2,7 +2,7 @@
  * The nodes connected to nothing: every node with no edges and no children,
  * then every parent that is left with neither once those are gone, up to the
  * root. The hide-isolated translation removes exactly these, and
- * get_available_categories counts them, so both agree on what is isolated.
+ * summarise_infrastructure counts them, so both agree on what is isolated.
  *
  * Generic over the node type, as a translation walks a core Graph and the
  * query tools a ScanState. Children are counted once, then counted down,

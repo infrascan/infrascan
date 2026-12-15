@@ -32,7 +32,7 @@ const ReduceRuleSchema = z
       .min(1)
       .max(256)
       .describe(
-        "The category of the nodes to collapse, e.g. lambda. get_available_categories lists them.",
+        "The category of the nodes to collapse, e.g. lambda. summarise_infrastructure lists them.",
       ),
     glob: z
       .string()

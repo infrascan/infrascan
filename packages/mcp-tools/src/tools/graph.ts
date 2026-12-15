@@ -115,12 +115,12 @@ function summariseCategories(state: ScanState): CategorySummary[] {
   );
 }
 
-function registerGetAvailableCategories(
+function registerSummariseInfrastructure(
   server: McpServer,
   resolveState: ResolveState,
 ) {
   server.registerTool(
-    "get_available_categories",
+    "summarise_infrastructure",
     {
       title: "Summarise infrastructure resources by category",
       description:
@@ -159,5 +159,5 @@ export function registerGraphFilters(
   resolveState: ResolveState,
 ) {
   registerGetNeighbouringNodes(server, resolveState);
-  registerGetAvailableCategories(server, resolveState);
+  registerSummariseInfrastructure(server, resolveState);
 }

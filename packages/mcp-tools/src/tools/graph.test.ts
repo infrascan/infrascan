@@ -125,7 +125,7 @@ test("get_neighbouring_node_ids — rejects a fractional depth or empty id as in
 });
 
 // ---------------------------------------------------------------------------
-// get_available_categories
+// summarise_infrastructure
 // ---------------------------------------------------------------------------
 
 /** A node of a category, optionally inside a parent. */
@@ -142,7 +142,7 @@ function categorised(id: string, category: string, parent?: string): Node {
   });
 }
 
-test("get_available_categories — counts each category, largest first", async (t) => {
+test("summarise_infrastructure — counts each category, largest first", async (t) => {
   const state = makeState([
     categorised("arn:a", "compute"),
     categorised("arn:b", "storage"),
@@ -151,7 +151,7 @@ test("get_available_categories — counts each category, largest first", async (
   const server = new McpServer({ name: "test", version: "1.0.0" });
   registerGraphFilters(server, resolveTo(state));
 
-  const result = await callTool(server, "get_available_categories", {
+  const result = await callTool(server, "summarise_infrastructure", {
     graph: TEST_GRAPH,
   });
 
@@ -165,7 +165,7 @@ test("get_available_categories — counts each category, largest first", async (
   });
 });
 
-test("get_available_categories — counts as isolated what hide-isolated would remove", async (t) => {
+test("summarise_infrastructure — counts as isolated what hide-isolated would remove", async (t) => {
   // An account holding: a VPC whose subnet holds only an orphan function; an
   // empty VPC; a function linked to a table; a function linked only to a
   // security group (an informational node); and an orphan bucket.
@@ -188,7 +188,7 @@ test("get_available_categories — counts as isolated what hide-isolated would r
   const server = new McpServer({ name: "test", version: "1.0.0" });
   registerGraphFilters(server, resolveTo(state));
 
-  const result = await callTool(server, "get_available_categories", {
+  const result = await callTool(server, "summarise_infrastructure", {
     graph: TEST_GRAPH,
   });
 
@@ -208,10 +208,10 @@ test("get_available_categories — counts as isolated what hide-isolated would r
   });
 });
 
-test("get_available_categories — reports empty on empty graph", async (t) => {
+test("summarise_infrastructure — reports empty on empty graph", async (t) => {
   const server = makeServer([]);
 
-  const result = await callTool(server, "get_available_categories", {
+  const result = await callTool(server, "summarise_infrastructure", {
     graph: TEST_GRAPH,
   });
 
