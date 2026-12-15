@@ -119,9 +119,13 @@ t.test("list_graphs lists by environment, latest first", async (t) => {
   );
   t.teardown(() => client.close());
 
-  const { graphs } = JSON.parse(text(await call(client, "list_graphs"))) as {
-    graphs: GraphRef[];
-  };
+  const { environments, graphs } = JSON.parse(
+    text(await call(client, "list_graphs")),
+  ) as { environments: unknown; graphs: GraphRef[] };
+  t.same(environments, [
+    { name: "prod", latest: "prod-20261205143012" },
+    { name: "staging-eu", latest: "staging-eu-20261204110000" },
+  ]);
   t.same(
     graphs.map((ref) => ref.id),
     ["prod-20261205143012", "prod-20261201090000", "staging-eu-20261204110000"],
@@ -169,8 +173,14 @@ t.test(
     );
     const { tools } = await client.listTools();
     ["preview_view", "fork_view", "overwrite_view"].forEach((name) => {
-      t.ok(tools.some((tool) => tool.name === name));
+      const tool = tools.find((candidate) => candidate.name === name);
+      t.ok(tool);
       t.match(VIEW_INSTRUCTIONS, name);
+      // Even with one environment, the model names the one it means.
+      t.ok(
+        tool?.inputSchema.required?.includes("environment"),
+        `${name}: environment is required`,
+      );
     });
     const annotationsOf = (name: string) =>
       tools.find((tool) => tool.name === name)?.annotations;
@@ -193,9 +203,14 @@ t.test(
       if (writes) t.match(title, /metadata only/, `${name} title`);
     });
 
-    const { graphs } = JSON.parse(text(await call(client, "list_graphs"))) as {
-      graphs: GraphRef[];
-    };
+    const { environments, graphs } = JSON.parse(
+      text(await call(client, "list_graphs")),
+    ) as { environments: unknown; graphs: GraphRef[] };
+    t.same(
+      environments,
+      [{ name: "prod", latest: "prod-20261205143012" }],
+      "a view is never an environment's latest snapshot",
+    );
     t.equal(graphs.length, 2);
     t.equal(graphs[0].id, "prod-20261205143012", "the snapshot comes first");
     t.match(graphs[1], {

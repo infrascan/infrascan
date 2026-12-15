@@ -26,9 +26,8 @@ const environmentInput = z
   .string()
   .min(1)
   .max(64)
-  .optional()
   .describe(
-    "The environment, e.g. prod, from list_graphs. Its latest snapshot is used. Omit it only when there is a single environment.",
+    "The environment whose latest snapshot to use, e.g. prod: one of the environments list_graphs returns. Ask the user when it is not clear which they mean.",
   );
 
 const translationsInput = z
@@ -43,31 +42,23 @@ function textResult(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value) }] };
 }
 
-/** The latest snapshot of the environment, or of the only environment when none is named. */
+/** The environment's latest snapshot, or an error naming the environments. */
 async function latestSnapshot(
   store: GraphStore,
-  environment: string | undefined,
+  environment: string,
 ): Promise<GraphRef> {
   const snapshots = (await store.list()).filter((ref) => ref.view == null);
   const latest = latestOfEachEnvironment(snapshots);
-  const names = latest.map((ref) => ref.environment).sort();
-  if (environment != null) {
-    const found = latest.find((ref) => ref.environment === environment);
-    if (found != null) return found;
-    throw new GraphResolutionError(
-      `No environment named ${environment}. The environments are: ${names.join(
-        ", ",
-      )}.`,
-    );
-  }
-  if (latest.length === 1) return latest[0];
+  const found = latest.find((ref) => ref.environment === environment);
+  if (found != null) return found;
   if (latest.length === 0) {
     throw new GraphResolutionError("There are no graphs yet: scan first.");
   }
   throw new GraphResolutionError(
-    `There are ${
-      latest.length
-    } environments, so pass one as environment: ${names.join(", ")}.`,
+    `No environment named ${environment}. The environments are: ${latest
+      .map((ref) => ref.environment)
+      .sort()
+      .join(", ")}.`,
   );
 }
 

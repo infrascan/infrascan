@@ -155,7 +155,7 @@ t.test("preview_view tells the model what to fix", async (t) => {
 
   t.match(
     await errorOf({ translations: [reduce("a", "*")] }),
-    /There are 2 environments, so pass one as environment: prod, staging/,
+    /expected string, received undefined at environment/,
   );
   t.match(
     await errorOf({ environment: "dev", translations: [reduce("a", "*")] }),
