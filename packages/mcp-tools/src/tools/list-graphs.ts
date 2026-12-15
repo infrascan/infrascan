@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { GraphRef, GraphStore } from "../store";
+import { latestOfEachEnvironment } from "../views";
 import { READ_ONLY_ANNOTATIONS } from "./annotations";
 
 const snapshotOf = (ref: GraphRef) => ref.view?.snapshot ?? ref.id;
@@ -31,13 +32,17 @@ export function registerListGraphs(server: McpServer, store: GraphStore) {
     {
       title: "List infrastructure graphs",
       description:
-        "Lists the scanned graphs of the user's cloud infrastructure. Call it first: every other tool takes one of these ids as its graph argument. Each graph is a point-in-time snapshot of one environment (e.g. prod or staging), with the time its scan started and completed and the accounts and regions it covers. Responds with { graphs }, grouped by environment with the latest snapshot first. Pass the latest snapshot's id unless the user asks about an earlier scan; to compare environments or scans, call the same tool with each id. A graph with a view field is a view of the snapshot it names: the same scan with translations applied, such as collapsing many similar resources into one node. Use a view when the user asks for it or the snapshot is too noisy; use the snapshot for exact detail on every resource.",
+        "Lists the scanned graphs of the user's cloud infrastructure. Call it first: every other tool takes one of these ids as its graph argument. Each graph is a point-in-time snapshot of one environment (e.g. prod or staging), with the time its scan started and completed and the accounts and regions it covers. Responds with { environments, graphs }: environments names each environment with its latest snapshot's id, and graphs are grouped by environment with the latest snapshot first. Pass the latest snapshot's id unless the user asks about an earlier scan; to compare environments or scans, call the same tool with each id. A graph with a view field is a view of the snapshot it names: the same scan with translations applied, such as collapsing many similar resources into one node. Use a view when the user asks for it or the snapshot is too noisy; use the snapshot for exact detail on every resource.",
       inputSchema: {},
       annotations: READ_ONLY_ANNOTATIONS,
     },
     async () => {
       const storedGraphs = await store.list();
       const graphs = storedGraphs.sort(byEnvironmentThenLatest);
+      // In environment order, as graphs are sorted by environment.
+      const environments = latestOfEachEnvironment(
+        graphs.filter((ref) => ref.view == null),
+      ).map((ref) => ({ name: ref.environment, latest: ref.id }));
       return {
         content: [
           {
@@ -45,7 +50,7 @@ export function registerListGraphs(server: McpServer, store: GraphStore) {
             text:
               graphs.length === 0
                 ? "There are no graphs yet: the user's infrastructure has not been scanned."
-                : JSON.stringify({ graphs }),
+                : JSON.stringify({ environments, graphs }),
           },
         ],
       };

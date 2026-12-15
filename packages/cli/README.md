@@ -212,7 +212,7 @@ Or in an MCP client's JSON config:
 
 To serve a store somewhere else, add `--store` with its absolute path: `mcp --store /srv/infrascan`. A `--store` path that doesn't exist, or a directory that isn't an Infrascan store, stops the server at startup with an error. A missing default store is served as an empty one.
 
-The server reads the store on every call, so new scans are served without restarting it. Its `list_graphs` tool lists each snapshot's id, environment, scan times, and accounts and regions, and every other tool takes a snapshot id as its `graph` argument, which can be left out while the store holds a single snapshot.
+The server reads the store on every call, so new scans are served without restarting it. Its `list_graphs` tool lists the environments with their latest snapshots, and each snapshot's id, environment, scan times, and accounts and regions, and every other tool takes a snapshot id as its `graph` argument, which can be left out while the store holds a single snapshot.
 
 #### Views
 
