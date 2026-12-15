@@ -6,6 +6,7 @@ import {
   applyRule,
   reduceGraphWithRules,
   ReducerRule,
+  ruleMatcher,
   sharedLocation,
 } from "./reducer";
 
@@ -296,6 +297,54 @@ t.test(
     tap.end();
   },
 );
+
+t.test(
+  "reduceGraphWithRules adds an edge the collapsed nodes share once",
+  (tap) => {
+    const graph = Graph();
+    graph.addNode(testNode("account", "account"));
+    graph.addNode(testNode("table", "dynamodb", "account"));
+    for (let i = 0; i < 3; i += 1) {
+      graph.addNode(testNode(`fn-${i}`, "lambda", "account"));
+      graph.addEdge({
+        source: `fn-${i}`,
+        target: "table",
+        name: `edge-${i}`,
+        metadata: {},
+      });
+      graph.addEdge({ source: "table", target: `fn-${i}`, metadata: {} });
+    }
+    const added: string[] = [];
+    const addEdge = graph.addEdge.bind(graph);
+    graph.addEdge = (edge) => {
+      added.push(`${edge.source}-${edge.target}`);
+      addEdge(edge);
+    };
+
+    reduceGraphWithRules(
+      { lambda: [{ id: "fns", glob: "fn-*", service: "lambda" }] },
+      graph,
+    );
+
+    tap.same(added, ["account-fns-table", "table-account-fns"]);
+    tap.same(
+      graph.edges.map((edge) => [edge.id, edge.name]),
+      [
+        ["account-fns-table", "edge-0"],
+        ["table-account-fns", undefined],
+      ],
+    );
+    tap.end();
+  },
+);
+
+t.test("ruleMatcher tests many ids with one rule", (tap) => {
+  const glob = ruleMatcher({ id: "fns", glob: "fn-*", service: "lambda" });
+  tap.same(["fn-0", "queue-0", "fn-1"].map(glob), [true, false, true]);
+  const regex = ruleMatcher({ id: "fns", regex: /^fn-/g, service: "lambda" });
+  tap.same(["fn-0", "fn-1", "queue-0"].map(regex), [true, true, false]);
+  tap.end();
+});
 
 t.test("reduceGraphWithRules collapses nodes without a parent", (tap) => {
   const graph = Graph();
