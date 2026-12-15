@@ -37,6 +37,14 @@ renderer.setGraph({
   edges: [{ source: "api", target: "db", label: "queries" }],
 });
 renderer.on("select", (node) => console.log(node));
+renderer.on("click", ({ node, originalEvent, preventDefault }) => {
+  // node is null for a click on the background
+  if (node != null && originalEvent.shiftKey) {
+    preventDefault(); // leave the selection as it is
+    renderer.hide(node.id);
+  }
+});
+renderer.on("dblclick", ({ node }) => console.log(node));
 ```
 
 Without a bundler, load `dist/browser/infrascan-graph.iife.js`, which defines the global `InfrascanGraph`.

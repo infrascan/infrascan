@@ -1,6 +1,7 @@
 export { GraphRenderer } from "./renderer";
 export type {
   NodeConnection,
+  GraphClick,
   HideOptions,
   NodeDetails,
   RendererEvents,

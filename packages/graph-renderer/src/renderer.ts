@@ -83,8 +83,26 @@ export interface RendererEvents {
   select: GraphNode | null;
   /** The node under the pointer changed. */
   hover: GraphNode | null;
+  /** The graph was clicked or tapped, without dragging. Fires before the click changes the selection. */
+  click: GraphClick;
+  /** The graph was double-clicked. Fires before the view moves to the node. */
+  dblclick: GraphClick;
   /** Nodes were hidden or shown. Carries the nodes now hidden by name. */
   hidden: GraphNode[];
+}
+
+export interface GraphClick {
+  /** The node or box that was clicked, or `null` for the background. */
+  node: GraphNode | null;
+  /** Where the click landed, in the graph's own coordinates. */
+  x: number;
+  y: number;
+  /** The browser's event, for the pointer's place on the page and the keys held down. */
+  originalEvent: MouseEvent;
+  /**
+   * Stops the renderer's own response: selecting the node for a click, moving the view for a double-click.
+   */
+  preventDefault(): void;
 }
 
 export interface HideOptions {
@@ -280,7 +298,13 @@ export class GraphRenderer {
 
   private listeners: {
     [K in keyof RendererEvents]: Set<Listener<RendererEvents[K]>>;
-  } = { select: new Set(), hover: new Set(), hidden: new Set() };
+  } = {
+    select: new Set(),
+    hover: new Set(),
+    click: new Set(),
+    dblclick: new Set(),
+    hidden: new Set(),
+  };
 
   private rectData = new ArrayBuffer(0);
 
@@ -1010,8 +1034,10 @@ export class GraphRenderer {
     this.canvas.style.cursor = "";
     if (!drag.moved) {
       if (event.type === "pointerup") {
-        const world = this.toWorld(event.clientX, event.clientY);
-        this.setSelected(this.pick(world.x, world.y));
+        const hit = this.announce("click", event);
+        if (hit != null) {
+          this.setSelected(hit);
+        }
       }
     } else if (drag.node !== -1) {
       this.grid.build(this.model, this.leaves);
@@ -1036,14 +1062,51 @@ export class GraphRenderer {
   };
 
   private onDoubleClick = (event: MouseEvent) => {
-    const world = this.toWorld(event.clientX, event.clientY);
-    const hit = this.pick(world.x, world.y);
+    const hit = this.announce("dblclick", event);
+    if (hit == null) {
+      return;
+    }
     if (hit !== -1) {
       this.focus(this.model.nodes[hit].id);
     } else {
       this.fit();
     }
   };
+
+  /**
+   * Tells listeners about a click, and returns the node under it, or `undefined` if a listener asked for the
+   * renderer to do nothing more about it.
+   */
+  private announce(
+    name: "click" | "dblclick",
+    event: MouseEvent,
+  ): number | undefined {
+    const { model } = this;
+    const world = this.toWorld(event.clientX, event.clientY);
+    const hit = this.pick(world.x, world.y);
+    const node = hit !== -1 ? model.nodes[hit] : null;
+    let prevented = false;
+    this.emit(name, {
+      node,
+      x: world.x,
+      y: world.y,
+      originalEvent: event,
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    if (prevented) {
+      return undefined;
+    }
+    // A listener may have changed the graph or hidden the node.
+    if (node == null) {
+      return -1;
+    }
+    const now = this.model.index.get(node.id);
+    return this.model === model && now != null && model.hidden[now] === 0
+      ? now
+      : undefined;
+  }
 
   private measurePinch() {
     const [a, b] = Array.from(this.pointers.values());
