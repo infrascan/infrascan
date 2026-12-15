@@ -1,5 +1,14 @@
 # @infrascan/node-reducer-plugin
 
+## 0.4.5
+
+### Patch Changes
+
+- [#258](https://github.com/infrascan/infrascan/pull/258) [`ef757bbbf5e39dec3063a292072768b40b7ea63b`](https://github.com/infrascan/infrascan/commit/ef757bbbf5e39dec3063a292072768b40b7ea63b) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Collapse nodes with less work. A rule's glob is parsed once per rule, rather than once for every node it is tested against, and an edge that many collapsed nodes share is added to the collapsed node once, rather than added again and refused for each of them. The collapsed graph is the same.
+
+- Updated dependencies [[`ef757bbbf5e39dec3063a292072768b40b7ea63b`](https://github.com/infrascan/infrascan/commit/ef757bbbf5e39dec3063a292072768b40b7ea63b)]:
+  - @infrascan/core@0.9.0
+
 ## 0.4.4
 
 ### Patch Changes

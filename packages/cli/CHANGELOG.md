@@ -1,5 +1,77 @@
 # @infrascan/cli
 
+## 0.21.0
+
+### Minor Changes
+
+- [#246](https://github.com/infrascan/infrascan/pull/246) [`2a085310a48b21c02f306fb662e480b515a4978d`](https://github.com/infrascan/infrascan/commit/2a085310a48b21c02f306fb662e480b515a4978d) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Serve views with `infrascan mcp`. A `views.json` in an environment's folder in the store defines views of its latest snapshot, such as one with noisy resources collapsed into a node by a `reduce` translation:
+
+  ```json
+  {
+    "views": [
+      {
+        "name": "no-pr-previews",
+        "description": "prod without per-PR preview stacks",
+        "version": 1,
+        "translations": [
+          {
+            "type": "reduce",
+            "rule": {
+              "id": "pr-previews",
+              "service": "lambda",
+              "glob": "arn:aws:lambda:*:*:function:pr-*"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  ```
+
+  `list_graphs` lists each view after its snapshot, and every tool reads it through its `graph` argument. The file is read on every call, so an AI assistant that edits it sees its changes without a restart, and an invalid file is reported to the assistant with every problem.
+
+- [#254](https://github.com/infrascan/infrascan/pull/254) [`92046b214f3ba1a7211e1e4e8186921d4cb3d6e1`](https://github.com/infrascan/infrascan/commit/92046b214f3ba1a7211e1e4e8186921d4cb3d6e1) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Breaking: the query tools' `graph` argument is now required, and says what kind of graph it names with `type`: `{ type: "snapshot", id }` for one scan, `{ type: "view", environment, name }` for a saved view at its latest version over the environment's latest snapshot, or `{ type: "pinned_view", id }` for one exact build of a view. Reading a view by name keeps working when the view is overwritten or the environment is scanned again, so the model no longer has to track view ids. A tool no longer falls back to the only snapshot when `graph` is left out. `ResolveState` now takes a `GraphSelector`, which `GraphSelectorSchema` validates.
+
+- [#256](https://github.com/infrascan/infrascan/pull/256) [`dce9b4bcb43aac615cc0dfe23e915fe764eeb566`](https://github.com/infrascan/infrascan/commit/dce9b4bcb43aac615cc0dfe23e915fe764eeb566) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Add a `hide-isolated` translation, `{ "type": "hide-isolated" }`, which removes the resources connected to nothing: every node with no edges and no children, then every parent that leaves with neither, however deep, such as an emptied subnet and the VPC that held it. Every edge counts as a connection, including one to a security group or other informational node, so a resource linked only to its security group is kept.
+
+  Breaking: `preview_view`, `fork_view` and `overwrite_view` report `effects`, one entry per translation in order and told apart by `type`, instead of `rules`. A `reduce` entry is the old rule entry with its `type`; a `hide-isolated` entry gives how many nodes it removed and up to 10 of their ids. Warnings name the translation they are about by its index, and say when hide-isolated removed nothing because an earlier one had already run, when it removed the nodes an earlier rule collapsed into, and when a rule collapsed nothing because the translations before it had removed its nodes.
+
+- [#249](https://github.com/infrascan/infrascan/pull/249) [`1bdb84ed64cc85c3e1dbdb719aa7f15112e68ce8`](https://github.com/infrascan/infrascan/commit/1bdb84ed64cc85c3e1dbdb719aa7f15112e68ce8) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Add `preview_view`, so a model can iterate on a view the user describes before writing it. It tries translations on an environment's latest snapshot without saving them, or shows a saved view's translations, and reports node and edge counts before and after, the nodes each rule collapsed into, and a warning for each rule that collapsed nothing. Each rule is measured over the graph the rules before it left, so a rule whose nodes an earlier rule already collapsed is reported as such.
+
+  `createInfrascanMcpServer(store, { views })` takes a `ViewStore`, whose `read(environment)` returns the environment's views, and serves them with `preview_view`. `withViews` now takes a `ViewStore` too. `registerPreviewView` registers the tool on your own server.
+
+- [#257](https://github.com/infrascan/infrascan/pull/257) [`3da3c0e0c728fec015f975cc65e7fce91907510c`](https://github.com/infrascan/infrascan/commit/3da3c0e0c728fec015f975cc65e7fce91907510c) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Add a `remove` translation, `{ "type": "remove", "nodes": [...] }`, which removes up to 100 nodes by exact resource id, with their edges and every node inside them, such as a VPC's subnets and what they hold. Use it when the user names the resources to leave out of a view. Every id is looked up before anything is removed, so listing a node with one inside it is fine. An id listed twice is refused by the schema.
+
+  An id the graph does not hold fails the translation. The error gives the translation's index, and for each missing id says why it is missing and what to pass instead:
+
+  - an earlier `reduce` collapsed it: names the rule and the collapsed node's id;
+  - an earlier `remove` or `hide-isolated` took it out;
+  - it is a glob or regex: collapse those nodes with `reduce`, then remove the collapsed node;
+  - it is a node's label, such as a VPC resource's short id: names the resource id;
+  - otherwise, find the exact id with `search_infrastructure`.
+
+  A saved view whose removed node a newer scan no longer has fails to build, with the usual message to fix it with `preview_view` and `overwrite_view`, rather than quietly showing more than the view says.
+
+  The effect report gives a `remove` entry how many nodes it removed and up to 10 of their ids, and warns when that includes nodes inside the listed ones. `preview_view`'s description now says that translations given with a saved view's name replace its own, so the model passes the full list with its change.
+
+- [#250](https://github.com/infrascan/infrascan/pull/250) [`c82f764184b5435ec309f7e4fa4bc88ae54ea35f`](https://github.com/infrascan/infrascan/commit/c82f764184b5435ec309f7e4fa4bc88ae54ea35f) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Let the model write views with `fork_view` and `overwrite_view`, instead of editing files. The user describes the view they want, the model tries rules with `preview_view`, then saves them. Views keep no history, so whether a change keeps the old view is the user's choice: `fork_view` saves a new view and changes no saved view, and `overwrite_view` replaces a saved view at its next version. Both write only view metadata, never cloud resources, and say so; both are annotated as reaching no outside system, and only `overwrite_view` as destructive. The view is built over the latest snapshot before it is saved, and saves run one at a time. Both respond with the view's new graph id.
+
+  `ViewStore` gains `write(environment, views)`. With views, the server's instructions gain `VIEW_INSTRUCTIONS`, and `registerSaveViews` registers both tools on your own server. `infrascan mcp` writes `views.json`, atomically.
+
+- [#251](https://github.com/infrascan/infrascan/pull/251) [`0e4e520219c13f6309c6893b4a2095f4694a7ffa`](https://github.com/infrascan/infrascan/commit/0e4e520219c13f6309c6893b4a2095f4694a7ffa) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Record the last snapshot each view was built over without an error, and at which version, in its `lastRendered`: `fork_view` and `overwrite_view` record it, and so does `preview_view` when it previews a saved view as it is. When a view cannot be built over a new snapshot, the error tells the model when it last was and to fix it with `preview_view` and `overwrite_view`.
+
+  Reading a view through the query tools writes nothing, so they stay read-only. `preview_view` is now annotated as writing, but only view metadata: it destroys nothing, is idempotent and reaches no outside system, and its title and description say so.
+
+  `serialisedUpdates(views)` runs read-change-write updates of a `ViewStore` one at a time. `registerPreviewView` and `registerSaveViews` take one.
+
+### Patch Changes
+
+- [#258](https://github.com/infrascan/infrascan/pull/258) [`ef757bbbf5e39dec3063a292072768b40b7ea63b`](https://github.com/infrascan/infrascan/commit/ef757bbbf5e39dec3063a292072768b40b7ea63b) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `infrascan mcp` answers faster and uses less memory on large graphs, with the same responses: see the `@infrascan/mcp-tools` changes. The local store also reads each committed snapshot's manifest once, as a committed snapshot never changes: listing the store again reads each environment's snapshots folder, and only the manifests of snapshots it has not listed before. Snapshots added or deleted while the server runs are still picked up on the next call.
+
+- Updated dependencies [[`ef757bbbf5e39dec3063a292072768b40b7ea63b`](https://github.com/infrascan/infrascan/commit/ef757bbbf5e39dec3063a292072768b40b7ea63b), [`763d14227e905f42e1f273b1f7f640ecd74e8c5a`](https://github.com/infrascan/infrascan/commit/763d14227e905f42e1f273b1f7f640ecd74e8c5a), [`92046b214f3ba1a7211e1e4e8186921d4cb3d6e1`](https://github.com/infrascan/infrascan/commit/92046b214f3ba1a7211e1e4e8186921d4cb3d6e1), [`30a058e136ed8dcbfb424c9c9a198580c9236a62`](https://github.com/infrascan/infrascan/commit/30a058e136ed8dcbfb424c9c9a198580c9236a62), [`2a085310a48b21c02f306fb662e480b515a4978d`](https://github.com/infrascan/infrascan/commit/2a085310a48b21c02f306fb662e480b515a4978d), [`dce9b4bcb43aac615cc0dfe23e915fe764eeb566`](https://github.com/infrascan/infrascan/commit/dce9b4bcb43aac615cc0dfe23e915fe764eeb566), [`1bdb84ed64cc85c3e1dbdb719aa7f15112e68ce8`](https://github.com/infrascan/infrascan/commit/1bdb84ed64cc85c3e1dbdb719aa7f15112e68ce8), [`3da3c0e0c728fec015f975cc65e7fce91907510c`](https://github.com/infrascan/infrascan/commit/3da3c0e0c728fec015f975cc65e7fce91907510c), [`c82f764184b5435ec309f7e4fa4bc88ae54ea35f`](https://github.com/infrascan/infrascan/commit/c82f764184b5435ec309f7e4fa4bc88ae54ea35f), [`ef757bbbf5e39dec3063a292072768b40b7ea63b`](https://github.com/infrascan/infrascan/commit/ef757bbbf5e39dec3063a292072768b40b7ea63b), [`ef757bbbf5e39dec3063a292072768b40b7ea63b`](https://github.com/infrascan/infrascan/commit/ef757bbbf5e39dec3063a292072768b40b7ea63b), [`4240d50c15ae37c33f944880cbb241566785073f`](https://github.com/infrascan/infrascan/commit/4240d50c15ae37c33f944880cbb241566785073f), [`597f82e846437467ef8c75d536523e2ae0cbc096`](https://github.com/infrascan/infrascan/commit/597f82e846437467ef8c75d536523e2ae0cbc096), [`0e4e520219c13f6309c6893b4a2095f4694a7ffa`](https://github.com/infrascan/infrascan/commit/0e4e520219c13f6309c6893b4a2095f4694a7ffa), [`3b4b03623c7190358d50bd197e4b80f4d23d881f`](https://github.com/infrascan/infrascan/commit/3b4b03623c7190358d50bd197e4b80f4d23d881f), [`597f82e846437467ef8c75d536523e2ae0cbc096`](https://github.com/infrascan/infrascan/commit/597f82e846437467ef8c75d536523e2ae0cbc096)]:
+  - @infrascan/mcp-tools@0.5.0
+  - @infrascan/sdk@0.10.1
+
 ## 0.20.2
 
 ### Patch Changes

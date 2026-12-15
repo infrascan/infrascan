@@ -1,5 +1,11 @@
 # @infrascan/core
 
+## 0.9.0
+
+### Minor Changes
+
+- [#258](https://github.com/infrascan/infrascan/pull/258) [`ef757bbbf5e39dec3063a292072768b40b7ea63b`](https://github.com/infrascan/infrascan/commit/ef757bbbf5e39dec3063a292072768b40b7ea63b) Thanks [@lfarrel6](https://github.com/lfarrel6)! - Add a `cloneNodes` option to `Graph`. `Graph({ cloneNodes: false })` builds a graph whose nodes are shallow copies of the nodes given to `addNode`, sharing their components rather than deep cloning each one. Use it to build a graph over a large input that is only read, where cloning every node costs more than the work done on the graph: neither the input nor the graph's nodes may then be changed in place. The default is unchanged: `Graph()` still clones.
+
 ## 0.8.1
 
 ### Patch Changes

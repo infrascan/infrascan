@@ -1,6 +1,6 @@
 {
   "name": "@infrascan/core",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Core library for use in service scanners and the SDK.",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
