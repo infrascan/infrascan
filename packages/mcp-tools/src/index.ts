@@ -14,11 +14,14 @@ export { registerTools } from "./tools/index";
 export { registerListGraphs } from "./tools/list-graphs";
 export { registerPreviewView, registerSaveViews } from "./tools/view-tools";
 export {
+  clientDrawsViewApp,
+  MCP_APPS_EXTENSION,
   registerViewApp,
   shownGraph,
   VIEW_APP_INSTRUCTIONS,
   VIEW_APP_MIME_TYPE,
   VIEW_APP_URI,
+  type RegisteredViewApp,
   type ShownEdge,
   type ShownNode,
   type ViewApp,

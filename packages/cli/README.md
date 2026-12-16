@@ -216,7 +216,7 @@ The server lists the store on every call, so new scans are served without restar
 
 #### Seeing a graph in the conversation
 
-In a client that supports [MCP Apps](https://github.com/modelcontextprotocol/ext-apps), ask the assistant to show you an environment or a view and it draws the graph in the conversation, with the `show_view` tool. There you can search, select a resource to see what it connects to, and shape a [view](#views) by clicking: remove a resource, collapse the resources like it into one node, expand a collapsed node, hide the resources connected to nothing, undo, and save what you see as a view. You can also ask for a change in words, in the box under the graph or in the conversation, and the assistant draws the changed graph. Nothing is saved until you save it. In other clients, `show_view` describes the same graph in text.
+In a client that supports [MCP Apps](https://github.com/modelcontextprotocol/ext-apps), ask the assistant to show you an environment or a view and it draws the graph in the conversation, with the `show_view` tool. There you can search, select a resource to see what it connects to, and shape a [view](#views) by clicking: remove a resource, collapse the resources like it into one node, expand a collapsed node, hide the resources connected to nothing, undo, and save what you see as a view. You can also ask for a change in words, in the box under the graph or in the conversation, and the assistant draws the changed graph. Nothing is saved until you save it. Other clients are not offered `show_view`: ask for a view and the assistant describes it with `preview_view` instead.
 
 #### Views
 

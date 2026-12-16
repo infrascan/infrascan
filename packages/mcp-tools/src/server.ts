@@ -1,15 +1,47 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import {
+  InitializeRequestSchema,
+  type InitializeRequest,
+  type InitializeResult,
+} from "@modelcontextprotocol/sdk/types.js";
 import { SERVER_INSTRUCTIONS, VIEW_INSTRUCTIONS } from "./instructions";
 import { createStateResolver, type GraphStore } from "./store";
 import { registerTools } from "./tools/index";
 import { registerListGraphs } from "./tools/list-graphs";
 import {
+  clientDrawsViewApp,
   registerViewApp,
   VIEW_APP_INSTRUCTIONS,
   type ViewApp,
 } from "./tools/view-app";
 import { registerPreviewView, registerSaveViews } from "./tools/view-tools";
 import { serialisedUpdates, withViews, type ViewStore } from "./views";
+
+/**
+ * Lets `adapt` see each initialize request before the server answers it,
+ * and change the answer, e.g. its instructions, by the client's
+ * capabilities. The SDK's own handler still answers, so the server records
+ * the client's capabilities and negotiates the protocol version as usual.
+ */
+function onInitialize(
+  server: McpServer,
+  adapt: (request: InitializeRequest) => Partial<InitializeResult>,
+): void {
+  // The SDK offers no public hook that runs before it answers initialize.
+  const sdk = server.server as unknown as {
+    _oninitialize?: (request: InitializeRequest) => Promise<InitializeResult>;
+  };
+  if (typeof sdk._oninitialize !== "function") {
+    throw new Error(
+      "@modelcontextprotocol/sdk no longer answers initialize in Server._oninitialize",
+    );
+  }
+  const answer = sdk._oninitialize.bind(server.server);
+  server.server.setRequestHandler(InitializeRequestSchema, async (request) => {
+    const changes = adapt(request);
+    return { ...(await answer(request)), ...changes };
+  });
+}
 
 export interface InfrascanMcpServerOptions {
   /**
@@ -20,8 +52,10 @@ export interface InfrascanMcpServerOptions {
   views?: ViewStore;
   /**
    * The page of the view app. With it and `views`, the server offers
-   * show_view, which draws a graph in the conversation where the client
-   * supports MCP Apps, and lets the user shape and save a view by clicking.
+   * show_view to a client that advertises MCP Apps support at initialize: it
+   * draws a graph in the conversation, and lets the user shape and save a
+   * view by clicking. Other clients are offered neither show_view, the
+   * app's page nor the app's instructions.
    */
   app?: ViewApp;
 }
@@ -36,12 +70,13 @@ export interface InfrascanMcpServerOptions {
  *
  * The store is asked on every call, so graphs stored after the server started
  * are served without restarting it. Each graph's ScanState is built once and
- * cached by its id. The server keeps no session state, so one server can
- * serve several sessions.
+ * cached by its id.
  *
  * With `options.views`, it also serves each environment's views, and lets the
  * model write them with preview_view, fork_view and overwrite_view. With
- * `options.app` as well, it shows them in the conversation with show_view.
+ * `options.app` as well, it shows them in the conversation with show_view,
+ * to a client that draws MCP Apps. Whether it does is read from the client's
+ * capabilities at initialize, so give each session its own server.
  *
  * To offer the tools on any other MCP server, under its own name and next to
  * its own tools, call registerTools and registerListGraphs instead.
@@ -50,21 +85,19 @@ export function createInfrascanMcpServer(
   store: GraphStore,
   options: InfrascanMcpServerOptions = {},
 ): McpServer {
+  const instructions = (drawsApp: boolean) =>
+    [
+      SERVER_INSTRUCTIONS,
+      ...(options.views == null ? [] : [VIEW_INSTRUCTIONS]),
+      ...(drawsApp ? [VIEW_APP_INSTRUCTIONS] : []),
+    ].join("\n\n");
   const server = new McpServer(
     {
       name: "infrascan-mcp-server",
       title: "Infrascan",
       version: "1.0.0",
     },
-    {
-      instructions: [
-        SERVER_INSTRUCTIONS,
-        ...(options.views == null ? [] : [VIEW_INSTRUCTIONS]),
-        ...(options.views == null || options.app == null
-          ? []
-          : [VIEW_APP_INSTRUCTIONS]),
-      ].join("\n\n"),
-    },
+    { instructions: instructions(false) },
   );
 
   if (options.views == null) {
@@ -81,7 +114,7 @@ export function createInfrascanMcpServer(
   registerPreviewView(server, viewed, resolveState, options.views, update);
   registerSaveViews(server, viewed, resolveState, update);
   if (options.app != null) {
-    registerViewApp(
+    const { page, showView, loadViewGraph } = registerViewApp(
       server,
       viewed,
       resolveState,
@@ -89,6 +122,19 @@ export function createInfrascanMcpServer(
       update,
       options.app,
     );
+    const offered = [page, showView, loadViewGraph];
+    // Withdrawn until a client says it draws the app. Not connected yet, so
+    // no client is told the lists changed.
+    offered.forEach((registered) => registered.disable());
+    onInitialize(server, ({ params }) => {
+      const drawsApp = clientDrawsViewApp(params.capabilities);
+      // Set, not enable(): a client lists nothing before it is initialized,
+      // so there is no change to notify it of.
+      for (const registered of offered) {
+        registered.enabled = drawsApp;
+      }
+      return { instructions: instructions(drawsApp) };
+    });
   }
   return server;
 }

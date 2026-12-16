@@ -1,4 +1,9 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type {
+  McpServer,
+  RegisteredResource,
+  RegisteredTool,
+} from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { ClientCapabilities } from "@modelcontextprotocol/sdk/types.js";
 import * as z from "zod";
 import type { InformationalGraph } from "@infrascan/informational-serializer";
 import type { GraphStore } from "../store";
@@ -24,6 +29,30 @@ export const VIEW_APP_URI = "ui://infrascan/view.html";
 export const VIEW_APP_MIME_TYPE = "text/html;profile=mcp-app";
 
 /**
+ * The MCP Apps extension. A client that draws apps says so at initialize,
+ * under this key of its capabilities' extensions, with the MIME types of the
+ * pages it draws, e.g. { "mimeTypes": ["text/html;profile=mcp-app"] }.
+ */
+export const MCP_APPS_EXTENSION = "io.modelcontextprotocol/ui";
+
+/**
+ * Whether a client draws the view app, from the capabilities it sent at
+ * initialize: it must advertise the MCP Apps extension with the app's MIME
+ * type. A client that does not, such as one that predates MCP Apps, is not
+ * offered show_view, as nothing would be drawn.
+ */
+export function clientDrawsViewApp(
+  capabilities: ClientCapabilities | undefined,
+): boolean {
+  const ui: unknown = capabilities?.extensions?.[MCP_APPS_EXTENSION];
+  if (ui == null || typeof ui !== "object" || !("mimeTypes" in ui)) {
+    return false;
+  }
+  const { mimeTypes } = ui;
+  return Array.isArray(mimeTypes) && mimeTypes.includes(VIEW_APP_MIME_TYPE);
+}
+
+/**
  * Where the app's page comes from. `html` is asked each time a host reads
  * the page, so it can read a file, and is the whole page: an MCP App loads
  * nothing else. `infrascan mcp` gives the page built by
@@ -37,7 +66,7 @@ export interface ViewApp {
  * Added to the server instructions when the server shows views in an app
  * (createInfrascanMcpServer's `app` option).
  */
-export const VIEW_APP_INSTRUCTIONS = `When the user wants to see their infrastructure, or a view of it, call show_view: where the client supports MCP Apps it draws the graph in the conversation, and the user can click a node to remove it from the view, collapse the nodes like it or expand a collapsed node, hide resources connected to nothing, undo, and save the result as a view. The app tells you the translations the user has arrived at and the node they have selected. When the user asks in words for a change to what they are looking at, such as "collapse the queues too" or "drop that one", call show_view again with the full list of translations, theirs with the change, which draws the changed graph; do not save it until they ask. Where the client does not draw the app, show_view still responds with the same report as preview_view.`;
+export const VIEW_APP_INSTRUCTIONS = `When the user wants to see their infrastructure, or a view of it, call show_view: it draws the graph in the conversation, and the user can click a node to remove it from the view, collapse the nodes like it or expand a collapsed node, hide resources connected to nothing, undo, and save the result as a view. The app tells you the translations the user has arrived at and the node they have selected. When the user asks in words for a change to what they are looking at, such as "collapse the queues too" or "drop that one", call show_view again with the full list of translations, theirs with the change, which draws the changed graph; do not save it until they ask.`;
 
 const shownTranslations = z
   .array(GraphTranslationSchema)
@@ -135,11 +164,22 @@ export function shownGraph(graph: InformationalGraph): {
   return { nodes, edges };
 }
 
+/** What registerViewApp registered, to offer or withdraw it. */
+export interface RegisteredViewApp {
+  page: RegisteredResource;
+  showView: RegisteredTool;
+  loadViewGraph: RegisteredTool;
+}
+
 /**
  * Registers the view app: its page, show_view, which a model calls to show
  * a graph in the conversation, and load_view_graph, which the app calls for
  * the graph to draw. Register preview_view, fork_view and overwrite_view
  * too (registerPreviewView, registerSaveViews): the app saves with them.
+ *
+ * Offer it only to clients that draw MCP Apps (clientDrawsViewApp): disable
+ * what it returns for any other. createInfrascanMcpServer does this for each
+ * client at initialize.
  */
 export function registerViewApp(
   server: McpServer,
@@ -148,8 +188,8 @@ export function registerViewApp(
   views: Pick<ViewStore, "read">,
   update: UpdateViews,
   app: ViewApp,
-): void {
-  server.registerResource(
+): RegisteredViewApp {
+  const page = server.registerResource(
     "infrascan-view-app",
     VIEW_APP_URI,
     {
@@ -223,12 +263,12 @@ export function registerViewApp(
     openWorldHint: false,
   };
 
-  server.registerTool(
+  const showView = server.registerTool(
     "show_view",
     {
       title: "Show a graph to the user (writes view metadata only)",
       description:
-        "Draws an environment's latest snapshot in the conversation as an interactive graph, where the client supports MCP Apps: whole, through a saved view, or through translations you give, such as collapsing noisy resources. Use it when the user wants to see their infrastructure or a view of it, and call it again with the full changed list of translations each time they ask for a change to what they see. In the graph the user can search, select a node to see what it connects to, remove it, collapse the nodes like it, hide resources connected to nothing, undo, and save the result as a view; the app reports the translations they arrive at. It saves nothing itself. Responds with the same report as preview_view: the snapshot, the view (when named), the translations, node and edge counts before and after, one effect per translation and warnings. Its only write: showing a saved view as it is records the snapshot it was built over in the view's lastRendered, a metadata-only change to Infrascan's own store that never touches cloud resources.",
+        "Draws an environment's latest snapshot in the conversation as an interactive graph: whole, through a saved view, or through translations you give, such as collapsing noisy resources. Use it when the user wants to see their infrastructure or a view of it, and call it again with the full changed list of translations each time they ask for a change to what they see. In the graph the user can search, select a node to see what it connects to, remove it, collapse the nodes like it, hide resources connected to nothing, undo, and save the result as a view; the app reports the translations they arrive at. It saves nothing itself. Responds with the same report as preview_view: the snapshot, the view (when named), the translations, node and edge counts before and after, one effect per translation and warnings. Its only write: showing a saved view as it is records the snapshot it was built over in the view's lastRendered, a metadata-only change to Infrascan's own store that never touches cloud resources.",
       inputSchema: shownInput,
       annotations,
       // The second key is the one hosts read that predate the first.
@@ -242,12 +282,12 @@ export function registerViewApp(
       return textResult({
         ...report,
         shown:
-          "Drawn for the user as an interactive graph where the client supports MCP Apps. They can change it by clicking; the app reports the translations they arrive at.",
+          "Drawn for the user as an interactive graph. They can change it by clicking; the app reports the translations they arrive at.",
       });
     },
   );
 
-  server.registerTool(
+  const loadViewGraph = server.registerTool(
     "load_view_graph",
     {
       title: "Load the graph the view app draws",
@@ -262,4 +302,6 @@ export function registerViewApp(
       return textResult({ ...report, graph: shownGraph(graph) });
     },
   );
+
+  return { page, showView, loadViewGraph };
 }

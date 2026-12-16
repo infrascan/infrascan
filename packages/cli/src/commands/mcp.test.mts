@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test, type Test } from "tap";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import type { ClientCapabilities } from "@modelcontextprotocol/sdk/types.js";
 
 // Runs the built CLI, as an MCP client would: build the package before testing.
 const CLI = join(process.cwd(), "dist", "index.mjs");
@@ -54,8 +55,23 @@ const storeFixture = {
   },
 };
 
-async function serve(t: Test, args: string[], env: NodeJS.ProcessEnv = {}) {
-  const client = new Client({ name: "test-client", version: "1.0.0" });
+/** What a client that draws MCP Apps advertises at initialize. */
+const DRAWS_APPS: ClientCapabilities = {
+  extensions: {
+    "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] },
+  },
+};
+
+async function serve(
+  t: Test,
+  args: string[],
+  env: NodeJS.ProcessEnv = {},
+  capabilities: ClientCapabilities = {},
+) {
+  const client = new Client(
+    { name: "test-client", version: "1.0.0" },
+    { capabilities },
+  );
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
@@ -256,7 +272,7 @@ test("mcp serves the views in an environment's views.json", async (t) => {
 
 test("mcp draws graphs in the conversation with the view app", async (t) => {
   const store = t.testdir(storeFixture);
-  const client = await serve(t, ["--store", store]);
+  const client = await serve(t, ["--store", store], {}, DRAWS_APPS);
 
   const { tools } = await client.listTools();
   const show = tools.find((tool) => tool.name === "show_view");
@@ -287,6 +303,18 @@ test("mcp draws graphs in the conversation with the view app", async (t) => {
     JSON.parse(loaded.text).graph.nodes.map(({ id }: { id: string }) => id),
     ["arn:worker"],
   );
+});
+
+test("mcp offers no view app to a client that does not draw MCP Apps", async (t) => {
+  const store = t.testdir(storeFixture);
+  const client = await serve(t, ["--store", store]);
+
+  const { tools } = await client.listTools();
+  const names = tools.map((tool) => tool.name);
+  t.notOk(names.includes("show_view"));
+  t.notOk(names.includes("load_view_graph"));
+  t.ok(names.includes("preview_view"), "views are still served");
+  t.notMatch(client.getInstructions(), "show_view");
 });
 
 test("mcp exits with status 1 and a message on stderr for a bad store", async (t) => {

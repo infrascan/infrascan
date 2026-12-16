@@ -120,7 +120,7 @@ The query tools never see the store: `registerTools` takes a `ResolveState`, `(g
 
 ### The view app
 
-Give the server the page of an [MCP App](https://github.com/modelcontextprotocol/ext-apps) as well as a `ViewStore`, and it offers `show_view`, which draws a graph in the conversation in clients that support MCP Apps. [`@infrascan/mcp-view-app`](../mcp-view-app) builds the page:
+Give the server the page of an [MCP App](https://github.com/modelcontextprotocol/ext-apps) as well as a `ViewStore`, and it offers `show_view`, which draws a graph in the conversation, to clients that support MCP Apps. A client says so at initialize, under the `io.modelcontextprotocol/ui` extension of its capabilities, with the MIME type `text/html;profile=mcp-app`; any other client is offered neither `show_view`, `load_view_graph`, the app's page nor its instructions. The server reads this from each client as it initializes, so give each session its own server. [`@infrascan/mcp-view-app`](../mcp-view-app) builds the page:
 
 ```ts
 import { readFile } from "node:fs/promises";
@@ -136,7 +136,9 @@ const server = createInfrascanMcpServer(store, {
 });
 ```
 
-In the drawn graph the user clicks a node to remove it, collapse the nodes like it or expand a collapsed node, hides resources connected to nothing, undoes changes, and saves the result with `fork_view` or `overwrite_view`. The app tells the model the translations the user has arrived at and the node they have selected, so a request in words ("collapse the queues too") is answered by calling `show_view` again with the changed translations. In a client without MCP Apps, `show_view` responds with the same report as `preview_view`.
+In the drawn graph the user clicks a node to remove it, collapse the nodes like it or expand a collapsed node, hides resources connected to nothing, undoes changes, and saves the result with `fork_view` or `overwrite_view`. The app tells the model the translations the user has arrived at and the node they have selected, so a request in words ("collapse the queues too") is answered by calling `show_view` again with the changed translations.
+
+To offer the app on your own server, `registerViewApp` returns the page and both tools it registers: disable them for a client that `clientDrawsViewApp(capabilities)` says does not draw the app.
 
 `registerViewApp` registers the app on your own server, and `VIEW_APP_INSTRUCTIONS` is the text to add to its instructions.
 

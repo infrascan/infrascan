@@ -1,14 +1,36 @@
 import t from "tap";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import type { ClientCapabilities } from "@modelcontextprotocol/sdk/types.js";
 import type {
   InformationalGraph,
   Node,
 } from "@infrascan/informational-serializer";
 import { createInfrascanMcpServer } from "../server";
 import type { View } from "../views";
-import { callTool, callToolResult, makeStore } from "./test-helpers";
-import { shownGraph, VIEW_APP_MIME_TYPE, VIEW_APP_URI } from "./view-app";
+import {
+  callTool as callAnyTool,
+  callToolResult as callAnyToolResult,
+  makeStore,
+} from "./test-helpers";
+import {
+  clientDrawsViewApp,
+  MCP_APPS_EXTENSION,
+  shownGraph,
+  VIEW_APP_MIME_TYPE,
+  VIEW_APP_URI,
+} from "./view-app";
+
+/** The capabilities of a client that draws MCP Apps. */
+const DRAWS_APPS: ClientCapabilities = {
+  extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: [VIEW_APP_MIME_TYPE] } },
+};
+
+/** Calls a tool as a client that draws MCP Apps. */
+const callTool = (...args: Parameters<typeof callAnyTool>) =>
+  callAnyTool(args[0], args[1], args[2], args[3] ?? DRAWS_APPS);
+const callToolResult = (...args: Parameters<typeof callAnyToolResult>) =>
+  callAnyToolResult(args[0], args[1], args[2], args[3] ?? DRAWS_APPS);
 
 const ACCOUNT = "123456789012";
 
@@ -88,10 +110,16 @@ function server(...prod: View[]) {
   return { mcp, stored };
 }
 
-async function connect(mcp: ReturnType<typeof server>["mcp"]) {
+async function connect(
+  mcp: ReturnType<typeof server>["mcp"],
+  capabilities: ClientCapabilities = DRAWS_APPS,
+) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await mcp.connect(serverSide);
-  const client = new Client({ name: "test", version: "1.0.0" });
+  const client = new Client(
+    { name: "test", version: "1.0.0" },
+    { capabilities },
+  );
   await client.connect(clientSide);
   return client;
 }
@@ -145,6 +173,88 @@ t.test("the app's page is served as an MCP App", async (t) => {
   );
   t.match(client.getInstructions(), "show_view");
   t.end();
+});
+
+t.test("clientDrawsViewApp reads the MCP Apps extension", (t) => {
+  t.ok(clientDrawsViewApp(DRAWS_APPS));
+  t.ok(
+    clientDrawsViewApp({
+      extensions: {
+        [MCP_APPS_EXTENSION]: { mimeTypes: ["text/html", VIEW_APP_MIME_TYPE] },
+      },
+    }),
+  );
+  t.notOk(clientDrawsViewApp(undefined));
+  t.notOk(clientDrawsViewApp({}));
+  t.notOk(clientDrawsViewApp({ extensions: {} }));
+  t.notOk(
+    clientDrawsViewApp({ extensions: { [MCP_APPS_EXTENSION]: {} } }),
+    "the extension without the app's MIME type",
+  );
+  t.notOk(
+    clientDrawsViewApp({
+      extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: ["text/html"] } },
+    }),
+  );
+  t.notOk(
+    clientDrawsViewApp({
+      extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: VIEW_APP_MIME_TYPE } },
+    }),
+    "MIME types that are not a list",
+  );
+  t.end();
+});
+
+for (const [name, capabilities] of [
+  ["no extensions", {}],
+  [
+    "the extension without the app's MIME type",
+    {
+      extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: ["text/html"] } },
+    },
+  ],
+] as [string, ClientCapabilities][]) {
+  t.test(`a client advertising ${name} is not offered the app`, async (t) => {
+    const { mcp } = server();
+    const client = await connect(mcp, capabilities);
+    t.teardown(() => client.close());
+    const { tools } = await client.listTools();
+    t.notOk(tools.some((tool) => tool.name === "show_view"));
+    t.notOk(tools.some((tool) => tool.name === "load_view_graph"));
+    t.ok(
+      tools.some((tool) => tool.name === "preview_view"),
+      "the other view tools are still offered",
+    );
+    const { resources } = await client.listResources();
+    t.notOk(resources.some((resource) => resource.uri === VIEW_APP_URI));
+    await t.rejects(client.readResource({ uri: VIEW_APP_URI }));
+    t.notMatch(client.getInstructions(), "show_view");
+    t.match(client.getInstructions(), "preview_view");
+    const shown = await callAnyToolResult(
+      server().mcp,
+      "show_view",
+      { environment: "prod" },
+      capabilities,
+    );
+    t.equal(shown.isError, true);
+    t.same(
+      mcp.server.getClientCapabilities(),
+      capabilities,
+      "the server still records the client's capabilities",
+    );
+  });
+}
+
+t.test("a client advertising MCP Apps is offered the app", async (t) => {
+  const { mcp } = server();
+  const client = await connect(mcp);
+  t.teardown(() => client.close());
+  const { tools } = await client.listTools();
+  t.ok(tools.some((tool) => tool.name === "show_view"));
+  const { resources } = await client.listResources();
+  t.ok(resources.some((resource) => resource.uri === VIEW_APP_URI));
+  t.same(mcp.server.getClientCapabilities(), DRAWS_APPS);
+  t.ok(client.getServerVersion(), "initialize is answered as usual");
 });
 
 t.test("without an app, the server offers no show_view", async (t) => {

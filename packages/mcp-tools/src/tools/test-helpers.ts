@@ -11,6 +11,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import {
   CallToolResultSchema,
   type CallToolResult,
+  type ClientCapabilities,
 } from "@modelcontextprotocol/sdk/types.js";
 import type {
   Node,
@@ -123,19 +124,21 @@ export function makeStore(
  *
  * Connects a fresh Client to the given server via InMemoryTransport, calls
  * the named tool, and returns the parsed result as the model would see it,
- * including tool errors (`isError`) such as rejected arguments.
+ * including tool errors (`isError`) such as rejected arguments. The client
+ * advertises `capabilities` at initialize.
  */
 export async function callToolResult(
   server: McpServer,
   toolName: string,
   input: Record<string, unknown>,
+  capabilities: ClientCapabilities = {},
 ): Promise<CallToolResult> {
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair();
 
   const client = new Client(
     { name: "test-client", version: "1.0.0" },
-    { capabilities: {} },
+    { capabilities },
   );
 
   await server.connect(serverTransport);
@@ -164,8 +167,9 @@ export async function callTool(
   server: McpServer,
   toolName: string,
   input: Record<string, unknown>,
+  capabilities: ClientCapabilities = {},
 ): Promise<unknown> {
-  const response = await callToolResult(server, toolName, input);
+  const response = await callToolResult(server, toolName, input, capabilities);
 
   if (response.isError) {
     console.log(response);
