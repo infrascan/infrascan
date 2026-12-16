@@ -26,7 +26,7 @@ import { buildFlexibleMatcher } from "./types";
 /** The most node ids one translation's report names; the rest are counted. */
 const MAX_NAMED_IDS = 10;
 
-const environmentInput = z
+export const environmentInput = z
   .string()
   .min(1)
   .max(64)
@@ -42,12 +42,12 @@ const translationsInput = z
     'Translations, applied in order, e.g. [{ "type": "reduce", "rule": { "id": "pr-previews", "service": "lambda", "glob": "arn:aws:lambda:*:*:function:pr-*" } }, { "type": "hide-isolated" }].',
   );
 
-function textResult(value: unknown) {
+export function textResult(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value) }] };
 }
 
 /** The environment's latest snapshot, or an error naming the environments. */
-async function latestSnapshot(
+export async function latestSnapshot(
   store: GraphStore,
   environment: string,
 ): Promise<GraphRef> {
@@ -253,7 +253,7 @@ function removeEffect(
  * The graph is built once for all of them (see translate). Throws as
  * applyTranslations does when the translations cannot be applied.
  */
-async function effectOf(
+export async function translatedWithEffect(
   before: InformationalGraph,
   translations: GraphTranslation[],
 ) {
@@ -285,15 +285,26 @@ async function effectOf(
     }
   }
   return {
-    nodes: { before: before.nodes.length, after: graph.nodes.length },
-    edges: { before: before.edges.length, after: graph.edges.length },
-    effects,
-    ...(warnings.length > 0 ? { warnings } : {}),
+    graph,
+    effect: {
+      nodes: { before: before.nodes.length, after: graph.nodes.length },
+      edges: { before: before.edges.length, after: graph.edges.length },
+      effects,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    },
   };
 }
 
+/** translatedWithEffect's report alone. */
+async function effectOf(
+  before: InformationalGraph,
+  translations: GraphTranslation[],
+) {
+  return (await translatedWithEffect(before, translations)).effect;
+}
+
 /** The environment's view with the given name, or an error naming its views. */
-async function findView(
+export async function findView(
   views: Pick<ViewStore, "read">,
   environment: string,
   name: string,

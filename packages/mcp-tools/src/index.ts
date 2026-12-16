@@ -13,6 +13,16 @@ export {
 export { registerTools } from "./tools/index";
 export { registerListGraphs } from "./tools/list-graphs";
 export { registerPreviewView, registerSaveViews } from "./tools/view-tools";
+export {
+  registerViewApp,
+  shownGraph,
+  VIEW_APP_INSTRUCTIONS,
+  VIEW_APP_MIME_TYPE,
+  VIEW_APP_URI,
+  type ShownEdge,
+  type ShownNode,
+  type ViewApp,
+} from "./tools/view-app";
 export { GraphSelectorSchema, type GraphSelector } from "./tools/graph-input";
 export {
   buildScanState,
