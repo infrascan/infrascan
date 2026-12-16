@@ -298,15 +298,9 @@ importers:
 
   apps/render:
     devDependencies:
-      '@infrascan/cytoscape-serializer':
+      '@infrascan/graph-renderer':
         specifier: workspace:^
-        version: link:../../packages/cytoscape-serializer
-      '@infrascan/shared-types':
-        specifier: workspace:^
-        version: link:../../packages/shared-types
-      cytoscape:
-        specifier: ^3.31.0
-        version: 3.34.4
+        version: link:../../packages/graph-renderer
       typescript:
         specifier: 5.8.3
         version: 5.8.3
@@ -3942,10 +3936,6 @@ packages:
   cross-spawn@7.0.6:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
     engines: {node: '>= 8'}
-
-  cytoscape@3.34.4:
-    resolution: {integrity: sha512-msY99tMY8iWTg+sIPGfSqDcPNOt4xcj+v/K/7qUFaCUxxlqnMkUYLBjRUzn9W5CU/R2hrmtJa5+UtovrEM2ctg==}
-    engines: {node: '>=0.10'}
 
   data-view-buffer@1.0.2:
     resolution: {integrity: sha512-EmKO5V3OLXh1rtK2wgXRansaK1/mtVdTUEiEI0W8RkvgT05kfxaH29PliLnpLP73yYO6142Q72QNa8Wx/A5CqQ==}
@@ -8925,8 +8915,6 @@ snapshots:
       path-key: 3.1.1
       shebang-command: 2.0.0
       which: 2.0.2
-
-  cytoscape@3.34.4: {}
 
   data-view-buffer@1.0.2:
     dependencies:
