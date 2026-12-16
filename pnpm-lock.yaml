@@ -1398,6 +1398,9 @@ importers:
       '@infrascan/fs-connector':
         specifier: workspace:^
         version: link:../fs-connector
+      '@infrascan/graph-renderer':
+        specifier: workspace:^
+        version: link:../graph-renderer
       '@infrascan/informational-serializer':
         specifier: workspace:^
         version: link:../informational-serializer

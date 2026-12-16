@@ -1,4 +1,5 @@
 import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +17,33 @@ import { command } from "./quickstart/next-steps";
 import { defineStoreParameter, openStore, storeArgs } from "./store-option";
 
 const DEFAULT_GRAPH_PATH = "./state/graph.json";
+
+const RENDERER = "@infrascan/graph-renderer";
+
+/**
+ * Text that is safe to place inside a script element: no `<` is left that could end the element early.
+ */
+function forScript(text: string): string {
+  return text.replace(/</g, "\\u003c");
+}
+
+/**
+ * Everything the page needs to draw a graph, read from the renderer package, so that the page is a single file
+ * that works with no network: the renderer itself, the AWS styles, and the AWS icons as a spritesheet.
+ */
+function readRendererAssets() {
+  const require = createRequire(import.meta.url);
+  const read = (file: string) =>
+    readFileSync(require.resolve(`${RENDERER}/${file}`));
+  return {
+    renderer: read("browser").toString("utf8"),
+    style: forScript(read("presets/aws/style.json").toString("utf8")),
+    icons: forScript(read("presets/aws/icons.json").toString("utf8")),
+    iconsImage: `data:image/png;base64,${read("presets/aws/icons.png").toString(
+      "base64",
+    )}`,
+  };
+}
 
 export default class RenderCmd extends CommandLineAction {
   #graphPath: CommandLineStringParameter;
@@ -95,7 +123,8 @@ export default class RenderCmd extends CommandLineAction {
         "index.html.ejs",
       ),
       {
-        graphData: JSON.stringify(graph),
+        graphData: forScript(JSON.stringify(graph)),
+        ...readRendererAssets(),
       },
     );
 
