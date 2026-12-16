@@ -1407,6 +1407,9 @@ importers:
       '@infrascan/mcp-tools':
         specifier: workspace:^
         version: link:../mcp-tools
+      '@infrascan/mcp-view-app':
+        specifier: workspace:^
+        version: link:../mcp-view-app
       '@infrascan/sdk':
         specifier: workspace:^
         version: link:../sdk
