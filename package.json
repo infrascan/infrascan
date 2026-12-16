@@ -19,6 +19,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --recursive run dev",
+    "build": "sh -c '[ $# -gt 0 ] || set -- --recursive; pnpm \"$@\" run --if-present build' --",
     "build:all": "pnpm --recursive run build",
     "codegen:all": "pnpm --recursive run codegen",
     "fmt:all": "pnpm --recursive run fmt",
