@@ -39,6 +39,7 @@
     "@infrascan/graph-renderer": "workspace:^",
     "@infrascan/informational-serializer": "workspace:^",
     "@infrascan/mcp-tools": "workspace:^",
+    "@infrascan/mcp-view-app": "workspace:^",
     "@infrascan/sdk": "workspace:^",
     "@inquirer/prompts": "^7.10.1",
     "@modelcontextprotocol/sdk": "^1.29.0",
