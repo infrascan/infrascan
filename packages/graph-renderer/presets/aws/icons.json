@@ -1,0 +1,206 @@
+{
+  "frames": {
+    "api-gateway": {
+      "frame": {
+        "x": 204,
+        "y": 204,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "aurora": {
+      "frame": {
+        "x": 204,
+        "y": 104,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "cloudfront": {
+      "frame": {
+        "x": 104,
+        "y": 304,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "cloudwatch": {
+      "frame": {
+        "x": 204,
+        "y": 304,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "dynamodb": {
+      "frame": {
+        "x": 4,
+        "y": 104,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "ecs": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "elasticache": {
+      "frame": {
+        "x": 304,
+        "y": 104,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "elasticache-memcached": {
+      "frame": {
+        "x": 304,
+        "y": 404,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "elasticache-node": {
+      "frame": {
+        "x": 104,
+        "y": 404,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "elasticache-redis": {
+      "frame": {
+        "x": 204,
+        "y": 404,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "elb": {
+      "frame": {
+        "x": 4,
+        "y": 304,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "eventbridge": {
+      "frame": {
+        "x": 4,
+        "y": 204,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "eventbridge-bus": {
+      "frame": {
+        "x": 4,
+        "y": 504,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "eventbridge-default-bus": {
+      "frame": {
+        "x": 104,
+        "y": 504,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "eventbridge-rule": {
+      "frame": {
+        "x": 204,
+        "y": 504,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "kinesis": {
+      "frame": {
+        "x": 4,
+        "y": 404,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "kms": {
+      "frame": {
+        "x": 104,
+        "y": 204,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "lambda": {
+      "frame": {
+        "x": 304,
+        "y": 4,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "rds": {
+      "frame": {
+        "x": 104,
+        "y": 104,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "rds-proxy": {
+      "frame": {
+        "x": 304,
+        "y": 504,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "route53": {
+      "frame": {
+        "x": 304,
+        "y": 204,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "s3": {
+      "frame": {
+        "x": 304,
+        "y": 304,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "sns": {
+      "frame": {
+        "x": 204,
+        "y": 4,
+        "w": 96,
+        "h": 96
+      }
+    },
+    "sqs": {
+      "frame": {
+        "x": 104,
+        "y": 4,
+        "w": 96,
+        "h": 96
+      }
+    }
+  },
+  "meta": {
+    "app": "@infrascan/spritesheet",
+    "image": "icons.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 404,
+      "h": 604
+    },
+    "scale": 1
+  }
+}

@@ -1,0 +1,318 @@
+{
+  "rules": [
+    {
+      "type": [
+        "ECS-Task",
+        "ecs-task"
+      ],
+      "style": {
+        "icon": "ecs",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": [
+        "ECS-Cluster",
+        "ecs-cluster"
+      ],
+      "style": {
+        "color": "#8b5cf6"
+      }
+    },
+    {
+      "type": [
+        "ECS-Service",
+        "ecs-service"
+      ],
+      "style": {
+        "color": "#fb7185"
+      }
+    },
+    {
+      "type": [
+        "SQS",
+        "sqs-queue"
+      ],
+      "style": {
+        "icon": "sqs",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": [
+        "SNS",
+        "sns-topic"
+      ],
+      "style": {
+        "icon": "sns",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": [
+        "Lambda",
+        "lambda-function"
+      ],
+      "style": {
+        "icon": "lambda",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": [
+        "DynamoDB",
+        "dynamodb-table"
+      ],
+      "style": {
+        "icon": "dynamodb",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": [
+        "RDS",
+        "rds-instance"
+      ],
+      "style": {
+        "icon": "rds",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": "rds-proxy",
+      "style": {
+        "icon": "rds-proxy",
+        "iconScale": 0.78,
+        "color": "#ffffff",
+        "borderColor": "#d5dbe6"
+      }
+    },
+    {
+      "type": "rds-cluster",
+      "style": {
+        "color": "#60a5fa"
+      }
+    },
+    {
+      "type": "rds-global-cluster",
+      "style": {
+        "icon": "aurora",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": "elasticache-replication-group",
+      "style": {
+        "color": "#60a5fa"
+      }
+    },
+    {
+      "type": "elasticache-cluster",
+      "style": {
+        "icon": "elasticache-node",
+        "iconScale": 0.78,
+        "color": "#ffffff",
+        "borderColor": "#d5dbe6"
+      }
+    },
+    {
+      "type": "elasticache-cluster",
+      "where": {
+        "elasticache.cacheCluster.engine.type": "redis"
+      },
+      "style": {
+        "icon": "elasticache-redis",
+        "iconScale": 0.78,
+        "color": "#ffffff",
+        "borderColor": "#d5dbe6"
+      }
+    },
+    {
+      "type": "elasticache-cluster",
+      "where": {
+        "elasticache.cacheCluster.engine.type": "memcached"
+      },
+      "style": {
+        "icon": "elasticache-memcached",
+        "iconScale": 0.78,
+        "color": "#ffffff",
+        "borderColor": "#d5dbe6"
+      }
+    },
+    {
+      "type": "elasticache-serverless-cache",
+      "style": {
+        "icon": "elasticache",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": "eventbridge-event-bus",
+      "style": {
+        "icon": "eventbridge-bus",
+        "iconScale": 0.78,
+        "color": "#ffffff",
+        "borderColor": "#d5dbe6"
+      }
+    },
+    {
+      "type": "eventbridge-event-bus",
+      "where": {
+        "name": "default"
+      },
+      "style": {
+        "icon": "eventbridge-default-bus",
+        "iconScale": 0.78,
+        "color": "#ffffff",
+        "borderColor": "#d5dbe6"
+      }
+    },
+    {
+      "type": "eventbridge-rule",
+      "style": {
+        "icon": "eventbridge-rule",
+        "iconScale": 0.78,
+        "color": "#ffffff",
+        "borderColor": "#d5dbe6"
+      }
+    },
+    {
+      "type": "eventbridge-api-destination",
+      "style": {
+        "icon": "eventbridge",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": "kms-key",
+      "style": {
+        "icon": "kms",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": [
+        "ApiGateway",
+        "api-gateway"
+      ],
+      "style": {
+        "icon": "api-gateway",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": "EC2-VPC",
+      "style": {
+        "color": "#f59e0b"
+      }
+    },
+    {
+      "type": "EC2-VPC-AZ",
+      "style": {
+        "color": "#14b8a6"
+      }
+    },
+    {
+      "type": "EC2-Subnet",
+      "style": {
+        "color": "#c084fc"
+      }
+    },
+    {
+      "type": [
+        "Route53",
+        "route53-record"
+      ],
+      "style": {
+        "icon": "route53",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": [
+        "ELB",
+        "elastic-load-balancer",
+        "application-load-balancer",
+        "network-load-balancer"
+      ],
+      "style": {
+        "icon": "elb",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": [
+        "CloudFront",
+        "cloudfront-distribution"
+      ],
+      "style": {
+        "icon": "cloudfront",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": [
+        "CloudWatchLogs",
+        "cloudwatch-logs"
+      ],
+      "style": {
+        "icon": "cloudwatch",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": [
+        "S3",
+        "s3-bucket"
+      ],
+      "style": {
+        "icon": "s3",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    },
+    {
+      "type": [
+        "Kinesis",
+        "kinesis-stream"
+      ],
+      "style": {
+        "icon": "kinesis",
+        "iconScale": 1,
+        "color": "transparent",
+        "borderColor": "transparent"
+      }
+    }
+  ]
+}
