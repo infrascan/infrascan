@@ -1,6 +1,6 @@
 {
   "name": "@infrascan/mcp-view-app",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The MCP App that draws Infrascan graphs in a conversation, and lets the user shape and save views of them",
   "type": "module",
   "exports": {

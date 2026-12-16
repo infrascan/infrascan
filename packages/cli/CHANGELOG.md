@@ -1,5 +1,18 @@
 # @infrascan/cli
 
+## 0.22.0
+
+### Minor Changes
+
+- [#266](https://github.com/infrascan/infrascan/pull/266) [`48e330c861b1d28e26ec4a44713d56dbf553569a`](https://github.com/infrascan/infrascan/commit/48e330c861b1d28e26ec4a44713d56dbf553569a) Thanks [@lfarrel6](https://github.com/lfarrel6)! - `infrascan render` now writes a page that draws the graph with `@infrascan/graph-renderer` instead of Cytoscape. The page is a single file holding the renderer, the styles and the AWS icons, so it no longer loads Cytoscape, the stylesheet or each icon from the network. The graph file format is unchanged, and existing `graph.json` files and snapshots render as before.
+
+  The page no longer exposes a Cytoscape instance, and Cytoscape-format stylesheets are not read.
+
+### Patch Changes
+
+- Updated dependencies [[`30d4e59f1b3ba409d798947071a60b74cbd1af47`](https://github.com/infrascan/infrascan/commit/30d4e59f1b3ba409d798947071a60b74cbd1af47)]:
+  - @infrascan/mcp-tools@0.6.0
+
 ## 0.21.0
 
 ### Minor Changes
