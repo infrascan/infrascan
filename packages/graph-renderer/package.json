@@ -1,6 +1,6 @@
 {
   "name": "@infrascan/graph-renderer",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A lightweight WebGL renderer for large, nested infrastructure graphs, with spritesheet icons",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",

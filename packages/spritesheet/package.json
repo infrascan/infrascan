@@ -1,6 +1,6 @@
 {
   "name": "@infrascan/spritesheet",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Builds a spritesheet image and its frame data from a set of icons",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
