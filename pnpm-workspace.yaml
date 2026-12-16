@@ -19,9 +19,12 @@ minimumReleaseAge: 10080
 
 # Install scripts are denied by default. Trust is opt-in and enumerated here:
 # esbuild (pulled in via vite, for apps/render) needs its script to place the platform binary.
+# sharp (for packages/spritesheet) is listed as `false` on purpose: its script only checks for, or compiles, a native
+# binary, and the prebuilt one arrives as an ordinary optional dependency, so it runs fine with the script blocked.
 # Anything not listed as `true` stays blocked.
 allowBuilds:
   esbuild: true
+  sharp: false
 
 catalog:
   "@aws-sdk/types": 3.974.6
