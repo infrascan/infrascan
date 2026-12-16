@@ -15,7 +15,6 @@ export { registerListGraphs } from "./tools/list-graphs";
 export { registerPreviewView, registerSaveViews } from "./tools/view-tools";
 export {
   clientDrawsViewApp,
-  MCP_APPS_EXTENSION,
   registerViewApp,
   shownGraph,
   VIEW_APP_INSTRUCTIONS,

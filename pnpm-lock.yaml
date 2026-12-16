@@ -1581,6 +1581,9 @@ importers:
       '@infrascan/shared-types':
         specifier: workspace:^
         version: link:../shared-types
+      '@modelcontextprotocol/ext-apps':
+        specifier: 1.7.5
+        version: 1.7.5(@modelcontextprotocol/sdk@1.32.2(supports-color@8.1.1)(zod@4.6.7))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(zod@4.6.7)
       cidr-matcher:
         specifier: ^2.1.1
         version: 2.1.1

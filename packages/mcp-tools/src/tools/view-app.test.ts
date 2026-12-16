@@ -13,9 +13,9 @@ import {
   callToolResult as callAnyToolResult,
   makeStore,
 } from "./test-helpers";
+import { EXTENSION_ID } from "@modelcontextprotocol/ext-apps/server";
 import {
   clientDrawsViewApp,
-  MCP_APPS_EXTENSION,
   shownGraph,
   VIEW_APP_MIME_TYPE,
   VIEW_APP_URI,
@@ -23,7 +23,7 @@ import {
 
 /** The capabilities of a client that draws MCP Apps. */
 const DRAWS_APPS: ClientCapabilities = {
-  extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: [VIEW_APP_MIME_TYPE] } },
+  extensions: { [EXTENSION_ID]: { mimeTypes: [VIEW_APP_MIME_TYPE] } },
 };
 
 /** Calls a tool as a client that draws MCP Apps. */
@@ -164,6 +164,7 @@ t.test("the app's page is served as an MCP App", async (t) => {
   const load = tools.find((tool) => tool.name === "load_view_graph");
   t.same(load?._meta, {
     ui: { resourceUri: VIEW_APP_URI, visibility: ["app"] },
+    "ui/resourceUri": VIEW_APP_URI,
   });
   const { contents } = await client.readResource({ uri: VIEW_APP_URI });
   t.equal(contents[0].mimeType, VIEW_APP_MIME_TYPE);
@@ -180,7 +181,7 @@ t.test("clientDrawsViewApp reads the MCP Apps extension", (t) => {
   t.ok(
     clientDrawsViewApp({
       extensions: {
-        [MCP_APPS_EXTENSION]: { mimeTypes: ["text/html", VIEW_APP_MIME_TYPE] },
+        [EXTENSION_ID]: { mimeTypes: ["text/html", VIEW_APP_MIME_TYPE] },
       },
     }),
   );
@@ -188,17 +189,17 @@ t.test("clientDrawsViewApp reads the MCP Apps extension", (t) => {
   t.notOk(clientDrawsViewApp({}));
   t.notOk(clientDrawsViewApp({ extensions: {} }));
   t.notOk(
-    clientDrawsViewApp({ extensions: { [MCP_APPS_EXTENSION]: {} } }),
+    clientDrawsViewApp({ extensions: { [EXTENSION_ID]: {} } }),
     "the extension without the app's MIME type",
   );
   t.notOk(
     clientDrawsViewApp({
-      extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: ["text/html"] } },
+      extensions: { [EXTENSION_ID]: { mimeTypes: ["text/html"] } },
     }),
   );
   t.notOk(
     clientDrawsViewApp({
-      extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: VIEW_APP_MIME_TYPE } },
+      extensions: { [EXTENSION_ID]: { mimeTypes: VIEW_APP_MIME_TYPE } },
     }),
     "MIME types that are not a list",
   );
@@ -210,7 +211,7 @@ for (const [name, capabilities] of [
   [
     "the extension without the app's MIME type",
     {
-      extensions: { [MCP_APPS_EXTENSION]: { mimeTypes: ["text/html"] } },
+      extensions: { [EXTENSION_ID]: { mimeTypes: ["text/html"] } },
     },
   ],
 ] as [string, ClientCapabilities][]) {

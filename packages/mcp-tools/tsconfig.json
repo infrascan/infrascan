@@ -3,9 +3,22 @@
   "include": ["src"],
   "compilerOptions": {
     "target": "ES2022",
-    "module": "Node16",
+    // tsdown builds the bundles and tsc only type-checks, so types resolve as
+    // a bundler does. Under Node16, these CommonJS sources could not import
+    // the ESM-only @modelcontextprotocol/ext-apps, and would see the SDK's
+    // CommonJS types where ext-apps sees its ESM ones: two McpServer classes.
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
     "rootDir": "src",
     "declarationMap": false,
     "outDir": "./dist"
+  },
+  // tap runs the sources through ts-node as CommonJS, as the CommonJS bundle
+  // runs, so ext-apps is loaded with require(esm).
+  "ts-node": {
+    "compilerOptions": {
+      "module": "Node16",
+      "moduleResolution": "Node16"
+    }
   }
 }

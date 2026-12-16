@@ -41,6 +41,7 @@
     "@infrascan/informational-serializer": "workspace:^",
     "@infrascan/node-reducer-plugin": "workspace:^",
     "@infrascan/shared-types": "workspace:^",
+    "@modelcontextprotocol/ext-apps": "1.7.5",
     "cidr-matcher": "^2.1.1",
     "minimatch": "^10.2.4"
   },

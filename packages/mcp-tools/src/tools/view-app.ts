@@ -4,6 +4,12 @@ import type {
   RegisteredTool,
 } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ClientCapabilities } from "@modelcontextprotocol/sdk/types.js";
+import {
+  getUiCapability,
+  registerAppResource,
+  registerAppTool,
+  RESOURCE_MIME_TYPE,
+} from "@modelcontextprotocol/ext-apps/server";
 import * as z from "zod";
 import type { InformationalGraph } from "@infrascan/informational-serializer";
 import type { GraphStore } from "../store";
@@ -25,31 +31,26 @@ import {
 /** The app's page, as MCP Apps hosts fetch it. */
 export const VIEW_APP_URI = "ui://infrascan/view.html";
 
-/** Marks a resource as an MCP App, for hosts that render them. */
-export const VIEW_APP_MIME_TYPE = "text/html;profile=mcp-app";
-
 /**
- * The MCP Apps extension. A client that draws apps says so at initialize,
- * under this key of its capabilities' extensions, with the MIME types of the
- * pages it draws, e.g. { "mimeTypes": ["text/html;profile=mcp-app"] }.
+ * Marks a resource as an MCP App, for hosts that render them: ext-apps'
+ * RESOURCE_MIME_TYPE, text/html;profile=mcp-app.
  */
-export const MCP_APPS_EXTENSION = "io.modelcontextprotocol/ui";
+export const VIEW_APP_MIME_TYPE = RESOURCE_MIME_TYPE;
 
 /**
  * Whether a client draws the view app, from the capabilities it sent at
- * initialize: it must advertise the MCP Apps extension with the app's MIME
- * type. A client that does not, such as one that predates MCP Apps, is not
- * offered show_view, as nothing would be drawn.
+ * initialize: it must advertise the MCP Apps extension
+ * (io.modelcontextprotocol/ui, ext-apps' EXTENSION_ID) with the app's MIME
+ * type among its mimeTypes. A client that does not, such as one that
+ * predates MCP Apps, is not offered show_view, as nothing would be drawn.
  */
 export function clientDrawsViewApp(
   capabilities: ClientCapabilities | undefined,
 ): boolean {
-  const ui: unknown = capabilities?.extensions?.[MCP_APPS_EXTENSION];
-  if (ui == null || typeof ui !== "object" || !("mimeTypes" in ui)) {
-    return false;
-  }
-  const { mimeTypes } = ui;
-  return Array.isArray(mimeTypes) && mimeTypes.includes(VIEW_APP_MIME_TYPE);
+  // The SDK checks only that the extension's settings are an object, so
+  // mimeTypes may be anything: a string's includes would match a substring.
+  const mimeTypes: unknown = getUiCapability(capabilities)?.mimeTypes;
+  return Array.isArray(mimeTypes) && mimeTypes.includes(RESOURCE_MIME_TYPE);
 }
 
 /**
@@ -189,20 +190,21 @@ export function registerViewApp(
   update: UpdateViews,
   app: ViewApp,
 ): RegisteredViewApp {
-  const page = server.registerResource(
+  // Listed with the MCP App MIME type, which registerAppResource adds.
+  const page = registerAppResource(
+    server,
     "infrascan-view-app",
     VIEW_APP_URI,
     {
       title: "Infrascan view",
       description:
         "Draws an Infrascan graph in the conversation, and lets the user shape and save a view of it.",
-      mimeType: VIEW_APP_MIME_TYPE,
     },
     async () => ({
       contents: [
         {
           uri: VIEW_APP_URI,
-          mimeType: VIEW_APP_MIME_TYPE,
+          mimeType: RESOURCE_MIME_TYPE,
           text: await app.html(),
           // The page loads nothing from the network, so it asks for no
           // content security policy beyond the host's default.
@@ -263,7 +265,10 @@ export function registerViewApp(
     openWorldHint: false,
   };
 
-  const showView = server.registerTool(
+  // registerAppTool adds the key hosts read that predate _meta.ui,
+  // "ui/resourceUri", to each tool.
+  const showView = registerAppTool(
+    server,
     "show_view",
     {
       title: "Show a graph to the user (writes view metadata only)",
@@ -271,11 +276,7 @@ export function registerViewApp(
         "Draws an environment's latest snapshot in the conversation as an interactive graph: whole, through a saved view, or through translations you give, such as collapsing noisy resources. Use it when the user wants to see their infrastructure or a view of it, and call it again with the full changed list of translations each time they ask for a change to what they see. In the graph the user can search, select a node to see what it connects to, remove it, collapse the nodes like it, hide resources connected to nothing, undo, and save the result as a view; the app reports the translations they arrive at. It saves nothing itself. Responds with the same report as preview_view: the snapshot, the view (when named), the translations, node and edge counts before and after, one effect per translation and warnings. Its only write: showing a saved view as it is records the snapshot it was built over in the view's lastRendered, a metadata-only change to Infrascan's own store that never touches cloud resources.",
       inputSchema: shownInput,
       annotations,
-      // The second key is the one hosts read that predate the first.
-      _meta: {
-        ui: { resourceUri: VIEW_APP_URI },
-        "ui/resourceUri": VIEW_APP_URI,
-      },
+      _meta: { ui: { resourceUri: VIEW_APP_URI } },
     },
     async ({ environment, view, translations }) => {
       const { report } = await build(environment, view, translations);
@@ -287,7 +288,8 @@ export function registerViewApp(
     },
   );
 
-  const loadViewGraph = server.registerTool(
+  const loadViewGraph = registerAppTool(
+    server,
     "load_view_graph",
     {
       title: "Load the graph the view app draws",
